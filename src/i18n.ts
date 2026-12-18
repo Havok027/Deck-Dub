@@ -17,7 +17,7 @@ const PT: Dict = {
   save: "Salvar", saved: "Configurações salvas", test: "Testar", testing: "Testando...",
   test_ok: "Funcionou em {ms} ms ({service})", test_fail: "Falhou: {error}",
   err_no_key: "informe uma chave", err_invalid_key: "chave inválida", err_quota: "limite de uso atingido em todos os modelos",
-  err_network: "sem conexão com a internet", err_ssl: "falha no certificado de segurança", err_model: "modelo não encontrado",
+  err_network: "sem conexão com a internet", err_timeout: "tempo esgotado", err_ssl: "falha no certificado de segurança", err_model: "modelo não encontrado",
   err_bad_request: "pedido recusado pelo serviço", err_server: "serviço indisponível", err_empty: "resposta vazia",
   err_empty_text: "texto vazio", err_key_format: "formato de chave inválido", err_unknown: "erro desconhecido",
 };
@@ -38,7 +38,7 @@ const EN: Dict = {
   save: "Save", saved: "Settings saved", test: "Test", testing: "Testing...",
   test_ok: "Worked in {ms} ms ({service})", test_fail: "Failed: {error}",
   err_no_key: "enter a key", err_invalid_key: "invalid key", err_quota: "usage limit reached on all models",
-  err_network: "no internet connection", err_ssl: "security certificate failure", err_model: "model not found",
+  err_network: "no internet connection", err_timeout: "timed out", err_ssl: "security certificate failure", err_model: "model not found",
   err_bad_request: "request rejected by the service", err_server: "service unavailable", err_empty: "empty response",
   err_empty_text: "empty text", err_key_format: "invalid key format", err_unknown: "unknown error",
 };
@@ -59,7 +59,7 @@ const ES: Dict = {
   save: "Guardar", saved: "Ajustes guardados", test: "Probar", testing: "Probando...",
   test_ok: "Funcionó en {ms} ms ({service})", test_fail: "Falló: {error}",
   err_no_key: "indica una clave", err_invalid_key: "clave inválida", err_quota: "límite de uso alcanzado en todos los modelos",
-  err_network: "sin conexión a internet", err_ssl: "fallo del certificado de seguridad", err_model: "modelo no encontrado",
+  err_network: "sin conexión a internet", err_timeout: "tiempo agotado", err_ssl: "fallo del certificado de seguridad", err_model: "modelo no encontrado",
   err_bad_request: "solicitud rechazada por el servicio", err_server: "servicio no disponible", err_empty: "respuesta vacía",
   err_empty_text: "texto vacío", err_key_format: "formato de clave inválido", err_unknown: "error desconocido",
 };

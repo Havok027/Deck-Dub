@@ -11,6 +11,13 @@ export interface Settings {
   or_key_last4: string;
 }
 
+export interface Attempt {
+  service: string;
+  model: string;
+  error: string;
+  ms: number;
+}
+
 export interface TestResult {
   ok: boolean;
   text?: string;
@@ -19,4 +26,5 @@ export interface TestResult {
   ms: number;
   error?: string;
   detail?: string;
+  attempts?: Attempt[];
 }

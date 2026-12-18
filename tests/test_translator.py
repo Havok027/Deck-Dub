@@ -25,7 +25,7 @@ def router(routes):
     """routes: {trecho da URL: resposta | lista de respostas | exceção}. Lista é consumida em ordem."""
     calls = []
 
-    def http(url, data, headers, timeout=12):
+    def http(url, data, headers, timeout=8):
         calls.append(url)
         for sub, r in routes.items():
             if sub in url:
@@ -139,6 +139,41 @@ class GeminiTest(Base):
             r = tr.translate("Hi", cfg(), h)
             self.assertEqual(r["error"], code)
             self.assertEqual(len(h.calls), 1)
+
+    def test_timeout_moves_to_next_model_and_rests(self):
+        h = router({"3.8-flash:": [tr.TranslateError("timeout", "read")], "3.6-flash:": [gem_ok("Oi")]})
+        r = tr.translate("Hi", cfg(), h)
+        self.assertEqual(r["model"], "gemini-3.6-flash")
+        self.assertEqual([a["error"] for a in r["attempts"]], ["timeout", ""])
+        self.assertGreaterEqual(tr._COOL["gemini:gemini-3.8-flash"] - self.clock[0], 300)
+
+    def test_deadline_stops_new_attempts(self):
+        calls = []
+
+        def http(url, data, headers, timeout=8):
+            calls.append(url)
+            self.clock[0] += 10
+            raise tr.TranslateError("timeout", "lento")
+
+        r = tr.translate("Hi", cfg(), http)
+        self.assertEqual(len(calls), 3)  # 0 s, 10 s, 20 s; no 30 s o prazo de 25 s já passou
+        self.assertEqual(r["error"], "timeout")
+        self.assertEqual(len(r["attempts"]), 3)
+
+    def test_urllib_timeout_is_not_network(self):
+        import urllib.error
+        orig = tr.urllib.request.urlopen
+        tr.urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(TimeoutError("The read operation timed out"))
+        try:
+            with self.assertRaises(tr.TranslateError) as cm:
+                tr._urllib("https://x", None, {}, 1)
+            self.assertEqual(cm.exception.code, "timeout")
+            tr.urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError(OSError("Name or service not known")))
+            with self.assertRaises(tr.TranslateError) as cm:
+                tr._urllib("https://x", None, {}, 1)
+            self.assertEqual(cm.exception.code, "network")
+        finally:
+            tr.urllib.request.urlopen = orig
 
     def test_thinking_retry(self):
         body = json.dumps({"error": {"message": "Budget 0 is invalid. This model only works in thinking mode."}})

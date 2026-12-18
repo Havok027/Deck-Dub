@@ -172,6 +172,13 @@ export default function MainPage() {
                 <b>{result.text}</b>
               </>
             )}
+            {result && result.attempts && result.attempts.length > 0 && (!result.ok || result.attempts.length > 1) && (
+              <div style={{ opacity: 0.7 }}>
+                {result.attempts.map((a, i) => (
+                  <div key={i}>{a.model}: {a.error ? te(a.error) : "OK"} ({a.ms} ms)</div>
+                ))}
+              </div>
+            )}
             {result && !result.ok && (
               <>
                 {t("test_fail", { error: te(result.error) })}
