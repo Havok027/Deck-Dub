@@ -36,6 +36,29 @@ export interface CheckItem {
   detail: string;
 }
 
+export interface OcrStatus {
+  state: "none" | "installing" | "ready" | "error";
+  step: string;
+  error: string;
+  log: string[];
+  python: string;
+}
+
+export interface OcrLine {
+  text: string;
+  score: number;
+  box: number[][];
+}
+
+export interface OcrResult {
+  ok: boolean;
+  lines?: OcrLine[];
+  ms?: number;
+  load_ms?: number;
+  error?: string;
+  detail?: string;
+}
+
 export interface CaptureInfo {
   has: boolean;
   ok?: boolean;
