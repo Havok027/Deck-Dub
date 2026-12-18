@@ -17,8 +17,8 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 OR_URL = "https://openrouter.ai/api/v1/chat/completions"
 OR_MODELS_URL = "https://openrouter.ai/api/v1/models"
 GOOGLE_URL = "https://translate.googleapis.com/translate_a/single"
-TIMEOUT = 8
-DEADLINE = 25.0  # depois disso não começa nova tentativa
+TIMEOUT = 5
+DEADLINE = 20.0  # depois disso não começa nova tentativa
 MAX_TEXT = 2000
 SCHEMA = 2
 
@@ -203,6 +203,21 @@ def public_view(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 def _cool(key: str, secs: float) -> None:
     _COOL[key] = _now() + secs
+
+
+def cooldown_snapshot() -> Dict[str, float]:
+    """Descansos ainda ativos, em hora de relógio, para sobreviver a reinícios do plugin."""
+    n, w = _now(), time.time()
+    return {k: w + (u - n) for k, u in _COOL.items() if u > n}
+
+
+def cooldown_restore(snap: Any) -> None:
+    if not isinstance(snap, dict):
+        return
+    n, w = _now(), time.time()
+    for k, u in snap.items():
+        if isinstance(k, str) and isinstance(u, (int, float)) and 0 < u - w < 86400:
+            _COOL[k] = n + (u - w)
 
 
 def _cooling(key: str) -> bool:
@@ -457,9 +472,9 @@ def translate(text: str, cfg: Dict[str, Any], http: Http = _http) -> Dict[str, A
             elif e.code == "model":
                 _cool(key, 21600)
             elif e.code == "server":
-                _cool(key, 30)
+                _cool(key, 120)
             elif e.code == "timeout":
-                _cool(key, 300)  # modelo lento: descansa e a lista segue para o próximo
+                _cool(key, 900)  # modelo lento: descansa e a lista segue para o próximo
     if last is None:
         return {"ok": False, "error": "quota" if skipped else "no_key", "detail": "", "ms": ms(), "attempts": attempts}
     return {"ok": False, "error": last.code, "detail": last.detail, "ms": ms(), "attempts": attempts}

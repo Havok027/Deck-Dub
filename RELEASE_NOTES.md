@@ -1,5 +1,5 @@
-# 0.3.1
+# 0.4.0
 
-- Correção: "tempo esgotado" em um modelo não derruba mais a tradução. O modelo lento descansa por 5 minutos e a lista segue para o próximo (Gemini, OpenRouter, Google).
-- Tempo máximo de 8 s por tentativa e de 25 s no total.
-- O teste agora mostra cada tentativa (modelo, resultado e tempo) para facilitar o diagnóstico.
+- Nova tela "Teste de captura" no menu rápido: tira uma foto do jogo (Gamescope/PipeWire), mostra a miniatura e um diagnóstico do aparelho.
+- Aviso na tela quando a captura termina.
+- Tradução mais rápida: 5 s por tentativa e 20 s no total; modelos lentos ou indisponíveis descansam por mais tempo e esse descanso é lembrado mesmo depois de reiniciar o plugin.

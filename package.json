@@ -1,6 +1,6 @@
 {
   "name": "deck-dub",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Tradução de legendas de jogos para PT-BR",
   "repository": { "type": "git", "url": "https://github.com/Havok027/Deck-Dub" },
   "type": "module",

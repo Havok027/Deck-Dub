@@ -2,7 +2,9 @@ import asyncio
 import json
 import os
 import sys
-from typing import Any, Dict, List
+import tempfile
+import time
+from typing import Any, Dict, List, Set
 
 import decky  # type: ignore
 
@@ -13,14 +15,20 @@ _VENDOR = os.path.join(_HERE, "py_modules", "vendor")
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
-from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, public_view, sanitize  # noqa: E402
+from capture import capture_frame, diagnose, preview_data_url  # noqa: E402
+from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
 SETTINGS_FILE = "settings.json"
+HEALTH_FILE = "health.json"
 TEST_SAMPLE = "Press any button to continue."
 
 
 class Plugin:
+    _capturing = False
+    _last: Dict[str, Any] = {}
+    _tasks: Set[Any] = set()
+
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
         return {"ok": True, "version": getattr(decky, "DECKY_PLUGIN_VERSION", "")}
@@ -43,8 +51,50 @@ class Plugin:
     async def test_translation(self) -> Dict[str, Any]:
         return await self._run(TEST_SAMPLE)
 
+    async def diagnose_capture(self) -> List[Dict[str, Any]]:
+        return await asyncio.to_thread(diagnose)
+
+    async def capture_now(self, delay: int = 5) -> Dict[str, Any]:
+        """Espera `delay` s (tempo de voltar ao jogo), tira a foto e avisa com o evento capture_done."""
+        if Plugin._capturing:
+            return {"started": False, "error": "busy"}
+        delay = max(0, min(30, int(delay)))
+        Plugin._capturing = True
+        task = asyncio.create_task(self._capture_job(delay))
+        Plugin._tasks.add(task)
+        task.add_done_callback(Plugin._tasks.discard)
+        return {"started": True, "delay": delay}
+
+    async def get_last_capture(self) -> Dict[str, Any]:
+        return {"has": True, **Plugin._last} if Plugin._last else {"has": False}
+
+    async def _capture_job(self, delay: int) -> None:
+        res: Dict[str, Any]
+        try:
+            await asyncio.sleep(delay)
+            res = await asyncio.to_thread(capture_frame, self._capture_dir())
+            if res.get("ok"):
+                res["preview"] = await asyncio.to_thread(preview_data_url, res["file"])
+        except Exception as e:  # noqa: BLE001
+            decky.logger.error(f"captura falhou: {e!r}")
+            res = {"ok": False, "error": "gst_failed", "detail": repr(e)[:200], "ms": 0}
+        finally:
+            Plugin._capturing = False
+        res["at"] = time.time()
+        Plugin._last = res
+        if res.get("ok"):
+            decky.logger.info(f"captura ok {res.get('w')}x{res.get('h')} em {res.get('ms')} ms via {res.get('method')}")
+        else:
+            decky.logger.warning(f"captura falhou: {res.get('error')} {res.get('detail', '')}")
+        await decky.emit("capture_done", bool(res.get("ok")), int(res.get("ms", 0)), str(res.get("error", "")))
+
+    def _capture_dir(self) -> str:
+        base = getattr(decky, "DECKY_PLUGIN_RUNTIME_DIR", "") or tempfile.gettempdir()
+        return os.path.join(base, "capture")
+
     async def _run(self, text: str) -> Dict[str, Any]:
         res = await asyncio.to_thread(run_translate, text, self._load())
+        self._save_health()
         if res.get("ok"):
             decky.logger.info(f"traduzido via {res.get('service')}/{res.get('model')} em {res.get('ms')} ms")
         else:
@@ -74,7 +124,24 @@ class Plugin:
             json.dump(data, fh, ensure_ascii=False)
         os.replace(tmp, path)
 
+    def _health_path(self) -> str:
+        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, HEALTH_FILE)
+
+    def _save_health(self) -> None:
+        """Guarda quais modelos estão descansando, para não repetir a espera depois de reiniciar."""
+        try:
+            os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
+            with open(self._health_path(), "w", encoding="utf-8") as fh:
+                json.dump(cooldown_snapshot(), fh)
+        except OSError:
+            pass
+
     async def _main(self):
+        try:
+            with open(self._health_path(), encoding="utf-8") as fh:
+                cooldown_restore(json.load(fh))
+        except (OSError, ValueError):
+            pass
         decky.logger.info("Deck-Dub iniciado")
 
     async def _unload(self):
