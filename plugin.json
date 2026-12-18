@@ -1,0 +1,11 @@
+{
+  "name": "Deck-Dub",
+  "author": "Havok027",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["tools"],
+    "description": "Tradução de legendas de jogos para PT-BR",
+    "image": "https://opengraph.githubassets.com/1/SteamDeckHomebrew/PluginLoader"
+  }
+}

@@ -1,0 +1,2 @@
+# Só wheels puras (py3-none-any) com hash (pip-compile --generate-hashes).
+# Sem dependências Python: deixe o arquivo vazio e o passo do CI é ignorado.
