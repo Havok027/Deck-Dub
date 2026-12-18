@@ -17,7 +17,8 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 OR_URL = "https://openrouter.ai/api/v1/chat/completions"
 OR_MODELS_URL = "https://openrouter.ai/api/v1/models"
 GOOGLE_URL = "https://translate.googleapis.com/translate_a/single"
-TIMEOUT = 12
+TIMEOUT = 8
+DEADLINE = 25.0  # depois disso não começa nova tentativa
 MAX_TEXT = 2000
 SCHEMA = 2
 
@@ -98,12 +99,17 @@ def _urllib(url: str, data: Any, headers: Dict[str, str], timeout: float) -> Tup
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")
     except ssl.SSLError as e:
-        raise TranslateError("ssl", str(e))
+        raise TranslateError("timeout" if "timed out" in str(e).lower() else "ssl", str(e))
     except urllib.error.URLError as e:
-        if isinstance(e.reason, ssl.SSLError):
-            raise TranslateError("ssl", str(e.reason))
-        raise TranslateError("network", str(e.reason))
-    except (TimeoutError, OSError) as e:
+        r = e.reason
+        if isinstance(r, TimeoutError) or "timed out" in str(r).lower():
+            raise TranslateError("timeout", str(r))
+        if isinstance(r, ssl.SSLError):
+            raise TranslateError("ssl", str(r))
+        raise TranslateError("network", str(r))
+    except TimeoutError as e:
+        raise TranslateError("timeout", str(e))
+    except OSError as e:
         raise TranslateError("network", str(e))
 
 
@@ -130,7 +136,8 @@ def _curl(url: str, data: Any, headers: Dict[str, str], timeout: float) -> Tuple
         raise TranslateError("network", f"curl: {e}")
     if p.returncode != 0:
         err = p.stderr.decode("utf-8", "replace").strip()
-        raise TranslateError("ssl" if p.returncode in (35, 51, 58, 59, 60, 77) else "network", f"curl {p.returncode}: {err}")
+        kind = "ssl" if p.returncode in (35, 51, 58, 59, 60, 77) else "timeout" if p.returncode == 28 else "network"
+        raise TranslateError(kind, f"curl {p.returncode}: {err}")
     body, _, code = p.stdout.decode("utf-8", "replace").rpartition("\n")
     try:
         return int(code), body
@@ -300,7 +307,7 @@ def openrouter_free_models(http: Http = _http) -> List[str]:
     """Modelos grátis de texto, do maior para o menor. A lista muda sempre; fica em cache por 6 h."""
     if _OR_CACHE["ids"] and _now() - _OR_CACHE["at"] < 21600:
         return list(_OR_CACHE["ids"])
-    status, body = http(OR_MODELS_URL, None, {"User-Agent": "Deck-Dub"}, 10)
+    status, body = http(OR_MODELS_URL, None, {"User-Agent": "Deck-Dub"}, 6)
     if status != 200:
         raise TranslateError("server", f"HTTP {status}")
     try:
@@ -404,7 +411,7 @@ def _candidates(cfg: Dict[str, Any], http: Http) -> Iterator[Tuple[str, str]]:
         for m in models:
             yield "openrouter", m
     if cfg.get("fallback_google"):
-        yield "google_free", "web"
+        yield "google_free", "google"
 
 
 def _call(provider: str, model: str, text: str, cfg: Dict[str, Any], http: Http) -> str:
@@ -423,16 +430,23 @@ def translate(text: str, cfg: Dict[str, Any], http: Http = _http) -> Dict[str, A
         return {"ok": False, "error": "empty_text", "detail": "", "ms": 0}
     last = None
     skipped = False
+    attempts: List[Dict[str, Any]] = []
     for provider, model in _candidates(cfg, http):
+        if _now() - t0 >= DEADLINE:
+            last = last or TranslateError("timeout")
+            break
         key = f"{provider}:{model}"
         if _cooling(key) or _cooling(f"{provider}:*"):
             skipped = True
             continue
+        a0 = _now()
         try:
             out = _call(provider, model, text, cfg, http)
-            return {"ok": True, "text": out, "service": provider, "model": model, "ms": ms()}
+            attempts.append({"service": provider, "model": model, "error": "", "ms": int((_now() - a0) * 1000)})
+            return {"ok": True, "text": out, "service": provider, "model": model, "ms": ms(), "attempts": attempts}
         except TranslateError as e:
             last = e
+            attempts.append({"service": provider, "model": model, "error": e.code, "ms": int((_now() - a0) * 1000)})
             whole = f"{provider}:*"
             if e.code in ("network", "ssl"):
                 break  # sem internet ou certificado: tentar outros modelos só gasta tempo
@@ -444,6 +458,8 @@ def translate(text: str, cfg: Dict[str, Any], http: Http = _http) -> Dict[str, A
                 _cool(key, 21600)
             elif e.code == "server":
                 _cool(key, 30)
+            elif e.code == "timeout":
+                _cool(key, 300)  # modelo lento: descansa e a lista segue para o próximo
     if last is None:
-        return {"ok": False, "error": "quota" if skipped else "no_key", "detail": "", "ms": ms()}
-    return {"ok": False, "error": last.code, "detail": last.detail, "ms": ms()}
+        return {"ok": False, "error": "quota" if skipped else "no_key", "detail": "", "ms": ms(), "attempts": attempts}
+    return {"ok": False, "error": last.code, "detail": last.detail, "ms": ms(), "attempts": attempts}
