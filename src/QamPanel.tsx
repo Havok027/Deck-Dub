@@ -1,9 +1,9 @@
 import { Navigation, PanelSection, PanelSectionRow } from "@decky/ui";
-import { FaLanguage } from "react-icons/fa";
+import { FaCamera, FaLanguage } from "react-icons/fa";
 import { t } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import { ROUTE } from "./types";
+import { ROUTE, ROUTE_CAPTURE } from "./types";
 import { GButton } from "./ui";
 
 export default function QamPanel() {
@@ -14,6 +14,11 @@ export default function QamPanel() {
         <PanelSectionRow>
           <GButton icon={<FaLanguage />} onClick={() => Navigation.Navigate(ROUTE)}>
             {t("open")}
+          </GButton>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <GButton icon={<FaCamera />} onClick={() => Navigation.Navigate(ROUTE_CAPTURE)}>
+            {t("cap_open")}
           </GButton>
         </PanelSectionRow>
       </PanelSection>

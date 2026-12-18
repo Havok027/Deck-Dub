@@ -1,4 +1,5 @@
 export const ROUTE = "/deck-dub/main";
+export const ROUTE_CAPTURE = "/deck-dub/capture";
 
 export interface Settings {
   target_lang: string;
@@ -27,4 +28,22 @@ export interface TestResult {
   error?: string;
   detail?: string;
   attempts?: Attempt[];
+}
+
+export interface CheckItem {
+  id: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface CaptureInfo {
+  has: boolean;
+  ok?: boolean;
+  preview?: string | null;
+  w?: number;
+  h?: number;
+  ms?: number;
+  method?: string;
+  error?: string;
+  detail?: string;
 }

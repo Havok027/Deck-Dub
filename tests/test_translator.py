@@ -145,20 +145,20 @@ class GeminiTest(Base):
         r = tr.translate("Hi", cfg(), h)
         self.assertEqual(r["model"], "gemini-3.6-flash")
         self.assertEqual([a["error"] for a in r["attempts"]], ["timeout", ""])
-        self.assertGreaterEqual(tr._COOL["gemini:gemini-3.8-flash"] - self.clock[0], 300)
+        self.assertGreaterEqual(tr._COOL["gemini:gemini-3.8-flash"] - self.clock[0], 900)
 
     def test_deadline_stops_new_attempts(self):
         calls = []
 
-        def http(url, data, headers, timeout=8):
+        def http(url, data, headers, timeout=5):
             calls.append(url)
             self.clock[0] += 10
             raise tr.TranslateError("timeout", "lento")
 
         r = tr.translate("Hi", cfg(), http)
-        self.assertEqual(len(calls), 3)  # 0 s, 10 s, 20 s; no 30 s o prazo de 25 s já passou
+        self.assertEqual(len(calls), 2)  # 0 s e 10 s; aos 20 s o prazo já passou
         self.assertEqual(r["error"], "timeout")
-        self.assertEqual(len(r["attempts"]), 3)
+        self.assertEqual(len(r["attempts"]), 2)
 
     def test_urllib_timeout_is_not_network(self):
         import urllib.error
@@ -230,6 +230,18 @@ class ChainTest(Base):
         r = tr.translate("Hello", cfg(api_key="", fallback_google=True), h)
         self.assertEqual(r["service"], "google_free")
         self.assertIn("tl=pt-BR", h.calls[0])
+
+
+class CooldownPersistTest(Base):
+    def test_snapshot_and_restore(self):
+        tr._cool("gemini:gemini-3.8-flash", 600)
+        snap = json.loads(json.dumps(tr.cooldown_snapshot()))
+        tr._COOL.clear()
+        tr.cooldown_restore(snap)
+        self.assertTrue(tr._cooling("gemini:gemini-3.8-flash"))
+        tr._COOL.clear()
+        tr.cooldown_restore({"x": 1, "y": "z", "gemini:old": 5})  # lixo e vencidos são ignorados
+        self.assertEqual(tr._COOL, {})
 
 
 class SettingsTest(Base):

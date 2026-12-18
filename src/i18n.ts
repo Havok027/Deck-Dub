@@ -20,6 +20,11 @@ const PT: Dict = {
   err_network: "sem conexão com a internet", err_timeout: "tempo esgotado", err_ssl: "falha no certificado de segurança", err_model: "modelo não encontrado",
   err_bad_request: "pedido recusado pelo serviço", err_server: "serviço indisponível", err_empty: "resposta vazia",
   err_empty_text: "texto vazio", err_key_format: "formato de chave inválido", err_unknown: "erro desconhecido",
+  cap_open: "Teste de captura", cap_title: "Teste de captura", cap_5: "Capturar em 5 s", cap_10: "Capturar em 10 s", cap_refresh: "Atualizar",
+  cap_started: "Volte ao jogo. A foto sai em {s} s e um aviso aparece.", cap_busy: "Já existe uma captura em andamento.",
+  cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Nenhuma captura ainda.",
+  cap_ok: "Capturou {w}x{h} em {ms} ms ({method})", cap_fail: "Falhou: {error}", toast_ok: "Foto do jogo capturada", toast_fail: "Falha ao capturar a tela",
+  err_no_gst: "GStreamer não encontrado", err_no_node: "fluxo do Gamescope não encontrado (só existe no modo Jogo)", err_gst_failed: "não foi possível capturar o quadro",
 };
 const EN: Dict = {
   app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -41,6 +46,11 @@ const EN: Dict = {
   err_network: "no internet connection", err_timeout: "timed out", err_ssl: "security certificate failure", err_model: "model not found",
   err_bad_request: "request rejected by the service", err_server: "service unavailable", err_empty: "empty response",
   err_empty_text: "empty text", err_key_format: "invalid key format", err_unknown: "unknown error",
+  cap_open: "Capture test", cap_title: "Capture test", cap_5: "Capture in 5 s", cap_10: "Capture in 10 s", cap_refresh: "Refresh",
+  cap_started: "Go back to the game. The picture is taken in {s} s and a notice appears.", cap_busy: "A capture is already running.",
+  cap_diag: "Diagnostics", cap_last: "Last capture", cap_none: "No capture yet.",
+  cap_ok: "Captured {w}x{h} in {ms} ms ({method})", cap_fail: "Failed: {error}", toast_ok: "Game picture captured", toast_fail: "Screen capture failed",
+  err_no_gst: "GStreamer not found", err_no_node: "Gamescope stream not found (only exists in Game Mode)", err_gst_failed: "could not capture the frame",
 };
 const ES: Dict = {
   app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -62,6 +72,11 @@ const ES: Dict = {
   err_network: "sin conexión a internet", err_timeout: "tiempo agotado", err_ssl: "fallo del certificado de seguridad", err_model: "modelo no encontrado",
   err_bad_request: "solicitud rechazada por el servicio", err_server: "servicio no disponible", err_empty: "respuesta vacía",
   err_empty_text: "texto vacío", err_key_format: "formato de clave inválido", err_unknown: "error desconocido",
+  cap_open: "Prueba de captura", cap_title: "Prueba de captura", cap_5: "Capturar en 5 s", cap_10: "Capturar en 10 s", cap_refresh: "Actualizar",
+  cap_started: "Vuelve al juego. La foto se toma en {s} s y aparece un aviso.", cap_busy: "Ya hay una captura en curso.",
+  cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Aún no hay capturas.",
+  cap_ok: "Capturó {w}x{h} en {ms} ms ({method})", cap_fail: "Falló: {error}", toast_ok: "Foto del juego capturada", toast_fail: "Error al capturar la pantalla",
+  err_no_gst: "GStreamer no encontrado", err_no_node: "flujo de Gamescope no encontrado (solo existe en modo Juego)", err_gst_failed: "no se pudo capturar el fotograma",
 };
 
 const TABLES: Record<string, Dict> = { pt: PT, en: EN, es: ES };
