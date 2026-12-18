@@ -16,6 +16,7 @@ if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
 from capture import capture_frame, diagnose, preview_data_url  # noqa: E402
+from ocr import OcrManager  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
@@ -28,6 +29,7 @@ class Plugin:
     _capturing = False
     _last: Dict[str, Any] = {}
     _tasks: Set[Any] = set()
+    _ocr: Any = None
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -68,6 +70,33 @@ class Plugin:
     async def get_last_capture(self) -> Dict[str, Any]:
         return {"has": True, **Plugin._last} if Plugin._last else {"has": False}
 
+    def _runtime_base(self) -> str:
+        return getattr(decky, "DECKY_PLUGIN_RUNTIME_DIR", "") or tempfile.gettempdir()
+
+    def _ocr_mgr(self) -> OcrManager:
+        if Plugin._ocr is None:
+            Plugin._ocr = OcrManager(os.path.join(self._runtime_base(), "ocr"), _HERE)
+        return Plugin._ocr
+
+    async def ocr_status(self) -> Dict[str, Any]:
+        return self._ocr_mgr().status()
+
+    async def ocr_install(self) -> Dict[str, Any]:
+        return {"started": self._ocr_mgr().start_install()}
+
+    async def ocr_remove(self) -> Dict[str, Any]:
+        return {"removed": self._ocr_mgr().remove()}
+
+    async def ocr_read(self) -> Dict[str, Any]:
+        """Lê o texto da última captura."""
+        image = str(Plugin._last.get("file", "")) if Plugin._last.get("ok") else ""
+        res = await asyncio.to_thread(self._ocr_mgr().read_image, image)
+        if res.get("ok"):
+            decky.logger.info(f"OCR leu {len(res.get('lines', []))} linhas em {res.get('ms')} ms")
+        else:
+            decky.logger.warning(f"OCR falhou: {res.get('error')} {res.get('detail', '')}")
+        return res
+
     async def _capture_job(self, delay: int) -> None:
         res: Dict[str, Any]
         try:
@@ -89,8 +118,7 @@ class Plugin:
         await decky.emit("capture_done", bool(res.get("ok")), int(res.get("ms", 0)), str(res.get("error", "")))
 
     def _capture_dir(self) -> str:
-        base = getattr(decky, "DECKY_PLUGIN_RUNTIME_DIR", "") or tempfile.gettempdir()
-        return os.path.join(base, "capture")
+        return os.path.join(self._runtime_base(), "capture")
 
     async def _run(self, text: str) -> Dict[str, Any]:
         res = await asyncio.to_thread(run_translate, text, self._load())

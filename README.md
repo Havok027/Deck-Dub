@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status: tradução de texto e teste de captura de tela. Leitura do texto (OCR) e exibição sobre o jogo entram nas próximas partes.
+Status: tradução de texto, teste de captura de tela e OCR local. A ligação entre eles e a exibição sobre o jogo entram nas próximas partes.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -16,3 +16,6 @@ Status: tradução de texto e teste de captura de tela. Leitura do texto (OCR) e
 
 ## Teste de captura
 No menu rápido, abra **Teste de captura**, toque em **Capturar em 5 s** e volte ao jogo. Um aviso aparece quando a foto sai; reabra a tela para ver a miniatura e o diagnóstico.
+
+## OCR local
+Em **Teste de captura**, toque em **Instalar OCR** (baixa algumas centenas de MB, uma vez). Depois, faça uma captura e toque em **Ler texto da captura**. Tudo fica na pasta de dados do plugin; **Remover OCR** apaga.
