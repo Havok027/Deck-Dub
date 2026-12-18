@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 import sys
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import decky  # type: ignore
 
@@ -13,7 +13,7 @@ _VENDOR = os.path.join(_HERE, "py_modules", "vendor")
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
-from translator import DEFAULTS, public_view, sanitize  # noqa: E402
+from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
 SETTINGS_FILE = "settings.json"
@@ -27,6 +27,9 @@ class Plugin:
 
     async def get_settings(self) -> Dict[str, Any]:
         return public_view(self._load())
+
+    async def get_models(self) -> List[str]:
+        return list(GEMINI_MODELS)
 
     async def set_settings(self, patch: Dict[str, Any]) -> Dict[str, Any]:
         data = self._load()
@@ -43,7 +46,7 @@ class Plugin:
     async def _run(self, text: str) -> Dict[str, Any]:
         res = await asyncio.to_thread(run_translate, text, self._load())
         if res.get("ok"):
-            decky.logger.info(f"traduzido via {res.get('service')} em {res.get('ms')} ms")
+            decky.logger.info(f"traduzido via {res.get('service')}/{res.get('model')} em {res.get('ms')} ms")
         else:
             decky.logger.warning(f"tradução falhou: {res.get('error')} {res.get('detail', '')}")
         return res
@@ -57,6 +60,9 @@ class Plugin:
                 stored = json.load(fh)
         except (OSError, ValueError):
             stored = {}
+        if isinstance(stored, dict) and stored.get("schema") != SCHEMA:
+            # Versão antiga: o modelo padrão antigo dá lugar ao modo automático.
+            stored = {k: v for k, v in stored.items() if k != "gemini_model"}
         return {**DEFAULTS, **sanitize(stored)}
 
     def _save(self, data: Dict[str, Any]) -> None:
