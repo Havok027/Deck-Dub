@@ -1,9 +1,7 @@
-# 0.6.0
+# 0.6.2
 
-- Nova tela "Regiões" no menu rápido: adicione, mova, redimensione e exclua regiões sobre a última captura, ou use a tela cheia. As regiões ficam salvas por jogo.
-- Cada região tem idioma do texto, modo (manual ou automático), intervalo e ativa/inativa.
-- Limites de consumo: máximo de regiões, máximo de automáticas, tela cheia só manual e um teto de custo estimado, com medidor na tela.
-- OCR por idioma: modelos de inglês (padrão), chinês/japonês, coreano, latim, cirílico, grego e tailandês, baixados só quando você escolhe. Corrige a leitura de coreano.
-- Botão "Detectar legenda": sugere retângulos a partir da cor do texto (claro com contorno escuro).
-- Botão "Detectar idioma": testa os modelos instalados na região e escolhe o que lê melhor.
-- Botão "Testar região": lê só o recorte e mostra o texto, a confiança e o tempo.
+- Editor de regiões refeito: foto reduzida da tela à esquerda, sempre visível, e botões à direita, sem rolagem.
+- Escolha a região (1, 2, 3...) e os botões agem só nela: mover (setas), tamanho (largura e altura) e passo (1%, 2% ou 5%).
+- Toque numa caixa da foto para selecionar a região.
+- Testar, Salvar, Excluir e Voltar ficam ao alcance, sem cortes na borda da tela.
+- Tela cheia, Detectar legenda, Detectar idioma, idioma, modo, intervalo e custo ficam em "Avançado".
