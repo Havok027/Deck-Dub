@@ -20,6 +20,12 @@ export const CSS_ALL = `
 .px-full { margin-top: 40px; height: calc(100vh - 80px); box-sizing: border-box; padding: 4px 16px; display: flex;
   flex-direction: column; gap: 8px; overflow: hidden; background: #12141f; }
 .px-scroll { height: calc(100vh - 190px); overflow-y: auto; padding: 4px 16px 36px; box-sizing: border-box; }
+.px-edit { flex: 1; min-height: 0; display: flex; gap: 12px; padding-bottom: 18px; box-sizing: border-box; }
+.px-edit-l { flex: 0 0 58%; min-width: 0; }
+.px-edit-r { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 4px 8px 0; }
+.px-shot { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #000; }
+.px-shot img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.px-full .px-edit .px-own { height: var(--px-h) !important; min-height: var(--px-h) !important; padding: 0 8px !important; font-size: 14px !important; }
 .px-modal { width: 100%; box-sizing: border-box; padding: 4px 6px; display: flex; flex-direction: column; gap: 10px; }
 .px-modal-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
 

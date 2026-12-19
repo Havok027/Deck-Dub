@@ -28,6 +28,8 @@ export default function RegionsPage() {
   const [msg, setMsg] = useState("");
   const [lines, setLines] = useState<OcrLine[] | null>(null);
   const [scores, setScores] = useState<LangScore[] | null>(null);
+  const [step, setStep] = useState(2);
+  const [adv, setAdv] = useState(false);
 
   const apply = (p: RegionProfile) => {
     setProfile(p);
@@ -74,6 +76,26 @@ export default function RegionsPage() {
   const langOptions = (ocr?.families ?? []).length
     ? (ocr?.families ?? []).map((f) => ({ data: f.id, label: f.installed ? f.label : `${f.label} · ${f.size_mb} MB` }))
     : [{ data: "english", label: "English" }];
+
+  const pick = (id: string) => {
+    setSel(id);
+    setLines(null);
+    setScores(null);
+    setMsg("");
+  };
+
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+  // Mover e redimensionar agem só na região selecionada.
+  const move = (dx: number, dy: number) => {
+    if (!cur) return;
+    patch(cur.id, { x: round3(clamp(cur.x + dx, 0, 1 - cur.w)), y: round3(clamp(cur.y + dy, 0, 1 - cur.h)) });
+  };
+  const resize = (dw: number, dh: number) => {
+    if (!cur) return;
+    patch(cur.id, { w: round3(clamp(cur.w + dw, 0.02, 1 - cur.x)), h: round3(clamp(cur.h + dh, 0.02, 1 - cur.y)) });
+  };
+  const nextStep = () => setStep((v) => (v === 1 ? 2 : v === 2 ? 5 : 1));
+  const d = step / 100;
 
   const patch = (id: string, ch: Partial<Region>) => {
     setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, ...ch } : r)));
@@ -194,26 +216,20 @@ export default function RegionsPage() {
         <b className="px-title">{t("rg_title")}</b>
         <span className="px-hint" style={{ padding: 0 }}>{gameName ? t("rg_game", { name: gameName }) : t("rg_default")}</span>
       </div>
-      <Focusable className="px-btnrow" {...ROW}>
-        <GButton on={dirty} disabled={busy || !profile} onClick={onSave}>{t("rg_save")}</GButton>
-        <GButton disabled={busy} onClick={() => add()}>{t("rg_add")}</GButton>
-        <GButton disabled={busy} onClick={() => add({ x: 0, y: 0, w: 1, h: 1 })}>{t("rg_full")}</GButton>
-        <GButton disabled={busy || !cur} onClick={del}>{t("rg_del")}</GButton>
-        <GButton onClick={() => Navigation.NavigateBack()}>{t("back")}</GButton>
-      </Focusable>
-      <div className="px-scroll">
-        <div className="px-panel px-col">
+      <div className="px-edit">
+        <div className="px-edit-l">
           {cap.preview ? (
-            <div style={{ position: "relative", width: 520, maxWidth: "100%" }}>
-              <img src={cap.preview} alt="" style={{ width: "100%", display: "block", borderRadius: 6 }} />
+            <div className="px-shot">
+              <img src={cap.preview} alt="" />
               {regions.map((r, i) => (
                 <div
                   key={r.id}
+                  onClick={() => pick(r.id)}
                   style={{
                     position: "absolute", left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
-                    boxSizing: "border-box", fontSize: 11, lineHeight: 1,
+                    boxSizing: "border-box", fontSize: 13, fontWeight: 700, lineHeight: 1, padding: 2,
                     border: `2px solid ${r.id === sel ? "#ffffff" : "#7c5cff"}`,
-                    background: r.id === sel ? "rgba(124,92,255,.30)" : "rgba(124,92,255,.12)",
+                    background: r.id === sel ? "rgba(124,92,255,.35)" : "rgba(124,92,255,.14)",
                     opacity: r.enabled ? 1 : 0.4,
                   }}
                 >
@@ -224,68 +240,91 @@ export default function RegionsPage() {
           ) : (
             <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_capture")}</div>
           )}
-          {regions.length === 0 ? (
-            <div className="px-hint" style={{ padding: 0 }}>{t("rg_none")}</div>
-          ) : (
-            <div className="px-row">
-              {regions.map((r, i) => (
-                <GButton key={r.id} on={r.id === sel} onClick={() => setSel(r.id)}>{i + 1}</GButton>
-              ))}
-            </div>
-          )}
-          <div className="px-hint" style={{ padding: 0, color: over ? "#e5484d" : undefined }}>{t("rg_cost", { total, budget })}</div>
-          <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.12)" }}>
-            <div style={{ width: `${Math.min(100, (total / budget) * 100)}%`, height: "100%", borderRadius: 3, background: over ? "#e5484d" : "#7c5cff" }} />
-          </div>
-          {dirty && <div className="px-hint" style={{ padding: 0 }}>{t("rg_unsaved")}</div>}
         </div>
-
-        {cur && (
-          <div className="px-panel px-col" style={{ marginTop: 10 }}>
-            <div className="px-label">{t("rg_region", { n: regions.indexOf(cur) + 1 })}</div>
-            <SliderField label={t("rg_x")} value={Math.round(cur.x * 100)} min={0} max={98} step={1} showValue
-              onChange={(v: number) => patch(cur.id, { x: clamp(v / 100, 0, 1 - cur.w) })} />
-            <SliderField label={t("rg_y")} value={Math.round(cur.y * 100)} min={0} max={98} step={1} showValue
-              onChange={(v: number) => patch(cur.id, { y: clamp(v / 100, 0, 1 - cur.h) })} />
-            <SliderField label={t("rg_w")} value={Math.round(cur.w * 100)} min={2} max={100} step={1} showValue
-              onChange={(v: number) => patch(cur.id, { w: clamp(v / 100, 0.02, 1 - cur.x) })} />
-            <SliderField label={t("rg_h")} value={Math.round(cur.h * 100)} min={2} max={100} step={1} showValue
-              onChange={(v: number) => patch(cur.id, { h: clamp(v / 100, 0.02, 1 - cur.y) })} />
-            <DropdownItem label={t("rg_lang")} rgOptions={langOptions} selectedOption={cur.lang}
-              onChange={(o: { data: string }) => patch(cur.id, { lang: o.data })} />
-            {needModel && (
-              <Focusable className="px-btnrow" {...ROW}>
-                <GButton disabled={busy || downloading || !ready} onClick={onDownload}>
-                  {downloading ? t("rg_downloading") : t("rg_download", { mb: fam?.size_mb ?? 0 })}
-                </GButton>
-              </Focusable>
-            )}
-            <DropdownItem label={t("rg_mode")} selectedOption={cur.mode}
-              rgOptions={[{ data: "manual", label: t("rg_manual") }, { data: "auto", label: t("rg_auto") }]}
-              onChange={(o: { data: string }) => patch(cur.id, { mode: o.data === "auto" ? "auto" : "manual" })} />
-            {cur.mode === "auto" && (
-              <SliderField label={t("rg_interval")} value={cur.interval} min={1} max={10} step={1} showValue
-                onChange={(v: number) => patch(cur.id, { interval: v })} />
-            )}
-            <ToggleField label={t("rg_enabled")} checked={cur.enabled} onChange={(v: boolean) => patch(cur.id, { enabled: v })} />
-          </div>
-        )}
-
-        <div className="px-panel px-col" style={{ marginTop: 10 }}>
-          {!ready && <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_ocr")}</div>}
+        <div className="px-edit-r">
           <Focusable className="px-btnrow" {...ROW}>
-            <GButton disabled={!canOcr} onClick={onDetectSub}>{t("rg_detect_sub")}</GButton>
-            <GButton disabled={!canOcr || !cur || needModel} onClick={onTest}>{t("rg_test")}</GButton>
-            <GButton disabled={!canOcr || !cur} onClick={onDetectLang}>{t("rg_detect_lang")}</GButton>
+            {regions.map((r, i) => (
+              <GButton key={r.id} on={r.id === sel} disabled={busy} onClick={() => pick(r.id)}>{i + 1}</GButton>
+            ))}
+            {regions.length < maxRegions && <GButton disabled={busy} onClick={() => add()}>+</GButton>}
           </Focusable>
+          {regions.length === 0 && <div className="px-hint" style={{ padding: 0 }}>{t("rg_none")}</div>}
+          {cur && (
+            <>
+              <div className="px-label" style={{ marginBottom: 0 }}>{t("rg_region", { n: regions.indexOf(cur) + 1 })} · {t("rg_move")}</div>
+              <Focusable className="px-btnrow" {...ROW}>
+                <GButton onClick={() => move(-d, 0)}>◀</GButton>
+                <GButton onClick={() => move(0, -d)}>▲</GButton>
+                <GButton onClick={() => move(0, d)}>▼</GButton>
+                <GButton onClick={() => move(d, 0)}>▶</GButton>
+              </Focusable>
+              <div className="px-label" style={{ marginBottom: 0 }}>{t("rg_size")}</div>
+              <Focusable className="px-btnrow" {...ROW}>
+                <GButton onClick={() => resize(-d, 0)}>↔ −</GButton>
+                <GButton onClick={() => resize(d, 0)}>↔ +</GButton>
+                <GButton onClick={() => resize(0, -d)}>↕ −</GButton>
+                <GButton onClick={() => resize(0, d)}>↕ +</GButton>
+              </Focusable>
+              <Focusable className="px-btnrow" {...ROW}>
+                <GButton onClick={nextStep}>{t("rg_step", { n: step })}</GButton>
+                <GButton on disabled={!canOcr || needModel} onClick={onTest}>{t("rg_test")}</GButton>
+              </Focusable>
+            </>
+          )}
+          <Focusable className="px-btnrow" {...ROW}>
+            <GButton on={dirty} disabled={busy || !profile} onClick={onSave}>{t("rg_save")}</GButton>
+            <GButton disabled={busy || !cur} onClick={del}>{t("rg_del")}</GButton>
+            <GButton onClick={() => Navigation.NavigateBack()}>{t("back")}</GButton>
+          </Focusable>
+          {!ready && <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_ocr")}</div>}
+          {dirty && <div className="px-hint" style={{ padding: 0 }}>{t("rg_unsaved")}</div>}
           {msg && <div>{msg}</div>}
-          {scores && scores.map((s) => (
-            <div key={s.family} style={{ opacity: 0.8 }}>{labelOf(s.family)}: {Math.round(s.score)} ({s.lines})</div>
-          ))}
           {lines && lines.length === 0 && <div>{t("rg_nolines")}</div>}
-          {lines && lines.slice(0, 25).map((l, i) => (
+          {lines && lines.slice(0, 6).map((l, i) => (
             <div key={i}>{l.text} <span style={{ opacity: 0.5 }}>{Math.round(l.score * 100)}%</span></div>
           ))}
+          {scores && scores.map((sc) => (
+            <div key={sc.family} style={{ opacity: 0.8 }}>{labelOf(sc.family)}: {Math.round(sc.score)} ({sc.lines})</div>
+          ))}
+          <Focusable className="px-btnrow" {...ROW}>
+            <GButton on={adv} onClick={() => setAdv((v) => !v)}>{adv ? t("rg_adv_hide") : t("rg_adv")}</GButton>
+          </Focusable>
+          {adv && (
+            <div className="px-panel px-col">
+              <Focusable className="px-btnrow" {...ROW}>
+                <GButton disabled={busy || regions.length >= maxRegions} onClick={() => add({ x: 0, y: 0, w: 1, h: 1 })}>{t("rg_full")}</GButton>
+                <GButton disabled={!canOcr} onClick={onDetectSub}>{t("rg_detect_sub")}</GButton>
+              </Focusable>
+              {cur && (
+                <>
+                  <Focusable className="px-btnrow" {...ROW}>
+                    <GButton disabled={!canOcr} onClick={onDetectLang}>{t("rg_detect_lang")}</GButton>
+                  </Focusable>
+                  <DropdownItem label={t("rg_lang")} rgOptions={langOptions} selectedOption={cur.lang}
+                    onChange={(o: { data: string }) => patch(cur.id, { lang: o.data })} />
+                  {needModel && (
+                    <Focusable className="px-btnrow" {...ROW}>
+                      <GButton disabled={busy || downloading || !ready} onClick={onDownload}>
+                        {downloading ? t("rg_downloading") : t("rg_download", { mb: fam?.size_mb ?? 0 })}
+                      </GButton>
+                    </Focusable>
+                  )}
+                  <DropdownItem label={t("rg_mode")} selectedOption={cur.mode}
+                    rgOptions={[{ data: "manual", label: t("rg_manual") }, { data: "auto", label: t("rg_auto") }]}
+                    onChange={(o: { data: string }) => patch(cur.id, { mode: o.data === "auto" ? "auto" : "manual" })} />
+                  {cur.mode === "auto" && (
+                    <SliderField label={t("rg_interval")} value={cur.interval} min={1} max={10} step={1} showValue
+                      onChange={(v: number) => patch(cur.id, { interval: v })} />
+                  )}
+                  <ToggleField label={t("rg_enabled")} checked={cur.enabled} onChange={(v: boolean) => patch(cur.id, { enabled: v })} />
+                </>
+              )}
+              <div className="px-hint" style={{ padding: 0, color: over ? "#e5484d" : undefined }}>{t("rg_cost", { total, budget })}</div>
+              <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.12)" }}>
+                <div style={{ width: `${Math.min(100, (total / budget) * 100)}%`, height: "100%", borderRadius: 3, background: over ? "#e5484d" : "#7c5cff" }} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <Signature />
