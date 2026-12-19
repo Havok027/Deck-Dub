@@ -1,6 +1,7 @@
 export const ROUTE = "/deck-dub/main";
 export const ROUTE_CAPTURE = "/deck-dub/capture";
 export const ROUTE_REGIONS = "/deck-dub/regions";
+export const ROUTE_GUIDE = "/deck-dub/guide";
 
 export interface Settings {
   target_lang: string;
