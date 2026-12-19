@@ -1,7 +1,7 @@
-# 0.6.2
+# 0.6.3
 
-- Editor de regiões refeito: foto reduzida da tela à esquerda, sempre visível, e botões à direita, sem rolagem.
-- Escolha a região (1, 2, 3...) e os botões agem só nela: mover (setas), tamanho (largura e altura) e passo (1%, 2% ou 5%).
-- Toque numa caixa da foto para selecionar a região.
-- Testar, Salvar, Excluir e Voltar ficam ao alcance, sem cortes na borda da tela.
-- Tela cheia, Detectar legenda, Detectar idioma, idioma, modo, intervalo e custo ficam em "Avançado".
+- Novo fluxo guiado "Configurar este jogo" no menu rápido, em 4 passos: preparar, foto da tela, legenda e testar.
+- "Testar tudo": um toque usa a última foto, lê o texto da área e mostra a tradução, com ✓/✗ em cada etapa.
+- Sugerir legenda automaticamente ou usar a parte de baixo da tela; ajuste fino pelo editor de áreas.
+- Menu rápido reorganizado: o fluxo guiado em destaque e as telas técnicas em "Avançado".
+- Textos mais simples: "região" virou "área de texto" e "OCR" virou "leitor de texto".
