@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import type { CaptureInfo, CheckItem, OcrResult, OcrStatus, Settings, TestResult } from "./types";
+import type { CaptureInfo, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
 
 export const ping = callable<[], { ok: boolean; version: string }>("ping");
 export const getSettings = callable<[], Settings>("get_settings");
@@ -12,5 +12,10 @@ export const captureNow = callable<[delay: number], { started: boolean; error?: 
 export const getLastCapture = callable<[], CaptureInfo>("get_last_capture");
 export const ocrStatus = callable<[], OcrStatus>("ocr_status");
 export const ocrInstall = callable<[], { started: boolean }>("ocr_install");
-export const ocrRead = callable<[], OcrResult>("ocr_read");
+export const ocrRead = callable<[lang: string, crop: number[] | null], OcrResult>("ocr_read");
+export const ocrDetectRegions = callable<[], RectsResult>("ocr_detect_regions");
+export const ocrDetectLang = callable<[crop: number[] | null], LangDetect>("ocr_detect_lang");
+export const ocrInstallFamily = callable<[family: string], { started: boolean }>("ocr_install_family");
+export const getRegions = callable<[key: string], RegionProfile>("get_regions");
+export const saveRegions = callable<[key: string, name: string, regions: Region[]], RegionProfile>("save_regions");
 export const ocrRemove = callable<[], { removed: boolean }>("ocr_remove");

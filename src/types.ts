@@ -1,5 +1,6 @@
 export const ROUTE = "/deck-dub/main";
 export const ROUTE_CAPTURE = "/deck-dub/capture";
+export const ROUTE_REGIONS = "/deck-dub/regions";
 
 export interface Settings {
   target_lang: string;
@@ -36,18 +37,28 @@ export interface CheckItem {
   detail: string;
 }
 
+export interface OcrFamily {
+  id: string;
+  label: string;
+  installed: boolean;
+  size_mb: number;
+}
+
 export interface OcrStatus {
   state: "none" | "installing" | "ready" | "error";
   step: string;
   error: string;
   log: string[];
   python: string;
+  families: OcrFamily[];
+  download: { family: string; running: boolean; error: string };
 }
 
 export interface OcrLine {
   text: string;
   score: number;
   box: number[][];
+  rect: number[];
 }
 
 export interface OcrResult {
@@ -67,6 +78,49 @@ export interface CaptureInfo {
   h?: number;
   ms?: number;
   method?: string;
+  error?: string;
+  detail?: string;
+}
+
+export interface Region {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  lang: string;
+  mode: "manual" | "auto";
+  interval: number;
+  enabled: boolean;
+}
+
+export interface RegionProfile {
+  key: string;
+  name: string;
+  regions: Region[];
+  warnings: string[];
+  cost: { total: number; budget: number; per: Record<string, number> };
+  limits: Record<string, number>;
+}
+
+export interface LangScore {
+  family: string;
+  score: number;
+  lines: number;
+}
+
+export interface LangDetect {
+  ok: boolean;
+  best?: string;
+  scores?: LangScore[];
+  error?: string;
+  detail?: string;
+}
+
+export interface RectsResult {
+  ok: boolean;
+  rects?: number[][];
   error?: string;
   detail?: string;
 }

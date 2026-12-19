@@ -1,4 +1,4 @@
-import { Focusable, Navigation } from "@decky/ui";
+import { DropdownItem, Focusable, Navigation } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { captureNow, diagnoseCapture, getLastCapture, ocrInstall, ocrRead, ocrRemove, ocrStatus } from "./api";
 import { t, te } from "./i18n";
@@ -20,8 +20,9 @@ export default function CapturePage() {
   const [info, setInfo] = useState<CaptureInfo>({ has: false });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [ocr, setOcr] = useState<OcrStatus>({ state: "none", step: "", error: "", log: [], python: "" });
+  const [ocr, setOcr] = useState<OcrStatus>({ state: "none", step: "", error: "", log: [], python: "", families: [], download: { family: "", running: false, error: "" } });
   const [reading, setReading] = useState(false);
+  const [ocrLang, setOcrLang] = useState("english");
   const [ocrRes, setOcrRes] = useState<OcrResult | null>(null);
 
   const pollOcr = async () => {
@@ -67,7 +68,7 @@ export default function CapturePage() {
     setReading(true);
     setOcrRes(null);
     try {
-      setOcrRes(await ocrRead());
+      setOcrRes(await ocrRead(ocrLang, null));
     } catch {
       setMsg(te("unknown"));
     } finally {
@@ -147,6 +148,14 @@ export default function CapturePage() {
           <div className="px-label">{t("ocr_title")}</div>
           <div>{ocrStateText}</div>
           {ocr.state !== "ready" && <div className="px-hint" style={{ padding: 0 }}>{t("ocr_hint")}</div>}
+          {ocr.state === "ready" && ocr.families.filter((f) => f.installed).length > 1 && (
+            <DropdownItem
+              label={t("ocr_lang")}
+              rgOptions={ocr.families.filter((f) => f.installed).map((f) => ({ data: f.id, label: f.label }))}
+              selectedOption={ocrLang}
+              onChange={(o: { data: string }) => setOcrLang(o.data)}
+            />
+          )}
           <Focusable className="px-btnrow" {...ROW}>
             {ocr.state !== "ready" && (
               <GButton disabled={ocr.state === "installing"} onClick={() => void onInstall()}>{t("ocr_install")}</GButton>
