@@ -1,5 +1,9 @@
-# 0.5.0
+# 0.6.0
 
-- OCR local (etapa 2 do motor): na tela "Teste de captura" há um painel novo com os botões Instalar OCR, Ler texto da captura e Remover OCR.
-- A instalação usa o Python do sistema e guarda tudo numa pasta do plugin (RapidOCR e ONNX Runtime), sem alterar o SteamOS. O log aparece na tela.
-- Ler texto da captura mostra cada linha reconhecida, a confiança e o tempo gasto.
+- Nova tela "Regiões" no menu rápido: adicione, mova, redimensione e exclua regiões sobre a última captura, ou use a tela cheia. As regiões ficam salvas por jogo.
+- Cada região tem idioma do texto, modo (manual ou automático), intervalo e ativa/inativa.
+- Limites de consumo: máximo de regiões, máximo de automáticas, tela cheia só manual e um teto de custo estimado, com medidor na tela.
+- OCR por idioma: modelos de inglês (padrão), chinês/japonês, coreano, latim, cirílico, grego e tailandês, baixados só quando você escolhe. Corrige a leitura de coreano.
+- Botão "Detectar legenda": sugere retângulos a partir da cor do texto (claro com contorno escuro).
+- Botão "Detectar idioma": testa os modelos instalados na região e escolhe o que lê melhor.
+- Botão "Testar região": lê só o recorte e mostra o texto, a confiança e o tempo.

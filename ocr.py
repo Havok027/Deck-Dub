@@ -1,4 +1,5 @@
-"""OCR local do Deck-Dub: instala o RapidOCR (ONNX) numa pasta própria e lê o texto de imagens.
+"""OCR local do Deck-Dub: instala o RapidOCR (ONNX) numa pasta própria, baixa os modelos por idioma
+e lê o texto de imagens.
 
 Nada é instalado no SteamOS: tudo vai para <pasta de dados do plugin>/ocr e roda com o Python do
 sistema (o Python embutido do Decky não serve para bibliotecas nativas)."""
@@ -8,16 +9,55 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 PKGS = ["rapidocr", "onnxruntime"]
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
 MARK = "@@RESULT@@"
 MIN_FREE = 1_500_000_000
-STEPS = ("python", "pip", "packages", "opencv", "models")
+
+# Modelos PP-OCRv5 em ONNX: um detector e um classificador comuns, mais um reconhecedor por família de escrita.
+PADDLE = "https://github.com/MeKo-Christian/paddleocr-onnx/releases/download/v1.0.0"
+MONKT = "https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages"
+CLS_URL = "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv3/ch_ppocr_mobile_v2.0_cls_train.onnx"
+SHARED_FILES: List[Tuple[str, str, int]] = [
+    (f"{PADDLE}/PP-OCRv5_mobile_det.onnx", "det.onnx", 4_748_769),
+    (CLS_URL, "cls.onnx", 581_639),
+]
+FAMILIES: Dict[str, Dict[str, Any]] = {
+    "english": {"label": "English", "files": [
+        (f"{MONKT}/english/rec.onnx", "english_rec.onnx", 7_830_888), (f"{MONKT}/english/dict.txt", "english_dict.txt", 1_416)]},
+    "ch": {"label": "中文 / 日本語 / English", "files": [
+        (f"{PADDLE}/PP-OCRv5_mobile_rec.onnx", "ch_rec.onnx", 16_517_247), (f"{MONKT}/chinese/dict.txt", "ch_dict.txt", 74_012)]},
+    "korean": {"label": "한국어", "files": [
+        (f"{MONKT}/korean/rec.onnx", "korean_rec.onnx", 13_401_252), (f"{MONKT}/korean/dict.txt", "korean_dict.txt", 47_451)]},
+    "latin": {"label": "Latin (PT, ES, FR, DE, IT...)", "files": [
+        (f"{MONKT}/latin/rec.onnx", "latin_rec.onnx", 7_862_832), (f"{MONKT}/latin/dict.txt", "latin_dict.txt", 1_634)]},
+    "eslav": {"label": "Кириллица (RU, UK...)", "files": [
+        (f"{MONKT}/eslav/rec.onnx", "eslav_rec.onnx", 7_870_092), (f"{MONKT}/eslav/dict.txt", "eslav_dict.txt", 1_663)]},
+    "greek": {"label": "Ελληνικά", "files": [
+        (f"{MONKT}/greek/rec.onnx", "greek_rec.onnx", 7_791_200), (f"{MONKT}/greek/dict.txt", "greek_dict.txt", 1_103)]},
+    "thai": {"label": "ไทย", "files": [
+        (f"{MONKT}/thai/rec.onnx", "thai_rec.onnx", 7_873_480), (f"{MONKT}/thai/dict.txt", "thai_dict.txt", 1_767)]},
+}
+# Do mais leve para o mais pesado: serve de ordem de desempate na detecção de idioma.
+FAMILY_ORDER = ["english", "latin", "eslav", "greek", "thai", "korean", "ch"]
+DEFAULT_FAMILY = "english"
 
 Stream = Callable[[List[str], Dict[str, str], Callable[[str], None], float], int]
 Probe = Callable[[List[str], Dict[str, str]], Tuple[int, str]]
+Download = Callable[[str, str, int, Callable[[str], None]], None]
+
+
+def clean_env() -> Dict[str, str]:
+    """Ambiente sem as variáveis de Python/bibliotecas que o Decky muda ao empacotar o seu Python."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    orig = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    env.pop("LD_LIBRARY_PATH", None)
+    if orig:
+        env["LD_LIBRARY_PATH"] = orig
+    return env
 
 
 def stream_cmd(cmd: List[str], env: Dict[str, str], log: Callable[[str], None], timeout: float) -> int:
@@ -57,21 +97,111 @@ def fetch_file(url: str, path: str) -> None:
         fh.write(body)
 
 
+def size_ok(path: str, expected: int) -> bool:
+    try:
+        n = os.path.getsize(path)
+    except OSError:
+        return False
+    return expected * 0.5 <= n <= expected * 2  # pega página de erro salva no lugar do modelo
+
+
+def download_file(url: str, dest: str, expected: int, log: Callable[[str], None]) -> None:
+    """Baixa para .part, confere o tamanho e só então renomeia. Tenta o urllib e, se falhar, o curl."""
+    part = dest + ".part"
+    log(f"baixando {os.path.basename(dest)} (~{expected // 1000} KB)")
+    try:
+        from translator import _ssl_context
+        req = urllib.request.Request(url, headers={"User-Agent": "Deck-Dub"})
+        with urllib.request.urlopen(req, timeout=60, context=_ssl_context()) as r, open(part, "wb") as fh:
+            shutil.copyfileobj(r, fh, 65536)
+    except Exception as e:  # noqa: BLE001
+        log(f"urllib falhou ({repr(e)[:120]}); tentando curl")
+        try:
+            p = subprocess.run(["curl", "-L", "--fail", "-sS", "--max-time", "600", "-o", part, url],
+                               capture_output=True, env=clean_env(), timeout=620)
+        except (OSError, subprocess.SubprocessError) as e2:
+            raise RuntimeError(f"curl: {e2}")
+        if p.returncode != 0:
+            raise RuntimeError(f"curl {p.returncode}: {p.stderr.decode('utf-8', 'replace')[:200]}")
+    if not size_ok(part, expected):
+        size = os.path.getsize(part) if os.path.exists(part) else 0
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise RuntimeError(f"tamanho inesperado: {size} bytes (esperado ~{expected})")
+    os.replace(part, dest)
+
+
+class ModelStore:
+    """Modelos do OCR: detector e classificador comuns + um reconhecedor por família de idioma."""
+
+    def __init__(self, dirpath: str, download: Download = download_file) -> None:
+        self.dir = dirpath
+        self._download = download
+
+    def files_for(self, family: str) -> List[Tuple[str, str, int]]:
+        return SHARED_FILES + list(FAMILIES[family]["files"])
+
+    def _have(self, name: str, size: int) -> bool:
+        return size_ok(os.path.join(self.dir, name), size)
+
+    def installed(self, family: str) -> bool:
+        return family in FAMILIES and all(self._have(n, s) for _, n, s in self.files_for(family))
+
+    def size_mb(self, family: str) -> float:
+        """Quanto falta baixar para esta família (o detector comum conta só se ainda não existir)."""
+        missing = [s for _, n, s in self.files_for(family) if not self._have(n, s)]
+        return round(sum(missing) / 1_000_000, 1)
+
+    def ensure(self, family: str, log: Callable[[str], None]) -> bool:
+        if family not in FAMILIES:
+            return False
+        os.makedirs(self.dir, exist_ok=True)
+        for url, name, size in self.files_for(family):
+            if self._have(name, size):
+                continue
+            ok = False
+            for attempt in (1, 2):
+                try:
+                    self._download(url, os.path.join(self.dir, name), size, log)
+                    ok = True
+                    break
+                except Exception as e:  # noqa: BLE001
+                    log(f"! {name}: {e} (tentativa {attempt}/2)")
+            if not ok:
+                return False
+        return True
+
+
+def crop_args(crop: Any) -> List[str]:
+    """Valida o recorte [x, y, w, h] em frações; devolve os argumentos da linha de comando ou []."""
+    try:
+        x, y, w, h = [float(v) for v in crop]
+    except (TypeError, ValueError):
+        return []
+    if not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
+        return []
+    return ["--crop", f"{x:.4f}", f"{y:.4f}", f"{w:.4f}", f"{h:.4f}"]
+
+
 class OcrManager:
     def __init__(self, base: str, plugin_dir: str, stream: Stream = stream_cmd, probe: Probe = probe_cmd,
                  fetch: Callable[[str, str], None] = fetch_file,
                  which: Callable[[str], Optional[str]] = shutil.which,
                  free: Callable[[str], int] = lambda p: shutil.disk_usage(p).free,
-                 run: Callable[..., Any] = subprocess.run) -> None:
+                 run: Callable[..., Any] = subprocess.run, models: Optional[ModelStore] = None) -> None:
         self.base = base
         self.site = os.path.join(base, "site")
         self.boot = os.path.join(base, "bootstrap")
         self.logfile = os.path.join(base, "install.log")
         self.ready_file = os.path.join(base, "ready.json")
         self.worker = os.path.join(plugin_dir, "ocr_worker.py")
+        self.models = models or ModelStore(os.path.join(base, "models"))
         self._stream, self._probe, self._fetch, self._which, self._free, self._run = stream, probe, fetch, which, free, run
         self._lock = threading.Lock()
         self._running = False
+        self._dl: Dict[str, Any] = {"family": "", "running": False, "error": ""}
         self.step = ""
         self.error = ""
 
@@ -111,16 +241,14 @@ class OcrManager:
             state = "error"
         else:
             state = "none"
+        families = [{"id": f, "label": FAMILIES[f]["label"], "installed": self.models.installed(f),
+                    "size_mb": self.models.size_mb(f)} for f in FAMILY_ORDER]
         return {"state": state, "step": self.step, "error": self.error, "log": self._tail(),
-                "python": ready.get("python", "")}
+                "python": ready.get("python", ""), "families": families, "download": dict(self._dl)}
 
     # ------------------------------------------------------------ instalação
     def _env(self, boot: bool = False, site: bool = False) -> Dict[str, str]:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
-        orig = env.pop("LD_LIBRARY_PATH_ORIG", None)  # o Decky muda essas variáveis ao empacotar o Python
-        env.pop("LD_LIBRARY_PATH", None)
-        if orig:
-            env["LD_LIBRARY_PATH"] = orig
+        env = clean_env()
         paths = ([self.boot] if boot else []) + ([self.site] if site else [])
         if paths:
             env["PYTHONPATH"] = os.pathsep.join(paths)
@@ -144,7 +272,7 @@ class OcrManager:
 
     def start_install(self) -> bool:
         with self._lock:
-            if self._running:
+            if self._running or self._dl["running"]:
                 return False
             self._running = True
         self.error = ""
@@ -207,26 +335,47 @@ class OcrManager:
         if rc != 0:
             log("aviso: não troquei o OpenCV pela versão sem janelas; seguindo com a instalada")
         self.step = "models"
-        rc = self._stream([py, self.worker, "--selftest"], self._env(site=True), log, 900)
+        if not self.models.ensure(DEFAULT_FAMILY, log):
+            return False, "models_failed"
+        rc = self._stream([py, self.worker, "selftest", "--models", self.models.dir, "--lang", DEFAULT_FAMILY],
+                          self._env(site=True), log, 900)
         if rc != 0:
             return False, "selftest_failed"
         with open(self.ready_file, "w", encoding="utf-8") as fh:
             json.dump({"python": py, "version": ".".join(map(str, ver)), "at": time.time()}, fh)
         return True, ""
 
+    # ------------------------------------------------------------ modelos de outros idiomas
+    def install_family(self, family: str) -> bool:
+        if family not in FAMILIES:
+            return False
+        with self._lock:
+            if self._running or self._dl["running"]:
+                return False
+            self._dl = {"family": family, "running": True, "error": ""}
+        threading.Thread(target=self._family_thread, args=(family,), daemon=True).start()
+        return True
+
+    def _family_thread(self, family: str) -> None:
+        ok = False
+        try:
+            ok = self.models.ensure(family, self._log)
+        except Exception as e:  # noqa: BLE001
+            self._log(f"! erro inesperado: {e!r}")
+        self._log(f"== Modelo {family}: {'pronto' if ok else 'falhou'} ==")
+        self._dl = {"family": family, "running": False, "error": "" if ok else "models_failed"}
+
     # ------------------------------------------------------------ leitura
-    def read_image(self, image: str) -> Dict[str, Any]:
+    def _worker(self, args: List[str], timeout: float) -> Dict[str, Any]:
         ready = self._ready()
         if not ready:
             return {"ok": False, "error": "not_ready"}
-        if not image or not os.path.isfile(image):
-            return {"ok": False, "error": "no_capture"}
         t0 = time.monotonic()
         try:
-            p = self._run([ready["python"], self.worker, "--image", image], capture_output=True, timeout=120,
+            p = self._run([ready["python"], self.worker, *args], capture_output=True, timeout=timeout,
                           env=self._env(site=True))
         except subprocess.TimeoutExpired:
-            return {"ok": False, "error": "timeout", "detail": "o OCR demorou mais de 120 s"}
+            return {"ok": False, "error": "timeout", "detail": f"o OCR demorou mais de {int(timeout)} s"}
         except (OSError, subprocess.SubprocessError) as e:
             return {"ok": False, "error": "ocr_failed", "detail": str(e)[:300]}
         out = p.stdout.decode("utf-8", "replace")
@@ -242,10 +391,40 @@ class OcrManager:
                 return {"ok": False, "error": "ocr_failed", "detail": str(res.get("error", ""))[:300]}
         return {"ok": False, "error": "ocr_failed", "detail": p.stderr.decode("utf-8", "replace")[-300:]}
 
+    def read_image(self, image: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
+        if not self._ready():
+            return {"ok": False, "error": "not_ready"}
+        if not image or not os.path.isfile(image):
+            return {"ok": False, "error": "no_capture"}
+        lang = lang if lang in FAMILIES else DEFAULT_FAMILY
+        if not self.models.installed(lang):
+            return {"ok": False, "error": "lang_missing"}
+        return self._worker(["read", "--image", image, "--models", self.models.dir, "--lang", lang,
+                             *crop_args(crop)], 120)
+
+    def detect_regions(self, image: str) -> Dict[str, Any]:
+        if not self._ready():
+            return {"ok": False, "error": "not_ready"}
+        if not image or not os.path.isfile(image):
+            return {"ok": False, "error": "no_capture"}
+        return self._worker(["detect", "--image", image], 60)
+
+    def detect_language(self, image: str, crop: Any = None) -> Dict[str, Any]:
+        if not self._ready():
+            return {"ok": False, "error": "not_ready"}
+        if not image or not os.path.isfile(image):
+            return {"ok": False, "error": "no_capture"}
+        fams = [f for f in FAMILY_ORDER if self.models.installed(f)]
+        if len(fams) < 2:
+            return {"ok": False, "error": "few_langs"}
+        return self._worker(["langs", "--image", image, "--models", self.models.dir, "--families", ",".join(fams),
+                             *crop_args(crop)], 180)
+
     def remove(self) -> bool:
-        if self._running:
+        if self._running or self._dl["running"]:
             return False
         shutil.rmtree(self.base, ignore_errors=True)
         self.error = ""
         self.step = ""
+        self._dl = {"family": "", "running": False, "error": ""}
         return True

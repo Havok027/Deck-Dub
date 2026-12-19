@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status: tradução de texto, teste de captura de tela e OCR local. A ligação entre eles e a exibição sobre o jogo entram nas próximas partes.
+Status: tradução de texto, captura de tela, OCR local por idioma e editor de regiões. A tradução automática das regiões e a exibição sobre o jogo entram nas próximas partes.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -19,3 +19,6 @@ No menu rápido, abra **Teste de captura**, toque em **Capturar em 5 s** e volte
 
 ## OCR local
 Em **Teste de captura**, toque em **Instalar OCR** (baixa algumas centenas de MB, uma vez). Depois, faça uma captura e toque em **Ler texto da captura**. Tudo fica na pasta de dados do plugin; **Remover OCR** apaga.
+
+## Regiões
+No menu rápido, abra **Regiões**. Com uma captura do jogo feita, adicione regiões (ou use **Detectar legenda**), escolha o idioma do texto de cada uma e toque em **Testar região**. Modelos de outros idiomas são baixados só quando você os escolhe. As regiões ficam salvas por jogo.

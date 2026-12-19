@@ -17,6 +17,7 @@ if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
 
 from capture import capture_frame, diagnose, preview_data_url  # noqa: E402
 from ocr import OcrManager  # noqa: E402
+from regions import RegionStore  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
@@ -87,15 +88,37 @@ class Plugin:
     async def ocr_remove(self) -> Dict[str, Any]:
         return {"removed": self._ocr_mgr().remove()}
 
-    async def ocr_read(self) -> Dict[str, Any]:
-        """Lê o texto da última captura."""
-        image = str(Plugin._last.get("file", "")) if Plugin._last.get("ok") else ""
-        res = await asyncio.to_thread(self._ocr_mgr().read_image, image)
+    def _last_image(self) -> str:
+        return str(Plugin._last.get("file", "")) if Plugin._last.get("ok") else ""
+
+    async def ocr_read(self, lang: str = "english", crop: Any = None) -> Dict[str, Any]:
+        """Lê o texto da última captura (ou só de um recorte [x, y, w, h] em frações) no idioma pedido."""
+        res = await asyncio.to_thread(self._ocr_mgr().read_image, self._last_image(), str(lang), crop)
         if res.get("ok"):
-            decky.logger.info(f"OCR leu {len(res.get('lines', []))} linhas em {res.get('ms')} ms")
+            decky.logger.info(f"OCR ({lang}) leu {len(res.get('lines', []))} linhas em {res.get('ms')} ms")
         else:
             decky.logger.warning(f"OCR falhou: {res.get('error')} {res.get('detail', '')}")
         return res
+
+    async def ocr_detect_regions(self) -> Dict[str, Any]:
+        """Sugere retângulos de legenda a partir da última captura (texto claro com contorno escuro)."""
+        return await asyncio.to_thread(self._ocr_mgr().detect_regions, self._last_image())
+
+    async def ocr_detect_lang(self, crop: Any = None) -> Dict[str, Any]:
+        """Descobre qual modelo instalado lê melhor a região."""
+        return await asyncio.to_thread(self._ocr_mgr().detect_language, self._last_image(), crop)
+
+    async def ocr_install_family(self, family: str) -> Dict[str, Any]:
+        return {"started": self._ocr_mgr().install_family(str(family))}
+
+    def _regions(self) -> RegionStore:
+        return RegionStore(os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "regions.json"))
+
+    async def get_regions(self, key: str = "default") -> Dict[str, Any]:
+        return self._regions().get(key)
+
+    async def save_regions(self, key: str, name: str, regions: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return self._regions().put(key, name, regions)
 
     async def _capture_job(self, delay: int) -> None:
         res: Dict[str, Any]
