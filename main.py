@@ -274,10 +274,16 @@ class Plugin:
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
         started = self._auto_runner().start(str(key))
-        if started:
-            # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
-            Plugin._auto.set_suspended(self._overlay().hidden)
-            self._overlay().on_auto_start(regs)  # helper sobe em 2º plano: ligar não espera (0.8.8)
+        # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
+        Plugin._auto.set_suspended(self._overlay().hidden or Plugin._capture_suspend)
+        if started or not self._overlay().auto or self._overlay().phase == "off":
+            # Também religa a exibição se o ciclo já rodava mas o overlay caiu
+            # (na 0.8.8 um AttributeError aqui derrubava o ligar e nenhuma box
+            # aparecia; agora a falha é registrada e o botão não quebra).
+            try:
+                self._overlay().on_auto_start(regs)  # helper em 2º plano: não espera (0.8.8)
+            except Exception as e:  # noqa: BLE001
+                decky.logger.error(f"overlay não ligou: {e!r}")
             ovl = self._overlay()
             decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
             if ovl.phase == "A":
@@ -287,16 +293,41 @@ class Plugin:
         decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
         return {"ok": True, "started": started}
 
+    async def _stop_auto(self, reason: str) -> bool:
+        if Plugin._auto is None or not Plugin._auto.running:
+            if Plugin._ovl is not None and Plugin._ovl.auto:
+                Plugin._ovl.on_auto_stop()  # limpa boxes/helper mesmo sem ciclo
+            return False
+        await asyncio.to_thread(Plugin._auto.stop)  # join curto (1,2 s) mesmo com ciclo preso
+        self._overlay().on_auto_stop()  # limpa boxes, helper e composição
+        decky.logger.info(f"tradução automática desligada ({reason})")
+        return True
+
     async def auto_stop(self) -> Dict[str, Any]:
-        if Plugin._auto is not None:
-            await asyncio.to_thread(Plugin._auto.stop)  # join curto (1,2 s) mesmo com ciclo preso
-            self._overlay().on_auto_stop()
-            decky.logger.info("tradução automática desligada")
+        await self._stop_auto("botão/atalho")
         return {"ok": True}
+
+    async def game_exited(self, appid: str = "") -> Dict[str, Any]:
+        """O jogo saiu/trocou (front avisa): desativa o tradutor (0.8.9).
+
+        Só desliga se o app que saiu é o do tradutor ligado — fechar uma
+        ferramenta/outro app com o jogo aberto não desliga nada. Ligado sem
+        jogo (chave "default"), sair de qualquer jogo desativa. Fechar o QAM,
+        suspender ou trocar de aba não passa por aqui."""
+        app = str(appid or "")
+        if Plugin._auto is None or not Plugin._auto.running or not app:
+            return {"ok": True, "stopped": False}
+        if Plugin._auto.key not in (app, "default"):
+            return {"ok": True, "stopped": False}
+        stopped = await self._stop_auto(f"saiu do jogo {app}")
+        return {"ok": True, "stopped": stopped}
 
     async def auto_status(self) -> Dict[str, Any]:
         st = self._auto_runner().status()
         st["ocr_server"] = self._ocr_mgr().server_info()
+        view = self._overlay().view()
+        st["overlay"] = {"phase": view["phase"], "boxes": view["boxes"],
+                         "helper_error": view["helper_error"], "qam_open": view["qam_open"]}
         return st
 
     async def translate_region_now(self, key: str, region_id: str) -> Dict[str, Any]:

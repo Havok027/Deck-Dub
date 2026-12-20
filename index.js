@@ -108,6 +108,7 @@ const saveRegions = callable("save_regions");
 const ocrRemove = callable("ocr_remove");
 const autoStart = callable("auto_start");
 const autoStop = callable("auto_stop");
+const gameExited = callable("game_exited");
 const autoStatus = callable("auto_status");
 callable("translate_region_now");
 callable("screen_translate");
@@ -325,7 +326,8 @@ const PT = {
     lang_download: "Baixar modelo ({mb} MB)", lang_downloading: "Baixando modelo...",
     lang_download_err: "Falha ao baixar o modelo. Veja a conexão e tente de novo.",
     lang_ready: "Modelo pronto neste aparelho.",
-    qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido.",
+    qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido. Ao sair do jogo, o tradutor desativa sozinho.",
+    qam_status: "{phase} · Leituras {reads} · Boxes {boxes}",
 };
 const EN = {
     app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -527,7 +529,8 @@ const EN = {
     lang_download: "Download model ({mb} MB)", lang_downloading: "Downloading model...",
     lang_download_err: "Model download failed. Check the connection and try again.",
     lang_ready: "Model ready on this device.",
-    qam_hint_boxes: "Subtitles appear over the game when you close the quick menu.",
+    qam_hint_boxes: "Subtitles appear over the game when you close the quick menu. Leaving the game turns the translator off by itself.",
+    qam_status: "{phase} · Reads {reads} · Boxes {boxes}",
 };
 const ES = {
     app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -729,7 +732,8 @@ const ES = {
     lang_download: "Descargar modelo ({mb} MB)", lang_downloading: "Descargando modelo...",
     lang_download_err: "Falló la descarga del modelo. Revisa la conexión e inténtalo de nuevo.",
     lang_ready: "Modelo listo en este dispositivo.",
-    qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido.",
+    qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido. Al salir del juego, el traductor se desactiva solo.",
+    qam_status: "{phase} · Lecturas {reads} · Cajas {boxes}",
 };
 const TABLES = { pt: PT, en: EN, es: ES };
 /** Idioma do cliente Steam; PT como padrão. Trocar por uma configuração salva, se houver. */
@@ -2303,6 +2307,7 @@ function QamPanel() {
     const [version, setVersion] = SP_REACT.useState("");
     const [dlBusy, setDlBusy] = SP_REACT.useState(false);
     const [ocr, setOcr] = SP_REACT.useState(null);
+    const [status, setStatus] = SP_REACT.useState(null);
     const [msg, setMsg] = SP_REACT.useState("");
     const pending = SP_REACT.useRef({});
     const timer = SP_REACT.useRef(null);
@@ -2315,6 +2320,7 @@ function QamPanel() {
         ocrStatus().then(setOcr).catch(() => undefined);
         ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
         const poll = () => autoStatus().then((s) => {
+            setStatus(s);
             const running = !!s.running;
             if (toggleWant.current !== null && running !== toggleWant.current
                 && Date.now() - toggleAt.current < 8000)
@@ -2414,7 +2420,19 @@ function QamPanel() {
                 window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("qam_active"), description: on ? t("qam_press_off") : t("qam_press_on"), onClick: () => void toggle() },
                     window.SP_REACT.createElement("span", { className: `px-pill ${on ? "px-pill-on" : "px-pill-off"}` }, on ? t("qam_on") : t("qam_off")))),
             msg && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg)))),
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg))),
+            on && status && (
+            // Linha discreta de diagnóstico (0.8.9): fase, leituras, boxes e
+            // erro — dá para fotografar o painel em vez de caçar log.
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" },
+                    t("qam_status", {
+                        phase: t(`ovl_phase_${status.overlay?.phase ?? "off"}`),
+                        reads: status.totals?.ocr ?? 0,
+                        boxes: status.overlay?.boxes ?? 0,
+                    }),
+                    (status.overlay?.helper_error || status.error)
+                        ? ` · ${status.overlay?.helper_error || status.error}` : "")))),
         window.SP_REACT.createElement(DFL.PanelSection, { title: t("mode_sec") },
             window.SP_REACT.createElement(DFL.PanelSectionRow, null,
                 window.SP_REACT.createElement(DFL.Field, { label: t("mode_sec"), childrenLayout: "below", bottomSeparator: "none" },
@@ -2486,6 +2504,92 @@ async function runAction() {
     }
 }
 
+/**
+ * Desativar ao sair do jogo (0.8.9, pedido do Mauro).
+ *
+ * Dois sinais, o que existir neste SteamOS:
+ * 1. SteamClient.GameSessions.RegisterForAppLifetimeNotifications — evento
+ *    de fim de vida do app (bRunning=false). Só vale para o app que já foi
+ *    visto como jogo principal (MainRunningApp): fechar ferramenta/outro
+ *    app com o jogo aberto não desativa nada.
+ * 2. Reserva sem polling agressivo: conferir o MainRunningApp a cada 4 s;
+ *    se o jogo principal some ou troca, o anterior saiu.
+ *
+ * Fechar o QAM, suspender o aparelho ou trocar de aba não mudam o jogo
+ * principal, então não desativam. O backend (game_exited) ainda confere se
+ * o app que saiu é o do tradutor ligado antes de desligar.
+ */
+function startGameExitWatch(onExit) {
+    let lastMain = null;
+    const seenMain = new Set();
+    let lastExit = "";
+    let lastExitAt = 0;
+    const fire = (appid) => {
+        const now = Date.now();
+        if (appid === lastExit && now - lastExitAt < 10000)
+            return; // os 2 sinais duplicam
+        lastExit = appid;
+        lastExitAt = now;
+        try {
+            onExit(appid);
+        }
+        catch {
+            /* backend fora do ar: o próximo ligar/desligar manual resolve */
+        }
+    };
+    const mainApp = () => {
+        try {
+            const app = DFL.Router?.MainRunningApp;
+            return app?.appid ? String(app.appid) : null;
+        }
+        catch {
+            return null;
+        }
+    };
+    const check = () => {
+        const cur = mainApp();
+        if (cur)
+            seenMain.add(cur);
+        if (lastMain && cur !== lastMain)
+            fire(lastMain); // saiu ou trocou de jogo
+        lastMain = cur;
+    };
+    check(); // leitura inicial: jogo já aberto entra como principal sem disparar
+    const id = setInterval(check, 4000);
+    let unregister = null;
+    try {
+        const sessions = window?.SteamClient?.GameSessions;
+        if (sessions && typeof sessions.RegisterForAppLifetimeNotifications === "function") {
+            const handle = sessions.RegisterForAppLifetimeNotifications((e) => {
+                try {
+                    const appid = e?.unAppID != null ? String(e.unAppID) : "";
+                    if (appid && e.bRunning === false && seenMain.has(appid))
+                        fire(appid);
+                }
+                catch {
+                    /* evento inesperado: ignora, a reserva por MainRunningApp cobre */
+                }
+            });
+            if (handle && typeof handle.unregister === "function")
+                unregister = () => handle.unregister();
+            else if (typeof handle === "function")
+                unregister = handle;
+        }
+    }
+    catch {
+        /* sem GameSessions neste Steam: fica só a reserva por MainRunningApp */
+    }
+    return () => {
+        clearInterval(id);
+        try {
+            unregister?.();
+        }
+        catch {
+            /* já desregistrado */
+        }
+    };
+}
+
 const say = (body, onClick) => toaster.toast({ title: t("app"), body, onClick });
 const toastError = (code) => say(te(code));
 const toastReady = (n, open) => say(n > 0 ? t("scr_ready", { n }) : t("scr_empty"), n > 0 ? open : undefined);
@@ -2526,6 +2630,12 @@ var index = definePlugin(() => {
     addEventListener("shortcut_fired", onKey);
     // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
     routerHook.addGlobalComponent("DeckDubOverlay", () => window.SP_REACT.createElement(OverlayLayer, null));
+    // Sair do jogo desativa o tradutor (0.8.9): o watcher vive no plugin
+    // inteiro (não no painel, que desmonta ao fechar o QAM) e o backend só
+    // desliga se o app que saiu é o do tradutor ligado.
+    const stopGameWatch = startGameExitWatch((appid) => {
+        gameExited(appid).catch(() => undefined);
+    });
     return {
         name: "Deck-Dub",
         titleView: window.SP_REACT.createElement("div", { className: DFL.staticClasses.Title }, t("app")),
@@ -2536,6 +2646,7 @@ var index = definePlugin(() => {
             removeEventListener("screen_done", onScreen);
             removeEventListener("shortcut_fired", onKey);
             routerHook.removeGlobalComponent("DeckDubOverlay");
+            stopGameWatch();
             stopInput();
             routerHook.removeRoute(ROUTE_OVERLAY);
             routerHook.removeRoute(ROUTE_SHORTCUT);

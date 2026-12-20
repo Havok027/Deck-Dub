@@ -170,6 +170,13 @@ class Helper:
     def running(self) -> bool:
         return bool(self.proc and self.proc.poll() is None)
 
+    # Alias: o controlador consulta `alive`. Na 0.8.8 ele consultava `alive`
+    # sem a propriedade existir no Helper real (só no fake dos testes) e o
+    # AttributeError derrubava o ligar — nenhuma box aparecia (teste real).
+    @property
+    def alive(self) -> bool:
+        return self.running
+
     def _drain_stderr(self, stream) -> None:  # type: ignore[no-untyped-def]
         try:
             for line in stream:
@@ -260,7 +267,11 @@ class Helper:
             return False
 
     def send(self, items: List[Dict[str, Any]], style: Optional[Dict[str, Any]] = None) -> bool:
-        with self._lock:
+        # Lock com prazo: durante a subida o start segura o lock por segundos e
+        # um send síncrono (set_qam no loop do Decky) congelava a UI (0.8.9).
+        if not self._lock.acquire(timeout=0.25):
+            return False
+        try:
             if not self.running or not self.proc or not self.proc.stdin:
                 return False
             try:
@@ -273,21 +284,35 @@ class Helper:
                 self.error = self._fail_reason("pipe")
                 self._kill()
                 return False
+        finally:
+            self._lock.release()
 
     def _kill(self) -> None:
         p, self.proc = self.proc, None
         if p is None:
             return
+        # Grupo inteiro (start_new_session): filho órfão do helper não fica
+        # segurando XWayland/GPU depois do stop/unload (anti-congelamento).
         try:
             if p.stdin:
                 p.stdin.close()
-            p.terminate()
-            p.wait(2)
         except Exception:  # noqa: BLE001
+            pass
+        for sig, wait_s in ((signal.SIGTERM, 1.0), (signal.SIGKILL, 1.0)):
+            if p.poll() is not None:
+                break
             try:
-                p.kill()
-            except Exception:  # noqa: BLE001
-                pass
+                os.killpg(p.pid, sig)
+            except (ProcessLookupError, PermissionError, OSError):
+                try:
+                    p.send_signal(sig)
+                except OSError:
+                    pass
+            try:
+                p.wait(wait_s)
+                break
+            except subprocess.TimeoutExpired:
+                continue
 
     def stop(self) -> None:
         with self._lock:
@@ -421,7 +446,9 @@ class OverlayController:
         segurava o botão ligar/desligar. Agora roda em thread: espera só uma
         graça curta (helper rápido já entra na Fase B) e o resto conclui em
         segundo plano, empurrando as boxes quando ficar pronto."""
-        if self.helper.alive:
+        if self.helper.running:
+            self.phase = "B"  # já vivo: a fase acompanha (senão fica preso na A)
+            self._want_helper = True
             return True
         if self._helper_starting:
             return False
@@ -457,7 +484,7 @@ class OverlayController:
 
         threading.Thread(target=boot, daemon=True).start()
         done.wait(0.35)
-        return self.phase == "B" and self.helper.alive
+        return self.phase == "B" and self.helper.running
 
     def _start_display(self) -> None:
         """Liga a exibição pelo melhor caminho disponível (ver docstring do módulo)."""
@@ -475,25 +502,38 @@ class OverlayController:
         Sem hook, o front sozinho só aparece com o QAM aberto: tentamos o helper
         X11. Com hook, paramos o helper e o front assume — nada de boxes duplas."""
         self.composition = bool(available)
-        if self.auto and not self.hidden:
+        # Vale mesmo com o QAM aberto (0.8.9): o front avisa ao montar, muitas
+        # vezes com a UI na frente; ignorar aqui deixava a fase presa em "ui"
+        # sem hook — boxes invisíveis ao fechar o QAM e sem retry (só a fase
+        # A retentava o helper). push() já respeita o estado oculto.
+        if self.auto:
             if self.composition and self.phase != "ui":
                 self._want_helper = False
                 self._stop_helper_async()
                 self.phase = "ui"
                 self.push()
-            elif not self.composition and self.phase == "ui":
+            elif not self.composition and self.phase in ("ui", "off"):
                 if not self._try_helper():
                     self.phase = "A"
                 self.push()
         return self.composition
 
     def _maybe_retry_helper(self) -> None:
+        # Auto-cura de fase (0.8.9): helper vivo manda na fase; "ui" sem hook
+        # de composição nunca aparece sem QAM, então cai para o helper.
+        if self.auto and self.composition is False and self.helper.running and self.phase != "B":
+            self.phase = "B"
+            return
         # Circuit-breaker: 6 falhas seguidas param o retry até religar o
         # tradutor — helper em loop de restart não pode saturar o aparelho.
         if self._helper_fails >= 6:
             return
-        if self.auto and not self.hidden and self.phase == "A" and self.now() >= self._retry_at:
-            self._try_helper()
+        if self.auto and not self.hidden and self.now() >= self._retry_at:
+            if self.phase == "A":
+                self._try_helper()
+            elif self.phase == "ui" and self.composition is False:
+                if not self._try_helper():
+                    self.phase = "A"
 
     def on_auto_start(self, regions: List[Dict[str, Any]]) -> None:
         self.auto = True
@@ -524,8 +564,12 @@ class OverlayController:
         self.push()
 
     def on_event(self, name: str, payload: Dict[str, Any]) -> None:
-        if not self.auto or self.phase == "off":
+        if not self.auto:
             return
+        if self.phase == "off":
+            # Tradutor ligado mas exibição desligada (falha antiga no ligar):
+            # religa a exibição em vez de descartar as boxes para sempre.
+            self._start_display()
         rid = str(payload.get("region", ""))
         if name == "auto_translation":
             items = payload.get("items")
@@ -564,6 +608,7 @@ class OverlayController:
         items = self.state.items() if items is None else items
         shown = items if self.phase in ("ui", "A") and not self.hidden else []
         return {"phase": self.phase, "auto": self.auto, "items": shown,
+                "boxes": len(self.state.items()),  # total guardado, mesmo na Fase B/oculto
                 "visible_without_qam": self.phase in ("ui", "B") and not self.hidden,
                 "composition": self.composition,
                 "configuring": self.configuring, "qam_open": self.qam_open, "style": dict(self.style),

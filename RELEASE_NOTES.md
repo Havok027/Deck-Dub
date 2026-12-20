@@ -1,3 +1,17 @@
+# 0.8.9
+
+Correção a partir do teste real da 0.8.8 no Legion Go S, mais o pedido do Mauro de desativar ao sair do jogo.
+
+**Teste da 0.8.8:** interface aprovada (painel nativo dentro do QAM), mas as boxes das traduções não apareciam mais em nenhuma configuração.
+
+**Causa raiz:** na 0.8.8 o controlador do overlay passou a consultar `helper.alive` para saber se o helper X11 estava vivo — mas o `Helper` real só tinha a propriedade `running`; `alive` existia apenas no fake dos testes. No aparelho, ligar o tradutor levantava `AttributeError` dentro de `on_auto_start`, a exibição nunca ligava (fase presa em "off") e toda box traduzida era descartada. Os testes passavam porque o fake espelhava a API errada.
+
+**Mudanças:**
+- **Boxes de volta:** controlador usa `helper.running` (com `alive` como alias no Helper real) e o fake dos testes agora espelha a API real, com teste de regressão usando o Helper de verdade. Auto-cura de fase: aviso de composição que chega com o QAM aberto não é mais ignorado (antes a fase ficava presa em "ui" sem hook — invisível sem QAM e sem retry); fase "ui" sem composição cai para o helper no próximo push; evento de tradução com a exibição desligada religa a exibição em vez de descartar as boxes; ligar com o ciclo já rodando religa o overlay se ele tiver caído, e uma falha ao ligar a exibição é registrada sem quebrar o botão. Mantidos o anti-congelamento e o toggle responsivo da 0.8.8 (envio ao helper com lock de prazo curto; kill do helper mata o grupo de processos inteiro).
+- **Desativar ao sair do jogo (pedido do Mauro):** o front escuta o fim de vida do app (`SteamClient.GameSessions.RegisterForAppLifetimeNotifications`) para o jogo principal e, como reserva, confere o `MainRunningApp` a cada 4 s — se o jogo some ou troca, avisa o backend (`game_exited`), que só desliga se o app que saiu é o do tradutor ligado (fechar ferramenta/outro app não desliga; ligado sem jogo, sair de qualquer jogo desativa). Desligar limpa boxes, helper e composição, e o painel volta a mostrar DESLIGADO no próximo poll. Fechar o QAM, suspender o aparelho ou trocar de aba não desativam. Se o sinal do Steam não existir neste SteamOS, fica só a reserva espaçada — sem polling agressivo.
+- **Linha de status no painel:** com o tradutor ligado, o painel mostra fase, leituras, boxes e erro numa linha discreta, para diagnosticar por foto em vez de caçar log.
+- **Não testado no aparelho:** boxes reais nas duas camadas (React com composição e Fase B/helper), o sinal de saída do jogo neste SteamOS e a linha de status precisam do teste no Legion Go S.
+
 # 0.8.8
 
 Correções a partir do teste real da 0.8.7 no Legion Go S, que quebrou no manual e impediu os demais testes.
