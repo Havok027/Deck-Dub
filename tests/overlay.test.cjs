@@ -23,7 +23,7 @@ test("textos novos existem nos 3 idiomas", () => {
   const i18n = src("i18n.ts");
   for (const k of ["sc_act_auto", "sc_turned_on", "sc_alt_record", "sc_alt_clear", "ovl_sec", "ovl_enable",
     "ovl_phase_off", "ovl_phase_ui", "ovl_phase_A", "ovl_phase_B", "ovl_phase_a_warn", "mg_sec", "mg_check", "mg_found", "mg_none", "mg_dir"]) {
-    assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
   }
 });
 
@@ -80,6 +80,25 @@ test("0.8.6: textos do painel existem nos 3 idiomas", () => {
     "mode_auto", "capture_time", "capture_less", "capture_mid", "capture_more", "adjust_areas",
     "box_sec", "box_opacity", "box_size", "box_color", "color_white", "color_yellow",
     "box_margin", "cfg_sec", "api_open", "api_sub", "qam_hint_boxes"]) {
-    assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
+  }
+});
+
+test("0.8.7: painel enquadrado, idioma do jogo com download, sem assinatura no fim", () => {
+  const q = src("QamPanel.tsx");
+  assert.ok(q.includes("DropdownItem") && q.includes("ocr_language"));
+  assert.ok(q.includes("ocrStatus") && q.includes("ocrInstallFamily"));
+  assert.ok(q.includes('t("lang_sec")') && q.includes('t("lang_download"'));
+  assert.ok(!q.includes("Signature")); // assinatura só no topo (versão/autor)
+  assert.ok(q.includes("resetGuideToPhoto") && q.includes("ROUTE_GUIDE")); // manual começa pelo print
+  assert.ok(!q.includes("ROUTE_REGIONS")); // não cai direto no editor
+  const css = src("styles.ts");
+  assert.ok(css.includes("overflow-x: hidden") && css.includes("box-sizing: border-box"));
+  assert.ok(css.includes("minmax(0, 1fr)")); // grade do modo não vaza
+  assert.ok(css.includes("gamepaddialog_Field_")); // Field do Steam contido no QAM
+  const i18n = src("i18n.ts");
+  for (const k of ["lang_sec", "lang_game", "lang_hint", "lang_download", "lang_downloading",
+    "lang_download_err", "lang_ready"]) {
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
   }
 });

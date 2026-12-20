@@ -266,6 +266,13 @@ class SettingsTest(Base):
         self.assertEqual(tr.sanitize({"mode": "x", "box_text_color": "azul",
                                       "capture_time": True, "box_margin": "12"}), {})
 
+    def test_ocr_language_setting(self):
+        # 0.8.7: idioma do jogo no painel, validado contra as famílias do OCR.
+        self.assertEqual(tr.public_view({})["ocr_language"], "english")
+        self.assertEqual(tr.sanitize({"ocr_language": "korean"}), {"ocr_language": "korean"})
+        self.assertEqual(tr.sanitize({"ocr_language": "klingon"}), {})
+        self.assertEqual(tr.sanitize({"ocr_language": 7}), {})
+
     def test_public_view_hides_keys(self):
         v = tr.public_view(cfg(openrouter_key=ORKEY))
         txt = json.dumps(v)

@@ -1,11 +1,13 @@
+import { addEventListener, removeEventListener } from "@decky/api";
 import { DropdownItem, Focusable, Navigation, Router, SliderField, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { getLastCapture, getRegions, ocrDetectLang, ocrDetectRegions, ocrInstallFamily, ocrRead, ocrStatus, saveRegions } from "./api";
+import { captureNow, getLastCapture, getRegions, getSettings, ocrDetectLang, ocrDetectRegions, ocrInstallFamily, ocrRead, ocrStatus, saveRegions } from "./api";
 import { fromFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { CaptureInfo, LangScore, OcrLine, OcrStatus, Region, RegionProfile } from "./types";
+import { ROUTE_GUIDE } from "./types";
 import { GButton, useConfiguringPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
@@ -33,6 +35,7 @@ export default function RegionsPage() {
   const [lines, setLines] = useState<OcrLine[] | null>(null);
   const [scores, setScores] = useState<LangScore[] | null>(null);
   const [step, setStep] = useState(2);
+  const [ocrLang, setOcrLang] = useState("english");
 
   const apply = (p: RegionProfile) => {
     setProfile(p);
@@ -43,6 +46,9 @@ export default function RegionsPage() {
 
   useEffect(() => {
     let alive = true;
+    getSettings().then((c) => setOcrLang(c.ocr_language || "english")).catch(() => undefined);
+    const onDone = () => { getLastCapture().then(setCap).catch(() => undefined); };
+    addEventListener("capture_done", onDone);
     Promise.all([getRegions(key), getLastCapture(), ocrStatus()])
       .then(([p, c, o]) => {
         if (!alive) return;
@@ -55,6 +61,7 @@ export default function RegionsPage() {
       });
     return () => {
       alive = false;
+      removeEventListener("capture_done", onDone);
     };
   }, []);
 
@@ -106,7 +113,7 @@ export default function RegionsPage() {
 
   const newRegion = (over: Partial<Region>): Region => ({
     id: `r${Date.now().toString(36)}${seq++}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
-    lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
+    lang: ocrLang, mode: "auto", interval: 2, enabled: true, ...over,
   });
 
   const add = (over: Partial<Region> = {}) => {
@@ -200,6 +207,16 @@ export default function RegionsPage() {
     }
   });
 
+  const onShoot = async () => {
+    setMsg("");
+    try {
+      const r = await captureNow(5);
+      setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+    } catch {
+      setMsg(te("unknown"));
+    }
+  };
+
   const onDownload = () => run(async () => {
     if (!cur) return;
     await ocrInstallFamily(cur.lang);
@@ -238,7 +255,13 @@ export default function RegionsPage() {
               ))}
             </div>
           ) : (
-            <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_capture")}</div>
+            <div className="px-col">
+              <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_capture")}</div>
+              <Focusable className="px-btnrow" {...ROW}>
+                <GButton on disabled={busy} onClick={() => void onShoot()}>{t("g_shoot")}</GButton>
+                <GButton disabled={busy} onClick={() => Navigation.Navigate(ROUTE_GUIDE)}>{t("guide_open")}</GButton>
+              </Focusable>
+            </div>
           )}
         </div>
         <div className="px-edit-r">

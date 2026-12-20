@@ -20,6 +20,8 @@ export interface Settings {
   box_text_size: number;
   box_text_color: "white" | "yellow";
   box_margin: number;
+  // 0.8.7 — idioma do jogo (família do RapidOCR) escolhido no painel
+  ocr_language: string;
 }
 
 export interface BoxStyle {
@@ -173,6 +175,7 @@ export interface AutoStatus {
   paused: string;
   mode?: "manual" | "auto";
   capture_time?: number;
+  ocr_language?: string;
   suspended?: boolean;
   key: string;
   error: string;

@@ -3,7 +3,9 @@ export const CSS_ALL = `
 .px-glass-scope, .px-page, .px-modal, .px-qam {
   --px-h: 44px; --px-r: 14px; --px-line: rgba(255,255,255,.12);
   --px-s1: #1b1d24; --px-s2: #13151a; --px-foc: #4b6bff; }
-.px-qam { --px-h: 34px; }
+.px-qam { --px-h: 34px; width: 100%; max-width: 100%; box-sizing: border-box;
+  overflow-x: hidden; padding: 0 2px; }
+.px-qam *, .px-qam *::before, .px-qam *::after { box-sizing: border-box; min-width: 0; }
 .px-panel { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
   border-radius: 14px; padding: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05); }
 .px-title { font-size: 16px; font-weight: 700; margin-right: 8px; }
@@ -61,6 +63,17 @@ export const CSS_ALL = `
   backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 2px 6px rgba(0,0,0,.35) !important; }
 .px-glass-scope [class*="gamepaddialog_Field_"], .px-glass-scope [class*="gamepaddialog_FieldChildren"] {
   background: transparent !important; box-shadow: none !important; }
+/* 0.8.7 — enquadramento no QAM: o Field/SliderField/DropdownItem do Steam tem
+   padding e larguras mínimas próprias que empurravam o painel para fora da
+   janela do QAM (foto do teste da 0.8.6: conteúdo cortado na esquerda).
+   Dentro do painel, o Field ocupa só a largura disponível e pode encolher. */
+.px-qam [class*="gamepaddialog_Field_"] { width: 100% !important; max-width: 100% !important;
+  margin: 0 !important; padding: 6px 0 !important; }
+.px-qam [class*="gamepaddialog_FieldChildren"] { flex: 1 1 auto !important; min-width: 0 !important;
+  max-width: 100% !important; }
+.px-qam [class*="gamepaddialog_FieldLabel"], .px-qam [class*="gamepaddialog_Label"] {
+  min-width: 0 !important; overflow-wrap: anywhere; }
+.px-qam .DialogDropDown { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
 
 /* ---- tradução sobre a tela congelada ---- */
 .px-ovl { position: fixed; inset: 0; z-index: 5; background: #000; }
@@ -74,8 +87,8 @@ export const CSS_ALL = `
 .px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;
   letter-spacing: 1px; pointer-events: none; z-index: 1; }
 
-/* ---- painel único do QAM (0.8.6, foto de referência) ---- */
-.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; }
+/* ---- painel único do QAM (0.8.6, foto de referência; enquadrado na 0.8.7) ---- */
+.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; flex-wrap: wrap; }
 .px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
 .px-qam-ver { font-size: 11px; opacity: .65; }
 .px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
@@ -84,9 +97,10 @@ export const CSS_ALL = `
 .px-qam-sec { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
   opacity: .85; margin: 16px 2px 8px; }
 .px-qam-card { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
-  border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+  border-radius: 14px; padding: 12px; margin: 8px 0; width: 100%; max-width: 100%; }
 .px-qam-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
-.px-qam-labels { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .75; margin-top: -2px; }
+.px-qam-labels { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  font-size: 11.5px; opacity: .75; margin-top: -2px; }
 .px-qam-power { display: flex !important; align-items: center; gap: 12px; width: 100% !important;
   text-align: left !important; justify-content: flex-start !important; height: auto !important;
   min-height: 56px !important; padding: 10px 14px !important; white-space: normal !important; }
@@ -97,13 +111,15 @@ export const CSS_ALL = `
 .px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
 .px-qam-power-main { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
 .px-qam-power-sub { font-size: 12px; opacity: .7; line-height: 1.25; }
-.px-qam-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.px-qam-seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; }
 .px-qam-seg .px-own { height: auto !important; min-height: 52px !important; flex-direction: column;
   gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; }
 .px-qam-seg-main { font-size: 15px; font-weight: 700; }
 .px-qam-seg-sub { font-size: 11.5px; opacity: .75; }
-.px-qam-color { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
-.px-qam-color .px-own { width: auto !important; flex: 1; }
+.px-qam-color { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; flex-wrap: wrap; }
+.px-qam-color .px-own { width: auto !important; flex: 1 1 0; }
+.px-qam-lang { margin: 2px 0; }
+.px-qam-lang-hint { font-size: 11.5px; opacity: .75; padding: 2px 2px 0; line-height: 1.35; }
 .px-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
 .px-qam-msg { font-size: 13px; padding: 8px 2px 0; }
 

@@ -53,3 +53,15 @@ test("0.8.6: modo manual é o de regiões fixas do painel; sem tradução avulsa
   assert.ok(read("areas.ts").includes('mode: "auto"'));
   assert.ok(read("AutoPage.tsx").includes("auto_boxes") && read("AutoPage.tsx").includes("ovl_phase_a_warn"));
 });
+
+test("0.8.7: manual com print primeiro; editor sem print tem saída; região nova herda idioma", () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
+  const guide = read("GuidePage.tsx");
+  assert.ok(guide.includes("resetGuideToPhoto") && guide.includes("lastStep = 1"));
+  assert.ok(guide.includes("captureNow(5)")); // tirar o print com contagem
+  assert.ok(guide.includes("ocr_language")); // região nova no idioma do painel
+  const regions = read("RegionsPage.tsx");
+  assert.ok(regions.includes("captureNow(5)") && regions.includes("ROUTE_GUIDE"));
+  assert.ok(regions.includes("capture_done")); // print novo aparece no editor
+  assert.ok(regions.includes("lang: ocrLang"));
+});

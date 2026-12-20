@@ -1,19 +1,19 @@
-import { Navigation, Router, SliderField } from "@decky/ui";
+import { DropdownItem, Navigation, Router, SliderField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { FaKey } from "react-icons/fa";
-import { autoStart, autoStatus, autoStop, getSettings, ping, saveSettings } from "./api";
+import { autoStart, autoStatus, autoStop, getSettings, ocrInstallFamily, ocrStatus, ping, saveSettings } from "./api";
 import { lang, t, te } from "./i18n";
-import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import type { Settings } from "./types";
-import { ROUTE, ROUTE_GUIDE, ROUTE_REGIONS } from "./types";
+import type { OcrStatus, Settings } from "./types";
+import { ROUTE, ROUTE_GUIDE } from "./types";
+import { resetGuideToPhoto } from "./GuidePage";
 import { GButton, useQamPause } from "./ui";
 
 /**
  * Painel único do QAM (0.8.6, desenho da foto de referência do Mauro):
- * ligar/desligar, modo Manual/Automático com tempo de captura, ajuste das
- * legendas e chave de API — tudo numa página, sem itens técnicos no fluxo
- * principal (diagnóstico/OCR/atalho continuam nas sub-rotas existentes).
+ * ligar/desligar, modo Manual/Automático com tempo de captura, idioma do jogo
+ * (0.8.7, com download do modelo RapidOCR por idioma), ajuste das legendas e
+ * chave de API — tudo numa página, sem itens técnicos no fluxo principal.
  * Com o painel aberto as boxes ficam ocultas (useQamPause).
  */
 export default function QamPanel() {
@@ -22,18 +22,29 @@ export default function QamPanel() {
   const [on, setOn] = useState(false);
   const [version, setVersion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ocr, setOcr] = useState<OcrStatus | null>(null);
   const [msg, setMsg] = useState("");
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     getSettings().then(setCfg).catch(() => undefined);
+    ocrStatus().then(setOcr).catch(() => undefined);
     ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
     const poll = () => autoStatus().then((s) => setOn(!!s.running)).catch(() => undefined);
     void poll();
     const id = setInterval(poll, 3000);
     return () => clearInterval(id);
   }, []);
+
+  const downloading = ocr?.download.running ?? false;
+  useEffect(() => {
+    if (!downloading) return;
+    const id = setInterval(() => {
+      ocrStatus().then(setOcr).catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(id);
+  }, [downloading]);
 
   /** Ajuste local imediato; grava no backend com um respiro (slider não vira enxurrada). */
   const patch = (p: Partial<Settings>) => {
@@ -62,6 +73,24 @@ export default function QamPanel() {
       }
     } catch {
       setMsg(te("unknown"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fam = ocr?.families.find((f) => f.id === (cfg?.ocr_language ?? "english"));
+  const langOptions = (ocr?.families ?? []).length
+    ? (ocr?.families ?? []).map((f) => ({ data: f.id, label: f.installed ? f.label : `${f.label} · ${f.size_mb} MB` }))
+    : [{ data: "english", label: "English" }];
+
+  const onDownloadLang = async () => {
+    if (!cfg) return;
+    setBusy(true);
+    try {
+      await ocrInstallFamily(cfg.ocr_language);
+      setOcr(await ocrStatus());
+    } catch {
+      setMsg(t("lang_download_err"));
     } finally {
       setBusy(false);
     }
@@ -129,10 +158,34 @@ export default function QamPanel() {
         </div>
       )}
       {cfg?.mode === "manual" && (
-        <GButton onClick={() => Navigation.Navigate(ROUTE_REGIONS)}>
+        // Manual começa pelo print da tela (guia), só depois ajustar as regiões
+        // sobre ele — cair direto no editor sem print era o bug da 0.8.6.
+        <GButton onClick={() => { resetGuideToPhoto(); Navigation.Navigate(ROUTE_GUIDE); }}>
           {`${t("adjust_areas")} · ${t("adjust_areas_sub")}`}
         </GButton>
       )}
+
+      <div className="px-qam-sec">{t("lang_sec")}</div>
+      <div className="px-qam-lang">
+        <DropdownItem
+          label={t("lang_game")}
+          rgOptions={langOptions}
+          selectedOption={cfg?.ocr_language ?? "english"}
+          disabled={off}
+          onChange={(o: { data: string }) => patch({ ocr_language: o.data })}
+        />
+      </div>
+      {fam && !fam.installed && (
+        <GButton disabled={busy || downloading} onClick={() => void onDownloadLang()}>
+          {downloading ? t("lang_downloading") : t("lang_download", { mb: fam.size_mb })}
+        </GButton>
+      )}
+      {ocr?.download.error && !downloading && (
+        <div className="px-qam-msg">{t("lang_download_err")}</div>
+      )}
+      <div className="px-qam-lang-hint">
+        {fam?.installed ? `${t("lang_ready")} ${t("lang_hint")}` : t("lang_hint")}
+      </div>
 
       <div className="px-qam-sec">{t("box_sec")}</div>
       <SliderField
@@ -185,11 +238,7 @@ export default function QamPanel() {
       <GButton icon={<FaKey />} onClick={() => Navigation.Navigate(ROUTE)}>
         {`${t("api_open")} · ${t("api_sub")}`}
       </GButton>
-      {msg && cfg?.mode === "manual" && (
-        <GButton onClick={() => Navigation.Navigate(ROUTE_GUIDE)}>{t("guide_open")}</GButton>
-      )}
       <div className="px-hint" style={{ padding: "10px 2px 0" }}>{t("qam_hint_boxes")}</div>
-      <Signature className="px-sign" />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { addEventListener, removeEventListener } from "@decky/api";
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { captureNow, diagnoseCapture, getLastCapture, getRegions, ocrDetectRegions, ocrInstall, ocrRead, ocrStatus, saveRegions, translateText } from "./api";
+import { captureNow, diagnoseCapture, getLastCapture, getRegions, getSettings, ocrDetectRegions, ocrInstall, ocrRead, ocrStatus, saveRegions, translateText } from "./api";
 import { fromFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
@@ -15,6 +15,12 @@ const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s5"]; // 0.8.3: sem passo de modo 
 // Guarda o passo ao ir para o ajuste de posição e voltar.
 let lastStep = 0;
 
+/** Entrada pelo Manual do painel (0.8.7): o fluxo começa pelo print da tela,
+ * não pelo passo onde o guia parou da última vez. */
+export function resetGuideToPhoto() {
+  lastStep = 1;
+}
+
 interface Check {
   id: string;
   ok: boolean;
@@ -22,9 +28,9 @@ interface Check {
 }
 
 let seq = 0;
-const newRegion = (over: Partial<Region> = {}): Region => ({
+const newRegion = (lang: string, over: Partial<Region> = {}): Region => ({
   id: `r${Date.now().toString(36)}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
-  lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
+  lang, mode: "auto", interval: 2, enabled: true, ...over,
 });
 
 export default function GuidePage() {
@@ -41,6 +47,7 @@ export default function GuidePage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [checks, setChecks] = useState<Check[] | null>(null);
+  const [ocrLang, setOcrLang] = useState("english");
 
   const setStep = (n: number) => {
     lastStep = n;
@@ -58,6 +65,7 @@ export default function GuidePage() {
     diagnoseCapture()
       .then((c) => { if (alive) setCapOk(c.length > 0 && c.every((x) => x.ok)); })
       .catch(() => { if (alive) setCapOk(false); });
+    getSettings().then((c) => setOcrLang(c.ocr_language || "english")).catch(() => undefined);
     getRegions(key)
       .then((p) => { if (alive) setRegions(p.regions); })
       .catch(() => undefined);
@@ -118,7 +126,7 @@ export default function GuidePage() {
       setMsg(t("rg_max"));
       return;
     }
-    await persist([...regions, newRegion({ id: `r${Date.now().toString(36)}${seq++}` })]);
+    await persist([...regions, newRegion(ocrLang, { id: `r${Date.now().toString(36)}${seq++}` })]);
   });
 
   // Acha todos os lugares com texto e marca como áreas (as que já existem ficam). O usuário ajusta depois.
@@ -226,6 +234,13 @@ export default function GuidePage() {
             <>
               <div className="px-hint" style={{ padding: 0 }}>{t("g_s2_hint")}</div>
               <div>{photoOk ? `✓ ${t("g_photo_ok")}` : t("g_no_photo")}</div>
+              {!ready && (
+                <Focusable className="px-btnrow" {...ROW}>
+                  <GButton disabled={busy || installing} onClick={() => void onInstall()}>
+                    {installing ? t("ocr_st_installing", { step: t(`step_${ocr?.step || "python"}`) }) : t("ocr_install")}
+                  </GButton>
+                </Focusable>
+              )}
               <Focusable className="px-btnrow" {...ROW}>
                 <GButton on disabled={busy} onClick={() => void onShoot()}>{t("g_shoot")}</GButton>
                 <GButton disabled={busy} onClick={() => void refreshCap()}>{t("g_refresh")}</GButton>

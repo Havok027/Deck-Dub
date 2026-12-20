@@ -400,6 +400,35 @@ class ModeTest(unittest.TestCase):
         r.refresh_regions()
         self.assertEqual(r._auto_regions(), [])  # manual sem áreas: nada a ler
 
+    def test_ocr_language_applies_to_auto_and_full_screen(self):
+        # 0.8.7: idioma do painel manda no automático (inclusive tela inteira);
+        # no manual, região existente mantém o idioma dela.
+        self.assertEqual(auto.clean_panel_settings({}), ("auto", 1.5, "english"))
+        self.assertEqual(auto.clean_panel_settings({"ocr_language": "ch"}), ("auto", 1.5, "ch"))
+        self.assertEqual(auto.clean_panel_settings({"ocr_language": "x"})[2], "english")
+        f = Fake()
+        f.regions = []
+        f.settings = {"mode": "auto", "capture_time": 2.0, "ocr_language": "korean"}
+        r = f.runner()
+        self.assertEqual(r._auto_regions()[0]["lang"], "korean")
+        f.regions = [dict(REGION)]
+        r.refresh_regions()
+        self.assertEqual(r._auto_regions()[0]["lang"], "korean")
+        f.settings = {"mode": "manual", "ocr_language": "korean"}
+        r.refresh_regions()
+        self.assertEqual(r._auto_regions()[0]["lang"], REGION["lang"])
+
+    def test_lang_missing_backs_off_without_download_loop(self):
+        f = Fake()
+        f.settings = {"mode": "auto", "ocr_language": "thai"}
+        f.scan_answers = [{"ok": False, "error": "lang_missing"}]
+        r = f.runner()
+        reg = r._auto_regions()[0]
+        r.cycle(reg)
+        st = r.states[reg["id"]]
+        self.assertEqual(st["last_error"], "lang_missing")
+        self.assertGreaterEqual(st["next_at"] - f.t, 30)
+
     def test_suspended_tick_does_not_capture(self):
         f = Fake()
         r = f.runner()

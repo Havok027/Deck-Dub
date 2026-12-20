@@ -24,7 +24,7 @@ const PT: Dict = {
   rg_game: "Jogo: {name}", rg_default: "Padrão (nenhum jogo aberto)", rg_region: "Área {n}",
   rg_add: "Adicionar", rg_del: "Excluir", rg_detect_sub: "Detectar legenda", rg_test: "Testar área",
   rg_detect_lang: "Detectar idioma", rg_save: "Salvar", rg_saved: "Áreas salvas", rg_none: "Nenhuma área. Toque em +.",
-  rg_need_capture: "Use \"Configurar este jogo\" no menu rápido para tirar a foto.", rg_need_ocr: "Use \"Configurar este jogo\" no menu rápido para instalar o leitor de texto.",
+  rg_need_capture: "Sem foto da tela ainda. Tire a foto (volte ao jogo e espere) ou siga o guia.", rg_need_ocr: "Use \"Configurar este jogo\" no menu rápido para instalar o leitor de texto.",
   rg_x: "Posição horizontal (%)", rg_y: "Posição vertical (%)", rg_w: "Largura (%)", rg_h: "Altura (%)",
   rg_lang: "Idioma do texto", rg_auto: "Automático", rg_interval: "Verificar a cada (s)", rg_enabled: "Ler esta área",
   rg_cost: "Custo estimado: {total} de {budget}", rg_download: "Baixar modelo ({mb} MB)", rg_downloading: "Baixando modelo...",
@@ -195,6 +195,11 @@ const PT: Dict = {
   box_color: "Cor do texto:", color_white: "Branco", color_yellow: "Amarelo",
   box_margin: "Margem da caixa: {n}px", cfg_sec: "Configuração",
   api_open: "Configurar Chave API", api_sub: "Gemini / OpenRouter",
+  lang_sec: "Idioma do jogo", lang_game: "Idioma do texto",
+  lang_hint: "Vale para o automático e para áreas novas do manual. Modelo não baixado precisa baixar uma vez.",
+  lang_download: "Baixar modelo ({mb} MB)", lang_downloading: "Baixando modelo...",
+  lang_download_err: "Falha ao baixar o modelo. Veja a conexão e tente de novo.",
+  lang_ready: "Modelo pronto neste aparelho.",
   qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido.",
 };
 const EN: Dict = {
@@ -221,7 +226,7 @@ const EN: Dict = {
   rg_game: "Game: {name}", rg_default: "Default (no game open)", rg_region: "Area {n}",
   rg_add: "Add", rg_del: "Delete", rg_detect_sub: "Detect subtitle", rg_test: "Test area",
   rg_detect_lang: "Detect language", rg_save: "Save", rg_saved: "Areas saved", rg_none: "No areas. Tap +.",
-  rg_need_capture: "Use \"Set up this game\" in the quick menu to take the picture.", rg_need_ocr: "Use \"Set up this game\" in the quick menu to install the text reader.",
+  rg_need_capture: "No screen photo yet. Take the photo (go back to the game and wait) or follow the guide.", rg_need_ocr: "Use \"Set up this game\" in the quick menu to install the text reader.",
   rg_x: "Horizontal position (%)", rg_y: "Vertical position (%)", rg_w: "Width (%)", rg_h: "Height (%)",
   rg_lang: "Text language", rg_auto: "Automatic", rg_interval: "Check every (s)", rg_enabled: "Read this area",
   rg_cost: "Estimated cost: {total} of {budget}", rg_download: "Download model ({mb} MB)", rg_downloading: "Downloading model...",
@@ -392,6 +397,11 @@ const EN: Dict = {
   box_color: "Text color:", color_white: "White", color_yellow: "Yellow",
   box_margin: "Box margin: {n}px", cfg_sec: "Settings",
   api_open: "Configure API Key", api_sub: "Gemini / OpenRouter",
+  lang_sec: "Game language", lang_game: "Text language",
+  lang_hint: "Applies to automatic mode and to new manual areas. A model that is not downloaded must be downloaded once.",
+  lang_download: "Download model ({mb} MB)", lang_downloading: "Downloading model...",
+  lang_download_err: "Model download failed. Check the connection and try again.",
+  lang_ready: "Model ready on this device.",
   qam_hint_boxes: "Subtitles appear over the game when you close the quick menu.",
 };
 const ES: Dict = {
@@ -418,7 +428,7 @@ const ES: Dict = {
   rg_game: "Juego: {name}", rg_default: "Predeterminado (ningún juego abierto)", rg_region: "Área {n}",
   rg_add: "Añadir", rg_del: "Eliminar", rg_detect_sub: "Detectar subtítulo", rg_test: "Probar área",
   rg_detect_lang: "Detectar idioma", rg_save: "Guardar", rg_saved: "Áreas guardadas", rg_none: "Sin áreas. Toca +.",
-  rg_need_capture: "Usa \"Configurar este juego\" en el menú rápido para tomar la foto.", rg_need_ocr: "Usa \"Configurar este juego\" en el menú rápido para instalar el lector de texto.",
+  rg_need_capture: "Aún sin foto de pantalla. Toma la foto (vuelve al juego y espera) o sigue la guía.", rg_need_ocr: "Usa \"Configurar este juego\" en el menú rápido para instalar el lector de texto.",
   rg_x: "Posición horizontal (%)", rg_y: "Posición vertical (%)", rg_w: "Ancho (%)", rg_h: "Alto (%)",
   rg_lang: "Idioma del texto", rg_auto: "Automático", rg_interval: "Revisar cada (s)", rg_enabled: "Leer esta área",
   rg_cost: "Costo estimado: {total} de {budget}", rg_download: "Descargar modelo ({mb} MB)", rg_downloading: "Descargando modelo...",
@@ -589,6 +599,11 @@ const ES: Dict = {
   box_color: "Color del texto:", color_white: "Blanco", color_yellow: "Amarillo",
   box_margin: "Margen de la caja: {n}px", cfg_sec: "Configuración",
   api_open: "Configurar Clave API", api_sub: "Gemini / OpenRouter",
+  lang_sec: "Idioma del juego", lang_game: "Idioma del texto",
+  lang_hint: "Vale para el automático y para áreas nuevas del manual. Un modelo sin descargar hay que descargarlo una vez.",
+  lang_download: "Descargar modelo ({mb} MB)", lang_downloading: "Descargando modelo...",
+  lang_download_err: "Falló la descarga del modelo. Revisa la conexión e inténtalo de nuevo.",
+  lang_ready: "Modelo listo en este dispositivo.",
   qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido.",
 };
 

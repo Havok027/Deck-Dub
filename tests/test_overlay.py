@@ -314,6 +314,27 @@ class QamAndStyleTest(unittest.TestCase):
         self.assertEqual(c.view()["style"]["opacity"], 40)
 
 
+class StyleWhileQamOpenTest(unittest.TestCase):
+    def test_set_style_pushes_even_hidden(self):
+        # 0.8.7: slider mexido com o QAM aberto — o estilo novo é empurrado já
+        # (front recebe, helper limpo com ele) e vale ao fechar, sem retraduzir.
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        c.set_qam(True)
+        n = len(ev)
+        c.set_style({"opacity": 85, "text_size": 26, "text_color": "yellow", "margin": 12})
+        self.assertGreater(len(ev), n)
+        self.assertEqual(ev[-1][1]["style"]["text_size"], 26)
+        self.assertEqual(ev[-1][1]["items"], [])  # continua oculto com QAM aberto
+        c.set_qam(False)
+        self.assertEqual(h.styles[-1]["text_size"], 26)
+        self.assertEqual([i["text"] for i in h.sent[-1]], ["JOGAR"])
+
+    BOX = {"id": "b1", "rect": [0.4, 0.4, 0.2, 0.1], "text": "JOGAR"}
+
+
 class X11SignaturesTest(unittest.TestCase):
     """0.8.5: exit -11 no aparelho — nenhuma função X11 sem argtypes/restype."""
 
@@ -357,6 +378,19 @@ class X11HelperPureTest(unittest.TestCase):
         self.assertEqual(overlay_x11.premult_argb(0x000000, 85) >> 24, 217)  # alfa 85%
         self.assertEqual(overlay_x11.premult_argb(0xFFD94D, 100), 0xFFFFD94D)
         self.assertEqual(overlay_x11.premult_argb(0xFFFFFF, 0), 0)
+
+    def test_xft_font_size_is_continuous(self):
+        # 0.8.7: causa do tamanho não refletir — fonte core bitmap só tem poucos
+        # tamanhos; a Xft pede o pixelsize exato de cada valor do slider.
+        names = {overlay_x11.xft_font_name(overlay_x11.scale_px(n, 1920)) for n in (12, 16, 20, 24, 28)}
+        self.assertEqual(len(names), 5)
+        self.assertIn(b"pixelsize=24", overlay_x11.xft_font_name(24))
+        xft = overlay_x11.load_xft()
+        if xft is not None:
+            for name in ("XftFontOpenName", "XftDrawCreate", "XftDrawStringUtf8",
+                         "XftTextExtentsUtf8", "XftColorAllocValue"):
+                fn = getattr(xft, name)
+                self.assertIsNotNone(fn.argtypes, name)  # restype None = void, válido
 
     def test_box_rect_grows_and_clamps(self):
         # Texto maior que o rect: caixa cresce com a margem, sem sair da tela.
