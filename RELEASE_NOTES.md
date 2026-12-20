@@ -1,3 +1,16 @@
+# 0.8.7
+
+Correções a partir do teste real da 0.8.6 no Legion Go S e do pedido de escolher o idioma do jogo no painel.
+
+**Teste da 0.8.6:** o painel não ficou igual ao mockup e o enquadramento estava cortado na janela do QAM; opacidade, cor e margem funcionaram, mas o **tamanho do texto não funcionou**; no modo manual caía direto na janela de ajustar regiões, sem conseguir pegar o print da tela; assinatura duplicada no fim do QAM. O atalho LB+R3 segue fixo por ora (configurável depois).
+
+**Mudanças:**
+- **Painel enquadrado no QAM:** largura contida (`box-sizing`, `minmax(0,…)`, sem overflow horizontal) e o Field/SliderField/DropdownItem do Steam sem empurrar o conteúdo para fora da janela. Assinatura removida do fim do painel (continua no topo, com a versão).
+- **Idioma do jogo no painel:** seletor com as famílias do RapidOCR (English padrão, Latin, 中文/日本語/English, 한국어, Кириллица, Ελληνικά, ไทย), resgatando a janela de download por idioma das releases iniciais — idioma não instalado mostra "Baixar modelo (MB)" com estado baixando/erro. O idioma vale para o automático (inclusive tela inteira sem áreas) e para regiões manuais novas; regiões existentes mantêm o idioma delas. Ligar o automático com modelo não baixado dá erro claro no painel, sem loop de download nem de captura. Não gasta tokens.
+- **Tamanho do texto corrigido:** a causa era a fonte core bitmap do X11 no helper — só existe em poucos tamanhos no XWayland, então quase todo valor do slider caía na mesma fonte de reserva e nada mudava na tela. Agora o helper desenha com fonte escalável (Xft/fontconfig, tamanho exato e UTF-8), com a fonte core como reserva se a libXft não existir. Mudar o estilo com o QAM aberto já empurra o estado novo, para valer ao fechar sem retraduzir.
+- **Manual com print primeiro:** entrar pelo Manual do painel abre o guia no passo de tirar a foto da tela (contagem de 5 s, volte ao jogo), só depois ajustar as regiões sobre o print. O editor de áreas sem print oferece tirar a foto ou voltar ao guia, em vez de beco sem saída. Boxes continuam ocultas ao configurar.
+- **Não testado no aparelho:** enquadramento real do painel no QAM, download/aplicação do idioma, tamanho real da fonte Xft na Fase B e o fluxo manual com print precisam do teste no Legion Go S.
+
 # 0.8.6
 
 Painel único no QAM e boxes legíveis, a partir do teste real da 0.8.5 no Legion Go S (Divinum) e da foto de referência do painel aprovada pelo Mauro.

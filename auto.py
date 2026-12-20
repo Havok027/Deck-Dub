@@ -50,15 +50,25 @@ FULL_REGION: Dict[str, Any] = {"id": "auto-full", "name": "Tela inteira", "x": 0
 DEFAULT_CAPTURE_TIME = 1.5
 
 
-def clean_mode_settings(raw: Any) -> Tuple[str, float]:
-    """(modo, tempo de captura) válidos a partir das configurações salvas."""
+OCR_LANGUAGES = ("english", "latin", "ch", "korean", "eslav", "greek", "thai")
+DEFAULT_OCR_LANGUAGE = "english"
+
+
+def clean_panel_settings(raw: Any) -> Tuple[str, float, str]:
+    """(modo, tempo de captura, idioma do jogo) válidos das configurações salvas."""
     raw = raw if isinstance(raw, dict) else {}
     mode = raw.get("mode") if raw.get("mode") in ("manual", "auto") else "auto"
     try:
         capture = float(raw.get("capture_time", DEFAULT_CAPTURE_TIME))
     except (TypeError, ValueError):
         capture = DEFAULT_CAPTURE_TIME
-    return mode, max(0.5, min(5.0, capture))
+    lang = raw.get("ocr_language") if raw.get("ocr_language") in OCR_LANGUAGES else DEFAULT_OCR_LANGUAGE
+    return mode, max(0.5, min(5.0, capture)), lang
+
+
+def clean_mode_settings(raw: Any) -> Tuple[str, float]:
+    mode, capture, _lang = clean_panel_settings(raw)
+    return mode, capture
 
 
 def _rect(ln: Dict[str, Any]) -> Optional[List[float]]:
@@ -370,24 +380,30 @@ class AutoRunner:
         self.suspended = bool(suspended)
 
     def mode_settings(self) -> Tuple[str, float]:
+        mode, capture, _lang = self.panel_settings()
+        return mode, capture
+
+    def panel_settings(self) -> Tuple[str, float, str]:
         try:
-            return clean_mode_settings(self.d.settings())
+            return clean_panel_settings(self.d.settings())
         except Exception:  # noqa: BLE001 - ajuste ilegível não pode derrubar o ciclo
-            return "auto", DEFAULT_CAPTURE_TIME
+            return "auto", DEFAULT_CAPTURE_TIME, DEFAULT_OCR_LANGUAGE
 
     def _st(self, rid: str) -> Dict[str, Any]:
         return self.states.setdefault(rid, _new_state())
 
     def _auto_regions(self) -> List[Dict[str, Any]]:
         if self.now() - self._regs_at >= REGION_REFRESH_S:
-            mode, capture = self.mode_settings()
+            mode, capture, lang = self.panel_settings()
             regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
             if mode == "auto":
-                # Automático: o tempo de captura do painel vale para todas as
-                # regiões; sem região marcada, a tela inteira vira a área de leitura
-                # e as boxes se adaptam a cada tela.
-                regs = [{**r, "interval": capture} for r in regs] or [{**FULL_REGION, "interval": capture}]
-            # Manual: regiões fixas salvas, cada uma com seu intervalo.
+                # Automático: tempo de captura e idioma do jogo do painel valem
+                # para todas as regiões; sem região marcada, a tela inteira vira a
+                # área de leitura e as boxes se adaptam a cada tela.
+                regs = [{**r, "interval": capture, "lang": lang} for r in regs] or \
+                    [{**FULL_REGION, "interval": capture, "lang": lang}]
+            # Manual: regiões fixas salvas, cada uma com seu intervalo e idioma
+            # (o idioma do painel só entra nas regiões novas, criadas no guia/editor).
             self._regs = regs
             self._regs_at = self.now()
         return self._regs
@@ -464,7 +480,10 @@ class AutoRunner:
             st["errors"] += 1
             self.tot["errors"] += 1
             st["last_error"] = str(res.get("error", "ocr_failed"))
-            st["next_at"] = self.now() + max(base, 5)
+            # Modelo do idioma não baixado / OCR não pronto: espera longa, sem
+            # loop de captura nem download automático (o painel oferece baixar).
+            wait = 30 if st["last_error"] in ("lang_missing", "not_ready") else max(base, 5)
+            st["next_at"] = self.now() + wait
             return
         if forced:
             st["force"] = False
@@ -631,9 +650,9 @@ class AutoRunner:
                          "translated": st["translated"], "cached": st["cached"], "no_text": st["no_text"],
                          "last_ms": st["last_ms"]})
         batt = self.d.battery()
-        mode, capture = self.mode_settings()
+        mode, capture, lang = self.panel_settings()
         return {"running": self.running, "paused": self.paused, "key": self.key, "error": self.error,
-                "mode": mode, "capture_time": capture, "suspended": self.suspended,
+                "mode": mode, "capture_time": capture, "ocr_language": lang, "suspended": self.suspended,
                 "totals": dict(self.tot), "regions": regs, "cache": len(self.cache),
                 "uptime": int(now - self.started_at) if self.running else 0,
                 "battery": {"pct": batt[0], "charging": batt[1]} if batt else None}

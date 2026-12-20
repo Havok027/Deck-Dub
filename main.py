@@ -15,7 +15,7 @@ _VENDOR = os.path.join(_HERE, "py_modules", "vendor")
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
-from auto import FULL_REGION, AutoRunner, Deps, TranslationCache, clean_mode_settings, read_battery  # noqa: E402
+from auto import FULL_REGION, AutoRunner, Deps, TranslationCache, clean_panel_settings, read_battery  # noqa: E402
 from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
 from inputdev import InputWatcher, clean_codes  # noqa: E402
 from mango import discover as mango_discover  # noqa: E402
@@ -65,6 +65,8 @@ class Plugin:
         self._overlay().set_style(style_from_settings(data))
         if Plugin._auto is not None and Plugin._auto.running:
             Plugin._auto.refresh_regions()
+            if "ocr_language" in patch or "mode" in patch:
+                Plugin._auto.force_read()  # idioma/modo novo: relê já, sem esperar o ciclo
         return public_view(data)
 
     async def translate(self, text: str) -> Dict[str, Any]:
@@ -234,7 +236,13 @@ class Plugin:
         if self._ocr_mgr().status()["state"] != "ready":
             return {"ok": False, "error": "not_ready"}
         regs = [r for r in self._regions().get(key)["regions"] if r["enabled"]]
-        mode, _capture = clean_mode_settings(self._load())
+        mode, _capture, lang = clean_panel_settings(self._load())
+        if mode == "auto":
+            fam = next((f for f in self._ocr_mgr().status()["families"] if f["id"] == lang), None)
+            if fam is not None and not fam["installed"]:
+                # Idioma escolhido sem modelo baixado: erro claro no painel, sem
+                # ligar um ciclo que só falharia (o download é pelo seletor).
+                return {"ok": False, "error": "lang_missing"}
         if mode == "manual" and not regs:
             # Manual = regiões fixas: sem área marcada não há o que ler.
             return {"ok": False, "error": "no_auto_regions"}

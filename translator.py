@@ -51,7 +51,14 @@ DEFAULTS: Dict[str, Any] = {
     "box_text_size": 16,       # px (na escala lógica de 1280 de largura)
     "box_text_color": "yellow",  # "white" | "yellow"
     "box_margin": 12,          # px de margem/padding da caixa
+    # 0.8.7 — idioma do jogo (família do RapidOCR) escolhido no painel; o download
+    # do modelo por idioma voltou para o fluxo principal (releases iniciais).
+    "ocr_language": "english",
 }
+
+# Famílias de idioma do OCR (mesmas de ocr.FAMILIES; duplicado aqui para o
+# sanitize não importar o módulo do OCR).
+OCR_LANGUAGES = ("english", "latin", "ch", "korean", "eslav", "greek", "thai")
 
 # Faixas aceitas dos ajustes do painel (sanitize limita qualquer valor fora).
 UI_RANGES: Dict[str, Tuple[float, float]] = {
@@ -204,6 +211,8 @@ def sanitize(patch: Any) -> Dict[str, Any]:
         out["mode"] = patch["mode"]
     if patch.get("box_text_color") in ("white", "yellow"):
         out["box_text_color"] = patch["box_text_color"]
+    if patch.get("ocr_language") in OCR_LANGUAGES:
+        out["ocr_language"] = patch["ocr_language"]
     for k, (lo, hi) in UI_RANGES.items():
         v = patch.get(k)
         if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -219,7 +228,7 @@ def public_view(cfg: Dict[str, Any]) -> Dict[str, Any]:
     merged = {**DEFAULTS, **cfg}
     view = {k: merged[k] for k in ("target_lang", "source_lang", "gemini_model", "fallback_google",
                                     "mode", "capture_time", "box_opacity", "box_text_size",
-                                    "box_text_color", "box_margin")}
+                                    "box_text_color", "box_margin", "ocr_language")}
     key = cfg.get("api_key") or ""
     orkey = cfg.get("openrouter_key") or ""
     view["has_key"] = bool(key)

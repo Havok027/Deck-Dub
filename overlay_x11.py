@@ -93,6 +93,71 @@ def scale_px(px: float, sw: int) -> int:
     return max(1, int(round(px * sw / 1280.0)))
 
 
+def xft_font_name(px: int) -> bytes:
+    """Fonte escalável (Xft/fontconfig) no tamanho exato pedido.
+
+    0.8.7 — causa do "tamanho do texto não funcionou" no teste da 0.8.6: a fonte
+    core do X11 ("-*-fixed-medium-r-*-*-{px}-...") só existe em poucos tamanhos
+    bitmap no XWayland do SteamOS; para quase todo px do slider o XLoadQueryFont
+    falhava e caíamos sempre na mesma "fixed" de reserva (20/16), então mudar o
+    tamanho não mudava nada na tela — opacidade/cor/margem, desenhados à mão,
+    funcionavam. Com Xft o tamanho é contínuo e o texto sai em UTF-8."""
+    return f"sans-serif:bold:pixelsize={max(8, int(px))}".encode()
+
+
+class XRenderColor(ctypes.Structure):
+    _fields_ = [("red", ctypes.c_ushort), ("green", ctypes.c_ushort),
+                ("blue", ctypes.c_ushort), ("alpha", ctypes.c_ushort)]
+
+
+class XftColor(ctypes.Structure):
+    _fields_ = [("pixel", ctypes.c_ulong), ("color", XRenderColor)]
+
+
+class XGlyphInfo(ctypes.Structure):
+    _fields_ = [("width", ctypes.c_ushort), ("height", ctypes.c_ushort),
+                ("x", ctypes.c_short), ("y", ctypes.c_short),
+                ("xOff", ctypes.c_short), ("yOff", ctypes.c_short)]
+
+
+class XftFont(ctypes.Structure):
+    _fields_ = [("ascent", ctypes.c_int), ("descent", ctypes.c_int),
+                ("height", ctypes.c_int), ("max_advance_width", ctypes.c_int),
+                ("charset", ctypes.c_void_p), ("pattern", ctypes.c_void_p)]
+
+
+def load_xft():  # type: ignore[no-untyped-def]
+    """libXft (fonte escalável) se existir; None = desenha com a fonte core.
+
+    Assinaturas completas, como nas demais libs (XID/ponteiro nunca truncado)."""
+    for name in ("libXft.so.2", "libXft.so"):
+        try:
+            lib = ctypes.CDLL(name)
+            break
+        except OSError:
+            lib = None
+    if lib is None:
+        return None
+    vp, ul, i = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int
+    sig = {
+        "XftFontOpenName": (vp, [vp, i, ctypes.c_char_p]),
+        "XftFontClose": (None, [vp, vp]),
+        "XftDrawCreate": (vp, [vp, ul, vp, ul]),
+        "XftDrawDestroy": (None, [vp]),
+        "XftDrawStringUtf8": (None, [vp, ctypes.POINTER(XftColor), vp, i, i, ctypes.c_char_p, i]),
+        "XftTextExtentsUtf8": (None, [vp, vp, ctypes.c_char_p, i, ctypes.POINTER(XGlyphInfo)]),
+        "XftColorAllocValue": (i, [vp, vp, ul, ctypes.POINTER(XRenderColor), ctypes.POINTER(XftColor)]),
+        "XftColorFree": (None, [vp, vp, ul, ctypes.POINTER(XftColor)]),
+    }
+    try:
+        for fname, (restype, argtypes) in sig.items():
+            fn = getattr(lib, fname)
+            fn.restype, fn.argtypes = restype, argtypes
+    except AttributeError:
+        return None
+    return lib
+
+
 def premult_argb(rgb: int, opacity_pct: int) -> int:
     """ARGB pré-multiplicado (visual de 32 bits): alfa da opacidade, cor escalada."""
     a = max(0, min(255, int(round(255 * opacity_pct / 100.0))))
@@ -329,11 +394,12 @@ def main() -> None:
     if not x11.XMatchVisualInfo(dpy, screen, 32, 4, ctypes.byref(vi)):  # 4 = TrueColor
         fail("no_argb_visual", 3)
     stage("font")
+    xft = load_xft()  # fonte escalável: tamanho do slider vale de verdade (0.8.7)
     fonts: Dict[int, Any] = {}
+    xft_fonts: Dict[int, Any] = {}
 
     def load_font(px: int):  # type: ignore[no-untyped-def]
-        """Fonte no tamanho pedido (cache por tamanho); cai para tamanhos próximos
-        e por fim para a "fixed" do servidor."""
+        """Fonte core no tamanho pedido (cache por tamanho); reserva sem Xft."""
         if px in fonts:
             return fonts[px]
         font = None
@@ -349,8 +415,15 @@ def main() -> None:
             fonts[px] = font
         return font
 
+    def load_xft_font(px: int):  # type: ignore[no-untyped-def]
+        if xft is None:
+            return None
+        if px not in xft_fonts:
+            xft_fonts[px] = xft.XftFontOpenName(dpy, screen, xft_font_name(px)) or None
+        return xft_fonts[px]
+
     font = load_font(scale_px(DEFAULT_STYLE["text_size"], sw))
-    if not font:
+    if not font and not load_xft_font(scale_px(DEFAULT_STYLE["text_size"], sw)):
         fail("no_font", 3)
     stage("window/colormap")
     cmap = x11.XCreateColormap(dpy, root, ctypes.c_void_p(vi.visual), 0)
@@ -379,7 +452,8 @@ def main() -> None:
     gc = x11.XCreateGC(dpy, win, 0, None)
     if not gc:
         fail("no_gc", 3)
-    x11.XSetFont(dpy, gc, font.contents.fid)
+    if font:
+        x11.XSetFont(dpy, gc, font.contents.fid)
     stage("window/map")
     x11.XMapRaised(dpy, win)
     x11.XFlush(dpy)
@@ -387,18 +461,50 @@ def main() -> None:
 
     items: List[Any] = []
     style: Dict[str, Any] = dict(DEFAULT_STYLE)
+    xft_draw = xft.XftDrawCreate(dpy, win, ctypes.c_void_p(vi.visual), cmap) if xft else None
 
     def draw() -> None:
         x11.XClearWindow(dpy, win)
-        cur = load_font(scale_px(style["text_size"], sw)) or font
-        ascent, descent = cur.contents.ascent, cur.contents.descent
+        px = scale_px(style["text_size"], sw)
+        xf = load_xft_font(px) if xft_draw else None
+        cur = None if xf else (load_font(px) or font)
+        if xf:
+            xfnt = XftFont.from_address(xf)
+            ascent, descent = xfnt.ascent, xfnt.descent
+        elif cur:
+            ascent, descent = cur.contents.ascent, cur.contents.descent
+            x11.XSetFont(dpy, gc, cur.contents.fid)
+        else:
+            return
         line_h = ascent + descent + 2
         margin = scale_px(style["margin"], sw)
-        x11.XSetFont(dpy, gc, cur.contents.fid)
 
         def width_of(t: str) -> int:
+            if xf:
+                b = t.encode("utf-8", "replace")
+                ext = XGlyphInfo()
+                xft.XftTextExtentsUtf8(dpy, xf, b, len(b), ctypes.byref(ext))
+                return int(ext.xOff or ext.width)
             b = t.encode("latin-1", "replace")
             return int(x11.XTextWidth(cur, b, len(b)))
+
+        # Cor do texto no Xft (alocada uma vez por desenho, liberada no fim).
+        xft_color = None
+        if xf:
+            rgb = TEXT_RGB[style["text_color"]]
+            rc = XRenderColor(((rgb >> 16) & 0xFF) * 257, ((rgb >> 8) & 0xFF) * 257,
+                              (rgb & 0xFF) * 257, 0xFFFF)
+            xft_color = XftColor()
+            if not xft.XftColorAllocValue(dpy, ctypes.c_void_p(vi.visual), cmap,
+                                          ctypes.byref(rc), ctypes.byref(xft_color)):
+                xft_color = None
+                xf = None  # sem cor Xft: volta para a fonte core neste desenho
+                cur = load_font(px) or font
+                if not cur:
+                    return
+                ascent, descent = cur.contents.ascent, cur.contents.descent
+                line_h = ascent + descent + 2
+                x11.XSetFont(dpy, gc, cur.contents.fid)
 
         for it in items:
             text = str(it["text"])
@@ -413,12 +519,21 @@ def main() -> None:
                 # o visual de 32 bits compõe o alfa sobre o jogo).
                 x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(0x000000, style["opacity"])))
                 x11.XFillRectangle(dpy, win, gc, bx, by, bw, bh)
-            x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(TEXT_RGB[style["text_color"]], 100)))
             ty = by + max(0, (bh - len(lines) * line_h) // 2) + ascent + 1
-            for ln in lines:
-                b = ln.encode("latin-1", "replace")
-                x11.XDrawString(dpy, win, gc, bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
-                ty += line_h
+            if xf and xft_color is not None:
+                for ln in lines:
+                    b = ln.encode("utf-8", "replace")
+                    xft.XftDrawStringUtf8(xft_draw, ctypes.byref(xft_color), xf,
+                                          bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
+                    ty += line_h
+            else:
+                x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(TEXT_RGB[style["text_color"]], 100)))
+                for ln in lines:
+                    b = ln.encode("latin-1", "replace")
+                    x11.XDrawString(dpy, win, gc, bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
+                    ty += line_h
+        if xft_color is not None:
+            xft.XftColorFree(dpy, ctypes.c_void_p(vi.visual), cmap, ctypes.byref(xft_color))
         x11.XFlush(dpy)
 
     xfd = x11.XConnectionNumber(dpy)
@@ -440,6 +555,12 @@ def main() -> None:
             x11.XNextEvent(dpy, ev)
             if int.from_bytes(ev.raw[:4], "little") == 12:  # Expose
                 draw()
+    if xft_draw:
+        xft.XftDrawDestroy(xft_draw)
+    if xft:
+        for f in xft_fonts.values():
+            if f:
+                xft.XftFontClose(dpy, f)
     for f in fonts.values():
         x11.XFreeFont(dpy, f)
     x11.XDestroyWindow(dpy, win)

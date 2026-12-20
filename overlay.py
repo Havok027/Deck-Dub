@@ -358,9 +358,13 @@ class OverlayController:
         return self.configuring or self.qam_open
 
     def set_style(self, style: Dict[str, Any]) -> Dict[str, Any]:
-        """Novo estilo das boxes (painel do QAM): redesenha já, sem retraduzir."""
+        """Novo estilo das boxes (painel do QAM): redesenha já, sem retraduzir.
+
+        O slider é mexido com o QAM aberto (boxes ocultas): mesmo assim empurra
+        o estado — o front recebe o estilo novo e o helper é limpo já com ele —
+        para ao fechar o QAM as boxes voltarem no estilo escolhido (0.8.7)."""
         self.style = clean_style(style)
-        if self.auto and not self.hidden:
+        if self.auto:
             self.push()
         return self.style
 

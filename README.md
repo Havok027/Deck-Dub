@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.8.6): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho com plano B** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
+Status (0.8.7): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho com plano B** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), idioma do jogo com download do modelo RapidOCR por idioma, ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -54,5 +54,6 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma e in
 - [x] 0.8.4 Helper da Fase B com diagnóstico real (stderr/exit code/etapa, sondagem de display rápida e limitada, display do Steam primeiro), exibição sempre ligada sem botão, boxes pausadas ao configurar e leitura forçada/re-leitura do automático. Teste no aparelho (Divinum): automático lendo e traduzindo (Leituras 43, 4 boxes do cache, separadas e corretas), mas exibição ainda só com o QAM aberto (Fase A, helper X11 morto com `exit -11`/SIGSEGV).
 - [x] 0.8.5 Exibição pelo caminho das referências: front pede composição "Notification" ao Steam enquanto há boxes (Decky Translator e Gamu Translator fazem o mesmo; nenhum dos dois desenha com janela X11/layer-shell própria). Helper X11 vira reserva. Teste no aparelho (Divinum): funcionou sem QAM via Fase B (Leituras 14, 4 boxes do cache), mas boxes pequenas/sem fundo e visíveis com o QAM aberto sobre as configurações.
 - [x] 0.8.6 Painel único no QAM (ligar/desligar, Manual/Automático com tempo de captura, ajuste das legendas, chave de API), boxes ocultas com o QAM aberto e estilo (opacidade 85%, 16px, amarelo, margem 12px) aplicado nas duas camadas com escala pela resolução (a validar no aparelho).
+- [x] 0.8.7 Painel enquadrado no QAM, seletor de idioma do jogo com download do modelo por idioma, tamanho do texto com fonte escalável (Xft) no helper e Manual começando pelo print da tela (a validar no aparelho).
 - [ ] Medidor de consumo usando o MangoHud (adiado da 0.8.3).
 - [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.
