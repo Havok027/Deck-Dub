@@ -2,8 +2,8 @@ import { addEventListener, removeEventListener } from "@decky/api";
 import * as deckyUi from "@decky/ui";
 import { useEffect, useState } from "react";
 import { getOverlay, setOverlayComposition } from "./api";
-import { fit } from "./OverlayPage";
-import type { OverlayView } from "./types";
+import type { BoxStyle, OverlayView } from "./types";
+import { DEFAULT_BOX_STYLE } from "./types";
 
 /**
  * Boxes traduzidas por cima do jogo.
@@ -91,23 +91,40 @@ export default function OverlayLayer() {
     getOverlay().then(setV).catch(() => undefined);
     return () => removeEventListener("overlay_state", on);
   }, []);
-  if (!v || v.phase === "off" || v.phase === "B" || v.configuring || v.items.length === 0) return null;
+  // Oculto com a UI do plugin aberta (QAM/páginas): nada sobre as configurações.
+  if (!v || v.phase === "off" || v.phase === "B" || v.configuring || v.qam_open || v.items.length === 0) return null;
+  const st: BoxStyle = { ...DEFAULT_BOX_STYLE, ...(v.style ?? {}) };
   const vw = window.innerWidth || 1280;
   const vh = window.innerHeight || 800;
+  const scale = vw / 1280; // px do painel são na escala lógica de 1280
+  const font = Math.max(10, st.text_size * scale);
+  const margin = st.margin * scale;
+  const color = st.text_color === "white" ? "#ffffff" : "#ffd94d";
   return (
     <>
       {useComposition ? <CompositionRequest /> : null}
       <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 }}>
         {v.items.map((it) => {
           const [x, y, w, h] = it.rect;
+          // Box adaptativa: cobre a escrita original, cresce para a tradução
+          // caber com a margem configurada e nunca sai da tela (clamp).
+          const estTextW = it.text.length * font * 0.58;
+          const bw = Math.min(vw - 16, Math.max(w * vw + 2 * margin, estTextW + 2 * margin));
+          const lines = Math.max(1, Math.ceil(estTextW / Math.max(24, bw - 2 * margin)));
+          const bh = Math.min(vh - 16, Math.max(h * vh + margin, lines * font * 1.25 + margin));
+          const cx = (x + w / 2) * vw;
+          const cy = (y + h / 2) * vh;
+          const left = Math.max(8, Math.min(cx - bw / 2, vw - bw - 8));
+          const top = Math.max(8, Math.min(cy - bh / 2, vh - bh - 8));
           return (
             <div
               key={it.id}
               style={{
-                position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+                position: "absolute", left, top, width: bw, minHeight: bh,
                 boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
-                textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.9)", color: "#fff", fontWeight: 700,
-                borderRadius: 3, lineHeight: 1.2, fontSize: fit(it.text, w * vw - 6, h * vh - 2),
+                textAlign: "center", padding: `${margin / 2}px ${margin}px`,
+                background: `rgba(0,0,0,${st.opacity / 100})`, color, fontWeight: 700,
+                borderRadius: 6, lineHeight: 1.25, fontSize: font, wordBreak: "break-word",
               }}
             >
               {it.text}

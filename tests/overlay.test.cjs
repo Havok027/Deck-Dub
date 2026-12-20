@@ -49,3 +49,37 @@ test("0.8.5: OverlayLayer pede composição Notification e avisa o backend", () 
   // Sem boxes/configurando não segura composição: retorna antes de renderizar.
   assert.ok(s.includes("v.configuring") && s.includes("v.items.length === 0"));
 });
+
+test("0.8.6: painel único do QAM igual à referência, sem itens técnicos", () => {
+  const q = src("QamPanel.tsx");
+  for (const k of ["qam_active", "qam_on", "qam_off", "mode_manual", "mode_auto", "capture_time",
+    "capture_less", "capture_more", "box_opacity", "box_size", "box_color", "box_margin",
+    "api_open", "adjust_areas"]) {
+    assert.ok(q.includes(`t("${k}"`) || q.includes(`t("${k}",`), k);
+  }
+  assert.ok(q.includes("LB") && q.includes("R3")); // badge do atalho
+  assert.ok(q.includes("px-pill-on") && q.includes("px-pill-off")); // verde/vermelho
+  assert.ok(!q.includes("ROUTE_AUTO") && !q.includes("ROUTE_CAPTURE") && !q.includes("adv_menu"));
+  assert.ok(q.includes("useQamPause")); // boxes ocultas com o painel aberto
+});
+
+test("0.8.6: UI aberta oculta as boxes; estilo vem do backend", () => {
+  const s = src("OverlayLayer.tsx");
+  assert.ok(s.includes("v.qam_open"));
+  assert.ok(s.includes("DEFAULT_BOX_STYLE") && s.includes("st.opacity") && s.includes("st.text_color"));
+  assert.ok(src("api.ts").includes("set_overlay_qam"));
+  assert.ok(src("ui.tsx").includes("useQamPause"));
+  for (const f of ["MainPage.tsx", "AutoPage.tsx", "CapturePage.tsx", "ShortcutPage.tsx"]) {
+    assert.ok(src(f).includes("useQamPause"), f);
+  }
+});
+
+test("0.8.6: textos do painel existem nos 3 idiomas", () => {
+  const i18n = src("i18n.ts");
+  for (const k of ["qam_shortcut", "qam_active", "qam_on", "qam_off", "mode_sec", "mode_manual",
+    "mode_auto", "capture_time", "capture_less", "capture_mid", "capture_more", "adjust_areas",
+    "box_sec", "box_opacity", "box_size", "box_color", "color_white", "color_yellow",
+    "box_margin", "cfg_sec", "api_open", "api_sub", "qam_hint_boxes"]) {
+    assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
+  }
+});

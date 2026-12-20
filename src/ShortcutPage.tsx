@@ -6,11 +6,12 @@ import Signature from "./Signature";
 import { bitCount, getCombo, hasCombo, maskText, setCombo, supported, watch } from "./shortcut";
 import type { Mask } from "./shortcut";
 import { CSS_ALL } from "./styles";
-import { GButton } from "./ui";
+import { GButton, useQamPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
 
 export default function ShortcutPage() {
+  useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
   const [live, setLive] = useState("0:0");
   const [events, setEvents] = useState(0);
   const [fired, setFired] = useState(0);

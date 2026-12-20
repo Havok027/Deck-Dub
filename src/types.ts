@@ -13,7 +13,23 @@ export interface Settings {
   key_last4: string;
   has_or_key: boolean;
   or_key_last4: string;
+  // 0.8.6 — painel único do QAM
+  mode: "manual" | "auto";
+  capture_time: number;
+  box_opacity: number;
+  box_text_size: number;
+  box_text_color: "white" | "yellow";
+  box_margin: number;
 }
+
+export interface BoxStyle {
+  opacity: number;
+  text_size: number;
+  text_color: "white" | "yellow";
+  margin: number;
+}
+
+export const DEFAULT_BOX_STYLE: BoxStyle = { opacity: 85, text_size: 16, text_color: "yellow", margin: 12 };
 
 export interface Attempt {
   service: string;
@@ -155,6 +171,9 @@ export interface AutoRegionStatus {
 export interface AutoStatus {
   running: boolean;
   paused: string;
+  mode?: "manual" | "auto";
+  capture_time?: number;
+  suspended?: boolean;
   key: string;
   error: string;
   totals: Record<string, number>;
@@ -208,6 +227,8 @@ export interface OverlayView {
   helper_error: string;
   helper_stage?: string;
   configuring?: boolean;
+  qam_open?: boolean;
+  style?: BoxStyle;
   composition?: boolean | null;
   visible_without_qam?: boolean;
   items: { id: string; rect: number[]; text: string }[];

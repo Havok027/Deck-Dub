@@ -29,24 +29,25 @@ test("editor tem os grupos e o botão único de achar textos, sem unir áreas", 
   assert.ok(!guide.includes("newFinds(regions") && !src.includes("newFinds(regions"));
 });
 
-test("rotas, atalho opcional e menu rápido simplificado sem modo manual", () => {
+test("rotas e atalho opcional registrados; painel único sem itens técnicos (0.8.6)", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
   const idx = read("index.tsx");
   for (const r of ["ROUTE_OVERLAY", "ROUTE_SHORTCUT", "screen_done", "startInput", "stopInput"]) assert.ok(idx.includes(r), r);
   const qam = read("QamPanel.tsx");
-  assert.ok(qam.includes("guide_open") && qam.includes("auto_open") && qam.includes("sc_open"));
-  assert.ok(!qam.includes("scr_btn") && !qam.includes("scr_last")); // sem tradução avulsa/manual no menu
+  assert.ok(qam.includes("qam_active") && qam.includes("api_open")); // painel único da referência
+  assert.ok(!qam.includes("scr_btn") && !qam.includes("scr_last")); // sem tradução avulsa no menu
+  assert.ok(!qam.includes("auto_open") && !qam.includes("sc_open")); // técnico fora do fluxo principal
   const sc = read("shortcut.ts");
   assert.ok(sc.includes("try") && sc.includes("RegisterForControllerStateChanges"));
   const ov = read("OverlayPage.tsx");
   assert.ok(ov.includes("getScreenResult") && ov.includes("onCancel"));
 });
 
-test("0.8.3: nenhuma página oferece modo manual", () => {
+test("0.8.6: modo manual é o de regiões fixas do painel; sem tradução avulsa", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
-  for (const f of ["QamPanel.tsx", "GuidePage.tsx", "RegionsPage.tsx", "AutoPage.tsx", "ShortcutPage.tsx", "areas.ts", "actions.ts"]) {
+  assert.ok(read("QamPanel.tsx").includes('"manual"')); // Manual (Legendas fixas) da referência
+  for (const f of ["GuidePage.tsx", "RegionsPage.tsx", "AutoPage.tsx", "ShortcutPage.tsx", "areas.ts", "actions.ts"]) {
     const s = read(f);
-    assert.ok(!s.includes('"manual"'), f);
     assert.ok(!s.includes("rg_manual") && !s.includes("auto_now"), f);
   }
   assert.ok(read("areas.ts").includes('mode: "auto"'));

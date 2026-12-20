@@ -5,7 +5,7 @@ import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { CaptureInfo, CheckItem, OcrResult, OcrStatus } from "./types";
-import { GButton } from "./ui";
+import { GButton, useQamPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
 
@@ -16,6 +16,7 @@ const LABELS: Record<string, string> = {
 };
 
 export default function CapturePage() {
+  useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
   const [checks, setChecks] = useState<CheckItem[]>([]);
   const [info, setInfo] = useState<CaptureInfo>({ has: false });
   const [busy, setBusy] = useState(false);

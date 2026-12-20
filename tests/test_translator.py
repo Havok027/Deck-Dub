@@ -253,6 +253,19 @@ class SettingsTest(Base):
         self.assertEqual(tr.sanitize({"gemini_model": "auto"}), {"gemini_model": "auto"})
         self.assertEqual(tr.sanitize({"openrouter_key": ORKEY})["openrouter_key"], ORKEY)
 
+    def test_ui_settings_defaults_and_limits(self):
+        # 0.8.6: painel do QAM — padrões da foto de referência e faixas limitadas.
+        v = tr.public_view({})
+        self.assertEqual((v["mode"], v["capture_time"], v["box_opacity"], v["box_text_size"],
+                          v["box_text_color"], v["box_margin"]),
+                         ("auto", 1.5, 85, 16, "yellow", 12))
+        s = tr.sanitize({"mode": "manual", "capture_time": 1.7, "box_opacity": 300,
+                         "box_text_size": 2, "box_text_color": "white", "box_margin": 99})
+        self.assertEqual(s, {"mode": "manual", "capture_time": 1.5, "box_opacity": 100,
+                             "box_text_size": 12, "box_text_color": "white", "box_margin": 24})
+        self.assertEqual(tr.sanitize({"mode": "x", "box_text_color": "azul",
+                                      "capture_time": True, "box_margin": "12"}), {})
+
     def test_public_view_hides_keys(self):
         v = tr.public_view(cfg(openrouter_key=ORKEY))
         txt = json.dumps(v)

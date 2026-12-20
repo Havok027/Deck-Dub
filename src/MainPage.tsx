@@ -5,7 +5,7 @@ import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { Settings, TestResult } from "./types";
-import { GButton } from "./ui";
+import { GButton, useQamPause } from "./ui";
 
 const GEMINI_KEYS_URL = "https://aistudio.google.com/apikey";
 const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
@@ -18,6 +18,7 @@ const openUrl = (url: string) => {
 };
 
 export default function MainPage() {
+  useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState("auto");

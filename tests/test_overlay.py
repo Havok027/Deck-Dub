@@ -29,10 +29,11 @@ class FakeHelper:
             self.error = ""
         return self.ok
 
-    def send(self, items):
+    def send(self, items, style=None):
         if not self.alive:
             return False
         self.sent.append(items)
+        self.styles = getattr(self, "styles", []) + [style]
         return True
 
     def stop(self):
@@ -258,6 +259,61 @@ class CompositionTest(unittest.TestCase):
         self.assertEqual(len(ev[-1][1]["items"]), 1)
 
 
+class QamAndStyleTest(unittest.TestCase):
+    """0.8.6: boxes ocultas com o QAM aberto e estilo ajustável nas duas camadas."""
+
+    BOX = {"id": "r1.0", "rect": [0.2, 0.8, 0.6, 0.04], "text": "JOGAR"}
+
+    def test_qam_open_hides_phase_b_and_close_redraws(self):
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual([i["text"] for i in h.sent[-1]], ["JOGAR"])
+        c.set_qam(True)
+        self.assertEqual(h.sent[-1], [])  # helper limpo já ao abrir o QAM
+        self.assertTrue(c.view()["qam_open"])
+        self.assertFalse(c.view()["visible_without_qam"])
+        c.on_event("auto_translation", {"region": "r1", "items": [{**self.BOX, "text": "OPÇÕES"}]})
+        self.assertEqual(h.sent[-1], [])  # nada desenhado com o QAM aberto
+        c.set_qam(False)
+        self.assertEqual([i["text"] for i in h.sent[-1]], ["OPÇÕES"])  # volta ao fechar
+        self.assertTrue(c.view()["visible_without_qam"])
+
+    def test_qam_counter_and_ui_phase(self):
+        c, ev = ctl(FakeHelper(), composition=True)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+        c.set_qam(True)
+        c.set_qam(True)   # painel -> página: continua oculto
+        c.set_qam(False)
+        self.assertEqual(ev[-1][1]["items"], [])
+        c.set_qam(False)
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+
+    def test_style_defaults_and_cleaning(self):
+        self.assertEqual(overlay.DEFAULT_STYLE,
+                         {"opacity": 85, "text_size": 16, "text_color": "yellow", "margin": 12})
+        self.assertEqual(overlay.clean_style({"opacity": 250, "text_size": 99,
+                                              "text_color": "roxo", "margin": -3}),
+                         {"opacity": 100, "text_size": 28, "text_color": "yellow", "margin": 0})
+        self.assertEqual(overlay.style_from_settings({"box_opacity": 50, "box_text_size": 20,
+                                                      "box_text_color": "white", "box_margin": 4}),
+                         {"opacity": 50, "text_size": 20, "text_color": "white", "margin": 4})
+
+    def test_style_reaches_helper_and_view(self):
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        c.set_style({"opacity": 40, "text_size": 22, "text_color": "white", "margin": 6})
+        self.assertEqual(h.styles[-1], {"opacity": 40, "text_size": 22,
+                                        "text_color": "white", "margin": 6})
+        self.assertEqual([i["text"] for i in h.sent[-1]], ["JOGAR"])  # redesenha sem retraduzir
+        self.assertEqual(c.view()["style"]["opacity"], 40)
+
+
 class X11SignaturesTest(unittest.TestCase):
     """0.8.5: exit -11 no aparelho — nenhuma função X11 sem argtypes/restype."""
 
@@ -293,6 +349,24 @@ class X11HelperPureTest(unittest.TestCase):
 
     def test_to_px(self):
         self.assertEqual(overlay_x11.to_px([0.5, 0.25, 0.25, 0.5], 1000, 800), (500, 200, 250, 400))
+
+    def test_style_scale_and_alpha(self):
+        # 16px lógicos viram 24px reais em 1920 de largura (não minúsculo).
+        self.assertEqual(overlay_x11.scale_px(16, 1920), 24)
+        self.assertEqual(overlay_x11.scale_px(16, 1280), 16)
+        self.assertEqual(overlay_x11.premult_argb(0x000000, 85) >> 24, 217)  # alfa 85%
+        self.assertEqual(overlay_x11.premult_argb(0xFFD94D, 100), 0xFFFFD94D)
+        self.assertEqual(overlay_x11.premult_argb(0xFFFFFF, 0), 0)
+
+    def test_box_rect_grows_and_clamps(self):
+        # Texto maior que o rect: caixa cresce com a margem, sem sair da tela.
+        bx, by, bw, bh = overlay_x11.box_rect([0.9, 0.9, 0.08, 0.04], 1920, 1200, 18, 300, 30)
+        self.assertGreaterEqual(bw, 300 + 36)
+        self.assertLessEqual(bx + bw, 1920 - 4)
+        self.assertLessEqual(by + bh, 1200 - 4)
+        bx, by, bw, bh = overlay_x11.box_rect([0.0, 0.0, 0.05, 0.03], 1920, 1200, 18, 200, 30)
+        self.assertGreaterEqual(bx, 4)
+        self.assertGreaterEqual(by, 4)
 
 
 @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb ausente")

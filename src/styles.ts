@@ -74,5 +74,38 @@ export const CSS_ALL = `
 .px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;
   letter-spacing: 1px; pointer-events: none; z-index: 1; }
 
+/* ---- painel único do QAM (0.8.6, foto de referência) ---- */
+.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; }
+.px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.px-qam-ver { font-size: 11px; opacity: .65; }
+.px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
+.px-qam-badge b { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 5px; padding: 1px 6px; font-weight: 700; }
+.px-qam-sec { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+  opacity: .85; margin: 16px 2px 8px; }
+.px-qam-card { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
+  border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.px-qam-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.px-qam-labels { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .75; margin-top: -2px; }
+.px-qam-power { display: flex !important; align-items: center; gap: 12px; width: 100% !important;
+  text-align: left !important; justify-content: flex-start !important; height: auto !important;
+  min-height: 56px !important; padding: 10px 14px !important; white-space: normal !important; }
+.px-pill { flex: none; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 12.5px; font-weight: 800;
+  color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.px-pill-on { background: linear-gradient(90deg, #1d9e57, #27c46b); }
+.px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
+.px-qam-power-main { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
+.px-qam-power-sub { font-size: 12px; opacity: .7; line-height: 1.25; }
+.px-qam-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.px-qam-seg .px-own { height: auto !important; min-height: 52px !important; flex-direction: column;
+  gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; }
+.px-qam-seg-main { font-size: 15px; font-weight: 700; }
+.px-qam-seg-sub { font-size: 11.5px; opacity: .75; }
+.px-qam-color { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.px-qam-color .px-own { width: auto !important; flex: 1; }
+.px-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
+.px-qam-msg { font-size: 13px; padding: 8px 2px 0; }
+
 @media (prefers-reduced-motion: reduce) { .px-own { transition: none; } }
 `;

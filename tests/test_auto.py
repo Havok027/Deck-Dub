@@ -32,6 +32,7 @@ class Fake:
         self.emitted = []
         self.batt = (80, False)
         self.regions = [dict(REGION)]
+        self.settings = {}
 
     def deps(self):
         def capture(crop):
@@ -52,7 +53,7 @@ class Fake:
 
         return auto.Deps(capture=capture, scan=scan, read=read_now,
                          translate=translate, regions=lambda k: self.regions, battery=lambda: self.batt,
-                         emit=lambda n, p: self.emitted.append((n, p)))
+                         emit=lambda n, p: self.emitted.append((n, p)), settings=lambda: self.settings)
 
     def runner(self, **kw):
         r = auto.AutoRunner(self.deps(), auto.TranslationCache(), now=lambda: self.t, **kw)
@@ -368,3 +369,52 @@ class BoxesRunnerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModeTest(unittest.TestCase):
+    """0.8.6: modo manual/automático, tempo de captura e suspensão com QAM aberto."""
+
+    def test_clean_mode_settings(self):
+        self.assertEqual(auto.clean_mode_settings({}), ("auto", 1.5))
+        self.assertEqual(auto.clean_mode_settings({"mode": "manual", "capture_time": 99}), ("manual", 5.0))
+        self.assertEqual(auto.clean_mode_settings({"mode": "x", "capture_time": "a"}), ("auto", 1.5))
+
+    def test_auto_uses_capture_time_and_full_screen_without_regions(self):
+        f = Fake()
+        f.regions = []
+        f.settings = {"mode": "auto", "capture_time": 3.0}
+        r = f.runner()
+        regs = r._auto_regions()
+        self.assertEqual([x["id"] for x in regs], ["auto-full"])
+        self.assertEqual(regs[0]["interval"], 3.0)
+        f.regions = [dict(REGION)]
+        r.refresh_regions()
+        self.assertEqual(r._auto_regions()[0]["interval"], 3.0)  # tempo do painel manda
+
+    def test_manual_keeps_fixed_regions_and_intervals(self):
+        f = Fake()
+        f.settings = {"mode": "manual", "capture_time": 0.5}
+        r = f.runner()
+        self.assertEqual(r._auto_regions()[0]["interval"], REGION["interval"])
+        f.regions = []
+        r.refresh_regions()
+        self.assertEqual(r._auto_regions(), [])  # manual sem áreas: nada a ler
+
+    def test_suspended_tick_does_not_capture(self):
+        f = Fake()
+        r = f.runner()
+        r.wait = lambda s: None
+        r.set_suspended(True)
+        r.tick()
+        self.assertEqual(f.captures, 0)
+        self.assertEqual(r.paused, "ui")
+        r.set_suspended(False)
+        r.tick()
+        self.assertGreater(f.captures, 0)
+
+    def test_capture_time_spaces_cycles(self):
+        f = Fake()
+        f.settings = {"mode": "auto", "capture_time": 4.0}
+        r = f.runner()
+        r.cycle(r._auto_regions()[0])
+        self.assertGreaterEqual(r.states["r1"]["next_at"] - f.t, 4.0)

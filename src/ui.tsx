@@ -1,7 +1,7 @@
 import { DialogButton } from "@decky/ui";
 import { useEffect } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { setOverlayConfiguring } from "./api";
+import { setOverlayConfiguring, setOverlayQam } from "./api";
 import { CSS_ALL } from "./styles";
 import { BTN, BTN_ON } from "./theme";
 
@@ -16,13 +16,14 @@ interface BtnProps {
   /** Texto longo: altura livre, alinhado à esquerda e com quebra de linha. */
   wide?: boolean;
   icon?: ReactNode;
+  className?: string;
 }
 
 /** Botão padrão (vidro + foco luminoso). Use no lugar do ButtonItem, que não recebe o estilo de foco. */
-export function GButton({ children, onClick, disabled, on, autoFocus, style, label, wide, icon }: BtnProps) {
+export function GButton({ children, onClick, disabled, on, autoFocus, style, label, wide, icon, className }: BtnProps) {
   return (
     <DialogButton
-      className={`px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}`}
+      className={`px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}${className ? ` ${className}` : ""}`}
       {...(autoFocus ? ({ autoFocus: true } as any) : {})}
       disabled={disabled}
       aria-label={label}
@@ -53,6 +54,19 @@ export function useConfiguringPause() {
     void setOverlayConfiguring(true).catch(() => undefined);
     return () => {
       void setOverlayConfiguring(false).catch(() => undefined);
+    };
+  }, []);
+}
+
+/** UI do plugin na frente (painel do QAM ou página do plugin): as boxes somem e
+ * as checagens pausam enquanto estiver aberta; ao fechar, voltam com leitura nova.
+ * Sem alwaysRender, o Decky monta o conteúdo ao abrir o QAM e desmonta ao fechar,
+ * então montar/desmontar é o sinal de QAM aberto/fechado (0.8.6). */
+export function useQamPause() {
+  useEffect(() => {
+    void setOverlayQam(true).catch(() => undefined);
+    return () => {
+      void setOverlayQam(false).catch(() => undefined);
     };
   }, []);
 }

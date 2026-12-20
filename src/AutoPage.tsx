@@ -5,11 +5,12 @@ import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { AutoStatus, MangoStatus, OverlayView, Region } from "./types";
-import { GButton } from "./ui";
+import { GButton, useQamPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
 
 export default function AutoPage() {
+  useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
   const app = (Router as any)?.MainRunningApp;
   const key: string = app?.appid ? String(app.appid) : "default";
   const gameName: string = app?.display_name ?? "";
