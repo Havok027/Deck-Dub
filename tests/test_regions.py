@@ -21,10 +21,10 @@ class SanitizeTest(unittest.TestCase):
                                "id": "../x"}])
         r = out[0]
         self.assertEqual(w, [])
-        self.assertTrue(0 <= r["x"] <= 0.98 and 0 <= r["y"] <= 0.98)
+        self.assertTrue(0 <= r["x"] <= 1 - rg.LIMITS["min_size"] and 0 <= r["y"] <= 1 - rg.LIMITS["min_size"])
         self.assertLessEqual(r["x"] + r["w"], 1.0001)
         self.assertGreaterEqual(r["h"], rg.LIMITS["min_size"])
-        self.assertEqual((r["lang"], r["mode"], r["interval"], r["id"]), ("english", "manual", 10, "r1"))
+        self.assertEqual((r["lang"], r["mode"], r["interval"], r["id"]), ("english", "auto", 10, "r1"))
 
     def test_garbage_input(self):
         self.assertEqual(rg.sanitize("x"), ([], []))
@@ -36,31 +36,37 @@ class SanitizeTest(unittest.TestCase):
         self.assertEqual(len({r["id"] for r in out}), 2)
 
     def test_max_regions(self):
-        out, w = rg.sanitize([reg(id=f"r{i}") for i in range(9)])
+        out, w = rg.sanitize([reg(id=f"r{i}", w=0.2, h=0.04, interval=5) for i in range(15)])
         self.assertEqual(len(out), rg.LIMITS["max_regions"])
         self.assertEqual(w, ["max_regions"])
 
-    def test_fullscreen_is_manual_only(self):
+    def test_fullscreen_region_is_disabled_not_manual(self):
         out, w = rg.sanitize([reg(x=0, y=0, w=1, h=1, mode="auto")])
-        self.assertEqual((out[0]["mode"], w), ("manual", ["fullscreen_manual"]))
+        self.assertEqual((out[0]["mode"], out[0]["enabled"], w), ("auto", False, ["fullscreen_disabled"]))
 
-    def test_auto_limit(self):
-        regs = [reg(id=f"r{i}", w=0.2, h=0.05, mode="auto", interval=5) for i in range(5)]
+    def test_old_manual_profile_is_migrated_to_auto(self):
+        out, _ = rg.sanitize([reg(mode="manual"), reg(id="b", mode="manual")])
+        self.assertEqual([r["mode"] for r in out], ["auto", "auto"])
+
+    def test_seven_tight_regions_all_run(self):
+        regs = [reg(id=f"r{i}", y=0.08 + i * 0.12, w=0.6, h=0.04, mode="auto", interval=2) for i in range(7)]
         out, w = rg.sanitize(regs)
-        self.assertEqual(sum(r["mode"] == "auto" for r in out), rg.LIMITS["max_auto"])
-        self.assertIn("auto_limit", w)
+        self.assertEqual(len(out), 7)
+        self.assertTrue(all(r["mode"] == "auto" and r["enabled"] for r in out))
+        self.assertEqual(w, [])
 
-    def test_budget_demotes_costliest_first(self):
+    def test_budget_spaces_out_costliest_first(self):
+        # Sem modo manual para rebaixar: o intervalo da região cara cresce até caber.
         regs = [reg(id="big", y=0.1, w=0.7, h=0.5, mode="auto", interval=1),
                 reg(id="small", w=0.1, h=0.1, mode="auto", interval=2)]
         out, w = rg.sanitize(regs)
-        modes = {r["id"]: r["mode"] for r in out}
-        self.assertEqual(modes, {"big": "manual", "small": "auto"})
+        self.assertTrue(all(r["mode"] == "auto" and r["enabled"] for r in out))
+        self.assertGreater(out[0]["interval"], 1)
         self.assertIn("budget", w)
         self.assertLessEqual(sum(rg.cost(r) for r in out), rg.LIMITS["budget"])
 
     def test_cost_formula(self):
-        self.assertEqual(rg.cost(reg(mode="manual")), 0)
+        self.assertEqual(rg.cost(reg(mode="manual", w=0.5, h=0.2, interval=2)), 10)  # modo antigo é ignorado
         self.assertEqual(rg.cost(reg(w=0.5, h=0.2, mode="auto", interval=2)), 10)
         self.assertEqual(rg.cost(reg(w=0.5, h=0.2, mode="auto", interval=1)), 20)
         self.assertEqual(rg.cost(reg(w=0.5, h=0.2, mode="auto", enabled=False)), 0)
@@ -78,7 +84,7 @@ class StoreTest(unittest.TestCase):
             self.assertEqual(len(s.get("default")["regions"]), 2)
             self.assertEqual(len(s.get("../etc/passwd")["regions"]), 2)  # chave inválida cai no padrão
             res = s.put("123", "Jogo A", [reg(x=0, y=0, w=1, h=1, mode="auto")])
-            self.assertEqual(res["warnings"], ["fullscreen_manual"])
+            self.assertEqual(res["warnings"], ["fullscreen_disabled"])
             self.assertEqual(res["cost"]["total"], 0)
             self.assertEqual(res["limits"]["budget"], 60)
 

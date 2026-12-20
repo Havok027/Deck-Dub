@@ -212,13 +212,14 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(r.paused, "")
         self.assertEqual(f.captures, 1)
 
-    def test_only_enabled_auto_regions_run(self):
+    def test_only_enabled_regions_run_no_manual_mode(self):
+        # 0.8.3: sem modo manual; região ativada roda (mesmo se o perfil antigo dizia "manual").
         f = Fake()
         f.regions = [dict(REGION), {**REGION, "id": "r2", "mode": "manual"}, {**REGION, "id": "r3", "enabled": False}]
         r = f.runner()
         r.wait = lambda s: None
         r.tick()
-        self.assertEqual(f.scans, ["g:r1"])
+        self.assertEqual(f.scans, ["g:r1", "g:r2"])
 
     def test_once_translates_even_if_same_and_skips_without_words(self):
         f = Fake()
@@ -241,6 +242,81 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(r.running)
         r.stop()
         self.assertFalse(r.running)
+
+
+
+def BOX(text, x0, y0, x1, y1, score=0.95):
+    return {"text": text, "score": score, "rect": [x0, y0, x1, y1]}
+
+
+class PlanBoxesTest(unittest.TestCase):
+    def test_seven_subtitles_in_scene_stay_separate(self):
+        lines = [BOX(f"Subtitle number {i} here", 0.2, 0.08 + i * 0.12, 0.8, 0.12 + i * 0.12) for i in range(7)]
+        boxes = auto.plan_boxes(lines, "r1")
+        self.assertEqual(len(boxes), 7)
+        self.assertEqual([b["original"] for b in boxes], [ln["text"] for ln in lines])
+        self.assertEqual(len({b["id"] for b in boxes}), 7)
+
+    def test_menu_buttons_are_not_joined(self):
+        lines = [BOX(w, 0.42, 0.45 + i * 0.10, 0.52, 0.49 + i * 0.10)
+                 for i, w in enumerate(("PLAY", "OPTIONS", "EXTRAS", "QUIT"))]
+        self.assertEqual([b["original"] for b in auto.plan_boxes(lines, "r")],
+                         ["PLAY", "OPTIONS", "EXTRAS", "QUIT"])
+
+    def test_two_line_subtitle_is_one_box(self):
+        lines = [BOX("Long time back humans put this rock,", 0.1, 0.80, 0.9, 0.84),
+                 BOX("and nobody remembers why.", 0.1, 0.86, 0.6, 0.90)]
+        boxes = auto.plan_boxes(lines, "r")
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0]["original"],
+                         "Long time back humans put this rock, and nobody remembers why.")
+
+    def test_finished_sentence_does_not_join_next_caption(self):
+        lines = [BOX("We need to go now.", 0.2, 0.80, 0.8, 0.84),
+                 BOX("Wait for me here", 0.2, 0.86, 0.8, 0.90)]
+        self.assertEqual(len(auto.plan_boxes(lines, "r")), 2)
+
+    def test_rect_is_tight_around_writing(self):
+        boxes = auto.plan_boxes([BOX("Hello there", 0.30, 0.80, 0.70, 0.84)], "r")
+        x, y, w, h = boxes[0]["rect"]
+        self.assertAlmostEqual(x, 0.296, places=3)
+        self.assertLessEqual(y, 0.80)
+        self.assertGreaterEqual(y, 0.794)  # folga vertical mínima, não 0,4x a linha
+        self.assertAlmostEqual(x + w, 0.704, places=3)
+        self.assertLessEqual(y + h, 0.8461)
+
+    def test_crop_rects_convert_to_screen(self):
+        region = {"x": 0.1, "y": 0.7, "w": 0.8, "h": 0.2}
+        out = auto.to_screen_rects([BOX("Hello", 0.25, 0.5, 0.75, 0.75)], region)
+        self.assertEqual([round(v, 3) for v in out[0]["rect"]], [0.3, 0.8, 0.7, 0.85])
+
+
+class BoxesRunnerTest(unittest.TestCase):
+    def test_seven_boxes_translated_and_emitted_separately(self):
+        f = Fake()
+        r = f.runner()
+        lines = [BOX(f"Subtitle number {i} here", 0.2, 0.08 + i * 0.12, 0.8, 0.12 + i * 0.12) for i in range(7)]
+        f.scan_answers = [read(*lines)]
+        r.cycle(REGION)
+        self.assertEqual(sorted(f.translations), sorted(ln["text"] for ln in lines))
+        name, payload = f.emitted[-1]
+        self.assertEqual(name, "auto_translation")
+        self.assertEqual(len(payload["items"]), 7)
+        for it in payload["items"]:  # mapeamento 1:1, nada unido
+            self.assertEqual(it["text"], "PT:" + it["original"])
+            self.assertNotIn("Subtitle number 0", it["original"] if it["original"] != lines[0]["text"] else "")
+
+    def test_region_crop_capture_places_boxes_on_screen(self):
+        f = Fake()
+        deps = f.deps()
+        deps.capture = lambda crop: {"ok": True, "file": "x.png", "rect_space": "crop"}
+        r = auto.AutoRunner(deps, auto.TranslationCache(), now=lambda: f.t)
+        r.key = "g"
+        f.scan_answers = [read(BOX("Hello there", 0.25, 0.5, 0.75, 0.75))]
+        r.cycle(REGION)  # REGION: x=0.1 y=0.7 w=0.8 h=0.2
+        item = f.emitted[-1][1]["items"][0]
+        self.assertAlmostEqual(item["rect"][0], 0.296, places=3)
+        self.assertAlmostEqual(item["rect"][1], 0.794, places=3)
 
 
 if __name__ == "__main__":

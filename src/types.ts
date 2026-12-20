@@ -92,7 +92,7 @@ export interface Region {
   w: number;
   h: number;
   lang: string;
-  mode: "manual" | "auto";
+  mode: "auto"; // 0.8.3: sem modo manual
   interval: number;
   enabled: boolean;
 }
@@ -127,6 +127,14 @@ export interface RectsResult {
   detail?: string;
 }
 
+export interface AutoBox {
+  id: string;
+  rect: number[];
+  original: string;
+  text: string;
+  cached: boolean;
+}
+
 export interface AutoRegionStatus {
   id: string;
   state: string;
@@ -134,6 +142,7 @@ export interface AutoRegionStatus {
   next_in: number;
   last_text: string;
   last_translation: string;
+  items?: AutoBox[];
   last_error: string;
   pending: boolean;
   ocr: number;
@@ -160,6 +169,7 @@ export interface OnceResult {
   found?: boolean;
   text?: string;
   translation?: string;
+  items?: AutoBox[];
   cached?: boolean;
   ms?: number;
   error?: string;
@@ -196,11 +206,12 @@ export interface OverlayView {
   enabled: boolean;
   helper: boolean;
   helper_error: string;
+  visible_without_qam?: boolean;
   items: { id: string; rect: number[]; text: string }[];
 }
 
 export interface InputCfg {
-  action: "screen" | "auto";
+  action: "auto";
   codes: number[];
   active?: boolean;
   error?: string;

@@ -1,7 +1,6 @@
 import { Focusable, Navigation } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { setAction } from "./actions";
-import { evdevClear, evdevRecord, getInputCfg, getShortcut, setInputAction, setShortcut } from "./api";
+import { evdevClear, evdevRecord, getInputCfg, getShortcut, setShortcut } from "./api";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { bitCount, getCombo, hasCombo, maskText, setCombo, supported, watch } from "./shortcut";
@@ -17,7 +16,6 @@ export default function ShortcutPage() {
   const [fired, setFired] = useState(0);
   const [rec, setRec] = useState(false);
   const [msg, setMsg] = useState("");
-  const [action, setAct] = useState<"screen" | "auto">("screen");
   const [alt, setAlt] = useState(0);
   const [altRec, setAltRec] = useState(false);
   const [bits, setBits] = useState(bitCount(getCombo()));
@@ -43,7 +41,7 @@ export default function ShortcutPage() {
   };
 
   useEffect(() => {
-    getInputCfg().then((c) => { setAct(c.action); setAlt(c.codes.length); }).catch(() => undefined);
+    getInputCfg().then((c) => setAlt(c.codes.length)).catch(() => undefined);
     getShortcut().then((s) => { setCombo(s.lo, s.hi); setBits(bitCount(getCombo())); }).catch(() => undefined);
     const off = watch((m: Mask, f: boolean) => {
       setLive(maskText(m));
@@ -76,12 +74,6 @@ export default function ShortcutPage() {
       stopRec();
       setMsg(t("sc_timeout"));
     }, 10000);
-  };
-
-  const pick = async (a: "screen" | "auto") => {
-    setAct(a);
-    setAction(a);
-    await setInputAction(a).catch(() => undefined);
   };
 
   const recAlt = async () => {
@@ -121,11 +113,7 @@ export default function ShortcutPage() {
           {ok && <div className="px-hint" style={{ padding: 0 }}>{t("sc_live", { m: live, n: events })}</div>}
           {fired > 0 && <div>{t("sc_fired", { n: fired })}</div>}
           {msg && <div>{msg}</div>}
-          <div className="px-label">{t("sc_action")}</div>
-          <Focusable className="px-btnrow" {...ROW}>
-            <GButton on={action === "screen"} onClick={() => void pick("screen")}>{t("sc_act_screen")}</GButton>
-            <GButton on={action === "auto"} onClick={() => void pick("auto")}>{t("sc_act_auto")}</GButton>
-          </Focusable>
+          <div className="px-hint" style={{ padding: 0 }}>{t("sc_act_auto")}</div>
           <Focusable className="px-btnrow" {...ROW}>
             <GButton on={!rec} disabled={!ok || rec} onClick={startRec}>{rec ? t("sc_waiting") : t("sc_record")}</GButton>
             <GButton disabled={!ok || !hasCombo()} onClick={() => void save(0n, 0n)}>{t("sc_clear")}</GButton>

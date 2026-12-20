@@ -21,8 +21,8 @@ test("overlay Fase A não captura toque e não faz polling", () => {
 
 test("textos novos existem nos 3 idiomas", () => {
   const i18n = src("i18n.ts");
-  for (const k of ["sc_action", "sc_act_auto", "sc_turned_on", "sc_alt_record", "sc_alt_clear", "ovl_sec", "ovl_enable", "ovl_helper",
-    "ovl_phase_off", "ovl_phase_A", "ovl_phase_B", "ovl_fallback", "mg_sec", "mg_check", "mg_found", "mg_none", "mg_dir"]) {
+  for (const k of ["sc_act_auto", "sc_turned_on", "sc_alt_record", "sc_alt_clear", "ovl_sec", "ovl_enable",
+    "ovl_phase_off", "ovl_phase_A", "ovl_phase_B", "ovl_phase_a_warn", "mg_sec", "mg_check", "mg_found", "mg_none", "mg_dir"]) {
     assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
   }
 });

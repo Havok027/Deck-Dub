@@ -6,12 +6,12 @@ import { fromFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import type { CaptureInfo, OcrStatus, Region, RegionProfile } from "./types";
+import type { CaptureInfo, OcrStatus, Region } from "./types";
 import { ROUTE_AUTO, ROUTE_REGIONS } from "./types";
 import { GButton } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
-const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s4", "g_s5"];
+const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s5"]; // 0.8.3: sem passo de modo (só automático)
 // Guarda o passo ao ir para o ajuste de posição e voltar.
 let lastStep = 0;
 
@@ -24,7 +24,7 @@ interface Check {
 let seq = 0;
 const newRegion = (over: Partial<Region> = {}): Region => ({
   id: `r${Date.now().toString(36)}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
-  lang: "english", mode: "manual", interval: 2, enabled: true, ...over,
+  lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
 });
 
 export default function GuidePage() {
@@ -37,7 +37,6 @@ export default function GuidePage() {
   const [capOk, setCapOk] = useState<boolean | null>(null);
   const [cap, setCap] = useState<CaptureInfo>({ has: false });
   const [regions, setRegions] = useState<Region[]>([]);
-  const [cost, setCost] = useState<RegionProfile["cost"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [checks, setChecks] = useState<Check[] | null>(null);
@@ -59,7 +58,7 @@ export default function GuidePage() {
       .then((c) => { if (alive) setCapOk(c.length > 0 && c.every((x) => x.ok)); })
       .catch(() => { if (alive) setCapOk(false); });
     getRegions(key)
-      .then((p) => { if (alive) { setRegions(p.regions); setCost(p.cost); } })
+      .then((p) => { if (alive) setRegions(p.regions); })
       .catch(() => undefined);
     // O backend avisa quando a foto fica pronta.
     const onDone = () => { void refreshCap(); setMsg(""); };
@@ -110,17 +109,11 @@ export default function GuidePage() {
   const persist = async (rs: Region[]) => {
     const p = await saveRegions(key, gameName, rs);
     setRegions(p.regions);
-    setCost(p.cost);
     setMsg(p.warnings.length ? p.warnings.map((w) => t(`warn_${w}`)).join(" ") : t("g_area_saved"));
   };
 
-  const setMode = (mode: "manual" | "auto") => run(async () => {
-    await persist(regions.map((r) => ({ ...r, mode, interval: r.interval || 2 })));
-    setMsg(t("g_mode_saved"));
-  });
-
   const onDefaultArea = () => run(async () => {
-    if (regions.length >= 6) {
+    if (regions.length >= 12) {
       setMsg(t("rg_max"));
       return;
     }
@@ -139,7 +132,7 @@ export default function GuidePage() {
       setMsg(t("rg_found_none"));
       return;
     }
-    const list = fromFinds(regions, rects, 6);
+    const list = fromFinds(regions, rects, 12);
     await persist(list);
     setMsg(t(regions.length > 0 ? "rg_found_replaced" : "rg_found", { n: list.length }));
   });
@@ -153,15 +146,17 @@ export default function GuidePage() {
     const r = regions.find((x) => x.enabled) ?? regions[0];
     if (fresh.ok && r) {
       const res = await ocrRead(r.lang, [r.x, r.y, r.w, r.h]);
-      const text = (res.lines ?? []).map((l) => l.text).join(" ").trim();
+      const lines = (res.lines ?? []).map((l) => l.text.trim()).filter(Boolean);
       if (!res.ok) {
         out.push({ id: "read", ok: false, text: te(res.error) });
-      } else if (!text) {
+      } else if (lines.length === 0) {
         out.push({ id: "read", ok: false, text: t("g_t_nolines") });
       } else {
-        out.push({ id: "read", ok: true, text });
-        const tr = await translateText(text);
-        out.push({ id: "tr", ok: !!tr.ok, text: tr.ok ? `${tr.text ?? ""}` : te(tr.error) });
+        // Cada linha/box separada, como no automático: nada de juntar os textos.
+        out.push({ id: "read", ok: true, text: lines.join(" | ") });
+        const trs = await Promise.all(lines.slice(0, 7).map((ln) => translateText(ln)));
+        const ok = trs.every((tr) => tr.ok);
+        out.push({ id: "tr", ok, text: ok ? trs.map((tr) => tr.text ?? "").join(" | ") : te(trs.find((tr) => !tr.ok)?.error) });
       }
     }
     setChecks(out);
@@ -173,7 +168,7 @@ export default function GuidePage() {
   const canNext =
     step === 0 ? ready && capOk === true
       : step === 1 ? photoOk
-        : step === 2 || step === 3 ? regions.length > 0
+        : step === 2 ? regions.length > 0
           : false;
 
   const first = regions[0];
@@ -255,17 +250,6 @@ export default function GuidePage() {
 
           {step === 3 && (
             <>
-              <div className="px-hint" style={{ padding: 0 }}>{t("g_s4_hint")}</div>
-              <Focusable className="px-btnrow" {...ROW}>
-                <GButton on={first?.mode !== "auto"} disabled={busy || !first} onClick={() => void setMode("manual")}>{t("rg_manual")}</GButton>
-                <GButton on={first?.mode === "auto"} disabled={busy || !first} onClick={() => void setMode("auto")}>{t("rg_auto")}</GButton>
-              </Focusable>
-              {cost && <div className="px-hint" style={{ padding: 0 }}>{t("rg_cost", { total: cost.total, budget: cost.budget })}</div>}
-            </>
-          )}
-
-          {step === 4 && (
-            <>
               <div className="px-hint" style={{ padding: 0 }}>{t("g_s5_hint")}</div>
               <Focusable className="px-btnrow" {...ROW}>
                 <GButton on disabled={busy || !first} onClick={() => void onTestAll()}>{busy ? t("g_running") : t("g_run")}</GButton>
@@ -288,7 +272,7 @@ export default function GuidePage() {
             <GButton disabled={busy} onClick={() => (step === 0 ? Navigation.NavigateBack() : setStep(step - 1))}>
               {step === 0 ? t("back") : t("g_prev")}
             </GButton>
-            {step < 4 ? (
+            {step < 3 ? (
               <GButton on={canNext} disabled={busy || !canNext} onClick={() => setStep(step + 1)}>{t("g_next")}</GButton>
             ) : (
               <GButton on={allOk} onClick={() => Navigation.NavigateBack()}>{t("g_done")}</GButton>

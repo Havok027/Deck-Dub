@@ -35,6 +35,15 @@ class PlanTest(unittest.TestCase):
         lines = [L("PLAY", 0.4, 0.5, 0.5, 0.54, score=0.2), L("1.1.0A", 0.4, 0.9, 0.5, 0.94), L("-", 0.1, 0.1, 0.2, 0.2)]
         self.assertEqual(screen.plan_items(lines, "r"), [])
 
+    def test_mixed_scene_is_not_joined_into_one_block(self):
+        lines = MENU + DIALOG + [L("Health is low", 0.05, 0.05, 0.25, 0.09)]
+        items = screen.plan_items(lines, "r")
+        originals = [i["original"] for i in items]
+        self.assertEqual(len(items), 5)  # 3 botões + diálogo de 2 linhas + aviso
+        self.assertIn("PLAY", originals)
+        self.assertTrue(any(o.startswith("Long time back") for o in originals))
+        self.assertFalse(any("PLAY" in o and "Long" in o for o in originals))
+
     def test_single_short_line_is_block(self):
         self.assertEqual(len(screen.plan_items([L("QUIT", 0.4, 0.5, 0.5, 0.54)], "r")), 1)
 

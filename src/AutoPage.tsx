@@ -1,10 +1,10 @@
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { autoStart, autoStatus, autoStop, getOverlay, getRegions, mangoStatus, setOverlay, translateRegionNow } from "./api";
+import { autoStart, autoStatus, autoStop, getOverlay, getRegions, mangoStatus, setOverlay } from "./api";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import type { AutoStatus, MangoStatus, OnceResult, OverlayView, Region } from "./types";
+import type { AutoStatus, MangoStatus, OverlayView, Region } from "./types";
 import { GButton } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
@@ -18,12 +18,11 @@ export default function AutoPage() {
   const [regions, setRegions] = useState<Region[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [manual, setManual] = useState<Record<string, OnceResult>>({});
 
   const [ovl, setOvl] = useState<OverlayView | null>(null);
   const [mg, setMg] = useState<MangoStatus | null>(null);
   const checkMango = () => mangoStatus().then(setMg).catch(() => undefined);
-  const toggleOvl = (enabled: boolean, helper: boolean) => setOverlay(enabled, helper).then(setOvl).catch(() => undefined);
+  const toggleOvl = (enabled: boolean) => setOverlay(enabled, true).then(setOvl).catch(() => undefined);
 
   const refresh = () => autoStatus().then(setSt).catch(() => undefined);
 
@@ -49,20 +48,6 @@ export default function AutoPage() {
         if (!r.ok) setMsg(te(r.error));
       }
       await refresh();
-    } catch {
-      setMsg(te("unknown"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const now = async (rid: string) => {
-    setBusy(true);
-    setMsg("");
-    try {
-      const r = await translateRegionNow(key, rid);
-      setManual((m) => ({ ...m, [rid]: r }));
-      if (!r.ok) setMsg(te(r.error));
     } catch {
       setMsg(te("unknown"));
     } finally {
@@ -97,32 +82,30 @@ export default function AutoPage() {
         {regions.length === 0 && <div className="px-hint" style={{ padding: 0 }}>{t("auto_none")}</div>}
         {regions.map((r, i) => {
           const rs = st?.regions.find((x) => x.id === r.id);
-          const mr = manual[r.id];
-          const orig = mr?.found ? mr.text : rs?.last_text;
-          const tr = mr?.found ? mr.translation : rs?.last_translation;
+          const items = rs?.items ?? [];
           return (
             <div key={r.id} style={{ marginTop: 10 }}>
               <div className="px-label" style={{ marginBottom: 2 }}>
-                {t("rg_region", { n: i + 1 })} · {r.mode === "auto" ? t("rg_auto") : t("rg_manual")}
-                {running && r.mode === "auto" && rs ? ` · ${stateLabel(rs.state)} · ${t("auto_next", { s: Math.round(rs.next_in) })}` : ""}
+                {t("rg_region", { n: i + 1 })}
+                {running && rs ? ` · ${stateLabel(rs.state)} · ${t("auto_next", { s: Math.round(rs.next_in) })}` : ""}
+                {items.length > 0 ? ` · ${t("auto_boxes", { n: items.length })}` : ""}
               </div>
-              {orig ? <div><b>{t("auto_orig")}:</b> {orig}</div> : null}
-              {tr ? <div><b>{t("auto_tr")}:</b> {tr}{mr?.found && mr.cached ? ` (${t("auto_cached")})` : ""}</div> : null}
-              {mr && mr.ok && !mr.found && <div>{t("auto_found_none")}</div>}
+              {items.map((it) => (
+                <div key={it.id}>
+                  <div style={{ opacity: 0.65 }}><b>{t("auto_orig")}:</b> {it.original}</div>
+                  <div><b>{t("auto_tr")}:</b> {it.text}{it.cached ? ` (${t("auto_cached")})` : ""}</div>
+                </div>
+              ))}
               {rs?.last_error ? <div>{te(rs.last_error)}</div> : null}
-              <Focusable className="px-btnrow" {...ROW}>
-                <GButton disabled={busy} onClick={() => void now(r.id)}>{t("auto_now")}</GButton>
-              </Focusable>
             </div>
           );
         })}
         <div className="px-label" style={{ marginTop: 14 }}>{t("ovl_sec")}</div>
         <Focusable className="px-btnrow" {...ROW}>
-          <GButton on={!!ovl?.enabled} onClick={() => void toggleOvl(!ovl?.enabled, ovl?.helper !== false)}>{t("ovl_enable")}</GButton>
-          <GButton on={!!ovl?.helper} disabled={!ovl?.enabled} onClick={() => void toggleOvl(true, !ovl?.helper)}>{t("ovl_helper")}</GButton>
+          <GButton on={!!ovl?.enabled} onClick={() => void toggleOvl(!ovl?.enabled)}>{t("ovl_enable")}</GButton>
         </Focusable>
         <div>{t(`ovl_phase_${ovl?.phase ?? "off"}`)}</div>
-        {ovl?.enabled && ovl.helper && ovl.phase === "A" && ovl.helper_error ? <div>{t("ovl_fallback", { e: ovl.helper_error })}</div> : null}
+        {ovl?.enabled && ovl.phase === "A" ? <div>{t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })}</div> : null}
         <div className="px-hint" style={{ padding: 0 }}>{t("ovl_hint")}</div>
         <div className="px-label" style={{ marginTop: 14 }}>{t("mg_sec")}</div>
         {mg?.found ? (

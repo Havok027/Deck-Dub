@@ -1,7 +1,7 @@
 import { DropdownItem, Focusable, Navigation, Router, SliderField, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { getLastCapture, getRegions, ocrDetectLang, ocrDetectRegions, ocrInstallFamily, ocrRead, ocrStatus, saveRegions } from "./api";
-import { fromFinds, unionBox } from "./areas";
+import { fromFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -12,8 +12,8 @@ const ROW = { "flow-children": "horizontal" } as any;
 // Salto das setas: quanto cada toque move ou muda o tamanho, em % da tela.
 const JUMPS: Array<[number, string]> = [[1, "rg_j1"], [2, "rg_j2"], [5, "rg_j3"]];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-// Mesma conta do backend (regions.py): área (% da tela) x 2 / intervalo; manual e inativa não custam nada.
-const costOf = (r: Region) => (r.mode === "auto" && r.enabled ? Math.round((r.w * r.h * 100 * 2) / r.interval) : 0);
+// Mesma conta do backend (regions.py): área (% da tela) x 2 / intervalo; região desativada não custa.
+const costOf = (r: Region) => (r.enabled ? Math.round((r.w * r.h * 100 * 2) / r.interval) : 0);
 let seq = 0;
 
 export default function RegionsPage() {
@@ -32,8 +32,6 @@ export default function RegionsPage() {
   const [lines, setLines] = useState<OcrLine[] | null>(null);
   const [scores, setScores] = useState<LangScore[] | null>(null);
   const [step, setStep] = useState(2);
-  const [adv, setAdv] = useState(false);
-  const [joining, setJoining] = useState(false);
 
   const apply = (p: RegionProfile) => {
     setProfile(p);
@@ -81,34 +79,7 @@ export default function RegionsPage() {
     ? (ocr?.families ?? []).map((f) => ({ data: f.id, label: f.installed ? f.label : `${f.label} · ${f.size_mb} MB` }))
     : [{ data: "english", label: "English" }];
 
-  // Com "Unir áreas" ligado, tocar em outra área junta as duas numa caixa só (vale a configuração da área atual).
-  const join = (otherId: string) => {
-    const o = regions.find((r) => r.id === otherId);
-    if (!cur || !o) return;
-    const u = unionBox([cur, o]);
-    setRegions((rs) => rs.filter((r) => r.id !== o.id).map((r) => (r.id === cur.id ? { ...r, ...u } : r)));
-    setDirty(true);
-    setJoining(false);
-    setMsg(t("rg_joined"));
-  };
-
-  const joinAll = () => {
-    if (regions.length < 2) return;
-    const first = regions[0];
-    const u = unionBox(regions);
-    setRegions([{ ...first, ...u }]);
-    setSel(first.id);
-    setDirty(true);
-    setJoining(false);
-    setMsg(t("rg_joined"));
-  };
-
   const pick = (id: string) => {
-    if (joining && cur && id !== cur.id) {
-      join(id);
-      return;
-    }
-    setJoining(false);
     setSel(id);
     setLines(null);
     setScores(null);
@@ -134,7 +105,7 @@ export default function RegionsPage() {
 
   const newRegion = (over: Partial<Region>): Region => ({
     id: `r${Date.now().toString(36)}${seq++}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
-    lang: "english", mode: "manual", interval: 2, enabled: true, ...over,
+    lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
   });
 
   const add = (over: Partial<Region> = {}) => {
@@ -194,7 +165,6 @@ export default function RegionsPage() {
     const p = await saveRegions(key, gameName, list);
     const had = regions.length > 0;
     apply(p);
-    setJoining(false);
     setMsg(t(had ? "rg_found_replaced" : "rg_found", { n: p.regions.length }));
   });
 
@@ -280,13 +250,6 @@ export default function RegionsPage() {
           <Focusable className="px-btnrow" {...ROW}>
             <GButton on={regions.length === 0} disabled={!canOcr} onClick={onFind}>{busy ? t("rg_finding") : t("rg_find")}</GButton>
           </Focusable>
-          {regions.length >= 2 && (
-            <Focusable className="px-btnrow" {...ROW}>
-              <GButton on={joining} disabled={busy} onClick={() => setJoining((v) => !v)}>{joining ? t("rg_join_cancel") : t("rg_join")}</GButton>
-              <GButton disabled={busy} onClick={joinAll}>{t("rg_join_all")}</GButton>
-            </Focusable>
-          )}
-          {joining && cur && <div className="px-hint" style={{ padding: 0 }}>{t("rg_join_hint", { n: regions.indexOf(cur) + 1 })}</div>}
           <Focusable className="px-btnrow" {...ROW}>
             <GButton on={dirty} disabled={busy || !profile} onClick={onSave}>{t("rg_save")}</GButton>
             <GButton disabled={busy || !cur} onClick={del}>{t("rg_del")}</GButton>
@@ -332,18 +295,10 @@ export default function RegionsPage() {
 
               <div className="px-panel px-col">
                 <div className="px-label" style={{ marginBottom: 0 }}>{t("rg_grp_when")}</div>
-                <Focusable className="px-btnrow" {...ROW}>
-                  <GButton on={cur.mode !== "auto"} onClick={() => patch(cur.id, { mode: "manual" })}>{t("rg_manual")}</GButton>
-                  <GButton on={cur.mode === "auto"} onClick={() => patch(cur.id, { mode: "auto" })}>{t("rg_auto")}</GButton>
-                </Focusable>
-                <div className="px-hint" style={{ padding: 0 }}>{cur.mode === "auto" ? t("rg_when_auto") : t("rg_when_manual")}</div>
-                {cur.mode === "auto" && (
-                  <>
-                    <SliderField label={t("rg_interval")} value={cur.interval} min={1} max={10} step={1} showValue
-                      onChange={(v: number) => patch(cur.id, { interval: v })} />
-                    <div className="px-hint" style={{ padding: 0 }}>{t("rg_interval_hint")}</div>
-                  </>
-                )}
+                <div className="px-hint" style={{ padding: 0 }}>{t("rg_when_auto")}</div>
+                <SliderField label={t("rg_interval")} value={cur.interval} min={1} max={10} step={1} showValue
+                  onChange={(v: number) => patch(cur.id, { interval: v })} />
+                <div className="px-hint" style={{ padding: 0 }}>{t("rg_interval_hint")}</div>
                 <ToggleField label={t("rg_enabled")} checked={cur.enabled} onChange={(v: boolean) => patch(cur.id, { enabled: v })} />
                 <div className="px-hint" style={{ padding: 0, color: over ? "#e5484d" : undefined }}>{t("rg_cost", { total, budget })}</div>
                 <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,.12)" }}>
@@ -371,17 +326,6 @@ export default function RegionsPage() {
                 ))}
               </div>
             </>
-          )}
-          <Focusable className="px-btnrow" {...ROW}>
-            <GButton on={adv} onClick={() => setAdv((v) => !v)}>{adv ? t("rg_adv_hide") : t("rg_adv")}</GButton>
-          </Focusable>
-          {adv && (
-            <div className="px-panel px-col">
-              <Focusable className="px-btnrow" {...ROW}>
-                <GButton disabled={busy || regions.length >= maxRegions} onClick={() => add({ x: 0, y: 0, w: 1, h: 1 })}>{t("rg_full")}</GButton>
-              </Focusable>
-              <div className="px-hint" style={{ padding: 0 }}>{t("rg_full_hint")}</div>
-            </div>
           )}
         </div>
       </div>

@@ -19,22 +19,13 @@ export const newFinds = (existing: Region[], rects: number[][], max: number): nu
   return out;
 };
 
-/** Caixa que cobre todas as áreas dadas (frações da tela). */
-export const unionBox = (list: Array<{ x: number; y: number; w: number; h: number }>) => {
-  const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  const x0 = Math.min(...list.map((r) => r.x));
-  const y0 = Math.min(...list.map((r) => r.y));
-  const x1 = Math.max(...list.map((r) => r.x + r.w));
-  const y1 = Math.max(...list.map((r) => r.y + r.h));
-  return { x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) };
-};
-
-/** Áreas novas a partir dos textos achados. Substitui as anteriores (sem duplicar) e herda idioma e modo da primeira. */
+/** Regiões novas a partir dos textos achados: uma box rente a cada escrita, sempre no automático.
+ *  Substitui as anteriores (sem duplicar) e herda idioma/intervalo da primeira. */
 export const fromFinds = (old: Region[], rects: number[][], max: number): Region[] => {
   const base = old[0];
   const stamp = Date.now().toString(36);
   return newFinds([], rects, max).map((q, i) => ({
     id: `r${stamp}${i}`, name: "", x: q[0], y: q[1], w: q[2], h: q[3],
-    lang: base?.lang ?? "english", mode: base?.mode ?? "manual", interval: base?.interval ?? 2, enabled: true,
+    lang: base?.lang ?? "english", mode: "auto", interval: base?.interval ?? 2, enabled: true,
   }));
 };

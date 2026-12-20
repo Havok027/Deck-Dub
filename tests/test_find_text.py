@@ -13,11 +13,22 @@ def line(x0, y0, x1, y1, text="HELLO", score=0.9):
 
 
 class GroupLinesTest(unittest.TestCase):
-    def test_stacked_menu_becomes_one_area(self):
+    def test_stacked_menu_buttons_stay_separate_boxes(self):
+        # 0.8.3: cada botão é uma box rente à escrita; unir o menu unia as traduções.
         lines = [line(0.1, 0.30 + i * 0.07, 0.25, 0.34 + i * 0.07) for i in range(4)]
         areas = worker.group_lines(lines)
+        self.assertEqual(len(areas), 4)
+        self.assertTrue(all(a["lines"] == 1 for a in areas))
+
+    def test_two_line_subtitle_is_one_tight_box(self):
+        lines = [line(0.1, 0.80, 0.9, 0.84, "Long time back humans put this rock,"),
+                 line(0.1, 0.86, 0.6, 0.90, "and nobody remembers why.")]
+        areas = worker.group_lines(lines)
         self.assertEqual(len(areas), 1)
-        self.assertEqual(areas[0]["lines"], 4)
+        x, y, w, h = areas[0]["rect"]
+        self.assertAlmostEqual(x, 0.096, places=3)
+        self.assertGreaterEqual(y, 0.79)  # rente: sem a folga antiga de 0,4x a linha
+        self.assertLessEqual(y + h, 0.91)
 
     def test_same_row_words_join(self):
         lines = [line(0.10, 0.10, 0.18, 0.14), line(0.20, 0.10, 0.28, 0.14), line(0.30, 0.10, 0.38, 0.14)]
@@ -52,11 +63,14 @@ class GroupLinesTest(unittest.TestCase):
         areas = worker.group_lines([logo, play])
         self.assertEqual(len(areas), 2)
 
-    def test_spaced_menu_buttons_join(self):
+    def test_spaced_menu_buttons_stay_separate(self):
         lines = [line(0.42, 0.45 + i * 0.10, 0.52, 0.49 + i * 0.10, w) for i, w in enumerate(("PLAY", "OPTIONS", "EXTRAS", "QUIT"))]
         areas = worker.group_lines(lines)
-        self.assertEqual(len(areas), 1)
-        self.assertEqual(areas[0]["lines"], 4)
+        self.assertEqual(len(areas), 4)
+
+    def test_seven_subtitles_in_scene(self):
+        lines = [line(0.2, 0.08 + i * 0.12, 0.8, 0.12 + i * 0.12, f"Subtitle {i}") for i in range(7)]
+        self.assertEqual(len(worker.group_lines(lines)), 7)
 
     def test_unaligned_far_texts_do_not_join(self):
         lines = [line(0.05, 0.10, 0.15, 0.14), line(0.70, 0.22, 0.90, 0.26)]
