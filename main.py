@@ -17,7 +17,10 @@ if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
 
 from auto import AutoRunner, Deps, TranslationCache, read_battery  # noqa: E402
 from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
+from inputdev import InputWatcher, clean_codes  # noqa: E402
+from mango import discover as mango_discover  # noqa: E402
 from ocr import OcrManager  # noqa: E402
+from overlay import HELPER, Helper, OverlayController  # noqa: E402
 from regions import LIMITS, RegionStore  # noqa: E402
 from screen import ScreenDeps, translate_screen  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
@@ -40,6 +43,8 @@ class Plugin:
     _shots = 0
     _screening = False
     _screen_res: Dict[str, Any] = {}
+    _ovl: Any = None
+    _inp: Any = None
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -164,7 +169,26 @@ class Plugin:
             decky.logger.warning(f"auto: tradução falhou: {res.get('error')} {res.get('detail', '')}")
         return res
 
+    def _overlay(self) -> OverlayController:
+        if Plugin._ovl is None:
+            Plugin._ovl = OverlayController(os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "overlay.json"),
+                                            Helper(os.path.join(_HERE, HELPER)), self._emit_json)
+        return Plugin._ovl
+
+    def _emit_json(self, name: str, payload: Dict[str, Any]) -> None:
+        loop = Plugin._loop
+        if loop is None:
+            return
+        try:
+            asyncio.run_coroutine_threadsafe(decky.emit(name, json.dumps(payload, ensure_ascii=False)), loop)
+        except Exception:  # noqa: BLE001
+            pass
+
     def _auto_emit(self, name: str, payload: Dict[str, Any]) -> None:
+        try:
+            self._overlay().on_event(name, payload)  # só texto, sem rede: não gasta tokens
+        except Exception as e:  # noqa: BLE001
+            decky.logger.warning(f"overlay falhou: {e!r}")
         loop = Plugin._loop
         if loop is None:
             return
@@ -199,12 +223,16 @@ class Plugin:
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
         started = self._auto_runner().start(str(key))
+        if started:
+            await asyncio.to_thread(self._overlay().on_auto_start, regs)
+            decky.logger.info(f"overlay fase {self._overlay().phase} {self._overlay().helper.error}".strip())
         decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
         return {"ok": True, "started": started}
 
     async def auto_stop(self) -> Dict[str, Any]:
         if Plugin._auto is not None:
             await asyncio.to_thread(Plugin._auto.stop)
+            await asyncio.to_thread(self._overlay().on_auto_stop)
             decky.logger.info("tradução automática desligada")
         return {"ok": True}
 
@@ -293,6 +321,73 @@ class Plugin:
         os.replace(tmp, self._shortcut_path())
         return {"lo": lo, "hi": hi}
 
+    # ------------------------------------------------------------ overlay, atalho alternativo e MangoHud (0.8.1)
+    async def get_overlay(self) -> Dict[str, Any]:
+        return self._overlay().view()
+
+    async def set_overlay(self, enabled: bool, helper: bool) -> Dict[str, Any]:
+        await asyncio.to_thread(self._overlay().set_config, bool(enabled), bool(helper))
+        return self._overlay().view()
+
+    async def mango_status(self) -> Dict[str, Any]:
+        return await asyncio.to_thread(mango_discover)
+
+    def _input_path(self) -> str:
+        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "input.json")
+
+    def _input_cfg(self) -> Dict[str, Any]:
+        try:
+            with open(self._input_path(), encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        return {"action": "auto" if d.get("action") == "auto" else "screen", "codes": clean_codes(d.get("codes"))}
+
+    def _input_save(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
+        tmp = self._input_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh)
+        os.replace(tmp, self._input_path())
+        return cfg
+
+    def _watcher(self) -> InputWatcher:
+        if Plugin._inp is None:
+            def fire() -> None:
+                self._emit_json("shortcut_fired", {})
+            Plugin._inp = InputWatcher(fire)
+            Plugin._inp.set_combo(self._input_cfg()["codes"])
+        return Plugin._inp
+
+    async def get_input_cfg(self) -> Dict[str, Any]:
+        cfg = self._input_cfg()
+        return {**cfg, "active": self._watcher().running, "error": self._watcher().error}
+
+    async def set_input_action(self, action: str) -> Dict[str, Any]:
+        cfg = self._input_cfg()
+        cfg["action"] = "auto" if action == "auto" else "screen"
+        return self._input_save(cfg)
+
+    async def evdev_record(self) -> Dict[str, Any]:
+        """Espera 10 s por uma combinação (aperte e solte) lida direto do /dev/input."""
+        w = self._watcher()
+        codes = await asyncio.to_thread(w.record, 10.0)
+        if not codes:
+            return {"ok": False, "error": w.error or "timeout"}
+        cfg = self._input_cfg()
+        cfg["codes"] = codes
+        self._input_save(cfg)
+        w.set_combo(codes)
+        return {"ok": True, "codes": codes}
+
+    async def evdev_clear(self) -> Dict[str, Any]:
+        cfg = self._input_cfg()
+        cfg["codes"] = []
+        self._input_save(cfg)
+        self._watcher().set_combo([])
+        return {"ok": True}
+
     async def _housekeeping(self) -> None:
         while True:
             await asyncio.sleep(30)
@@ -379,6 +474,9 @@ class Plugin:
                 cooldown_restore(json.load(fh))
         except (OSError, ValueError):
             pass
+        Plugin._loop = asyncio.get_running_loop()
+        if self._input_cfg()["codes"]:
+            self._watcher()  # atalho alternativo gravado: liga a escuta
         task = asyncio.create_task(self._housekeeping())
         Plugin._tasks.add(task)
         task.add_done_callback(Plugin._tasks.discard)
@@ -390,6 +488,10 @@ class Plugin:
                 Plugin._auto.stop()
             if Plugin._ocr is not None:
                 Plugin._ocr.shutdown_server()
+            if Plugin._ovl is not None:
+                Plugin._ovl.helper.stop()
+            if Plugin._inp is not None:
+                Plugin._inp.stop()
         except Exception:  # noqa: BLE001
             pass
         for t in list(Plugin._tasks):

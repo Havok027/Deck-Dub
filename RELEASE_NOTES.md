@@ -1,7 +1,7 @@
-# 0.8.0
+# 0.8.1
 
-- **Tradução sobre a tela congelada:** o plugin tira uma foto do jogo, lê as áreas de texto marcadas, traduz e mostra a tradução por cima da imagem, em tela cheia. Botão B fecha; "Ver original" alterna.
-- Menus (várias linhas curtas) são traduzidos linha a linha, cada uma no lugar do texto. Diálogos e legendas viram um bloco por área.
-- **Pelo plugin:** no menu rápido, "Traduzir tela agora" (a foto sai 4 s depois, dá tempo de fechar o menu) e "Ver última tradução".
-- **Atalho de botão (novo, opcional):** em "Atalho de botão" grave uma combinação de 2 ou 3 botões. Segurá-la durante o jogo traduz a tela e avisa com uma notificação. A página mostra se o Steam entrega os botões ao plugin e os botões em tempo real.
-- Usa o cache de traduções e só traduz áreas em que o leitor achou palavras.
+- **Atalho de botão com plano B:** se o Steam não entregar os botões ao plugin, grave um atalho alternativo em "Atalho de botão" (lido direto do aparelho, só quando há atalho gravado). Os dois passam pelo mesmo bloqueio de repetição (3 s).
+- **Ação do atalho à sua escolha:** traduzir a tela agora ou ligar/desligar a tradução automática.
+- **Tradução por cima do jogo (com a automática ligada):** Fase A desenha sobre as áreas marcadas; Fase B tenta uma camada do sistema que não captura toque e, se não subir, volta sozinha para a Fase A. Liga/desliga em "Tradução automática".
+- **MangoHud:** o plugin acha e lê o log do MangoHud sozinho (FPS, CPU, GPU), sem gastar tokens. Se não achar, mostra o comando de inicialização do jogo para gerar o log.
+- Economia mantida: leitura só quando há palavras, cache em disco, limite por minuto e pausa com bateria baixa. O overlay só usa texto já traduzido (nenhuma chamada extra).

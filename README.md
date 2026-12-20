@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.8.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** e **tradução sobre a tela congelada** (menu rápido ou atalho de botão); a legenda ao vivo sobre o jogo ainda não existe.
+Status (0.8.1): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** e **tradução sobre a tela congelada** (menu rápido ou atalho de botão); **tradução por cima do jogo** (automática), **atalho com plano B** e **leitura do MangoHud**. A legenda ao vivo ainda está em teste no aparelho.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -25,6 +25,11 @@ Menu rápido → **Tradução automática** → **Ligar**. Só áreas em modo au
 
 No modo manual, use **Traduzir agora** na mesma tela.
 
+## Atalho, tela por cima e MangoHud (0.8.1)
+- **Atalho de botão:** grave a combinação (Steam) e, se ela não chegar ao plugin, um atalho alternativo lido do `/dev/input`. Ação: traduzir a tela ou ligar/desligar o automático.
+- **Por cima do jogo:** com o automático ligado, a Fase A desenha sobre as áreas marcadas; a Fase B tenta uma camada do sistema (click-through) e, se falhar, volta para a Fase A.
+- **MangoHud:** o plugin lê o log que o MangoHud já grava (sem tokens). Sem log, use nas opções de inicialização do jogo: `MANGOHUD_CONFIG=output_folder=/tmp/MangoHud,autostart_log=1,log_interval=1000 mangohud %command%` (crie antes a pasta: `mkdir -p /tmp/MangoHud`).
+
 ## Telas avançadas
 Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma, modo e intervalo) e **Teste de captura** (diagnóstico, instalar ou remover o leitor de texto).
 
@@ -38,8 +43,9 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma, mod
 - [x] 0.7.2 Agrupamento de textos mais esperto e botões Unir áreas / Unir todas.
 - [x] 0.7.3 "Achar textos" igual no guia e no editor, substituindo as áreas anteriores (sem duplicar).
 - [x] 0.8.0 Atalho de botão (opcional) e "Traduzir tela agora" pelo menu rápido.
-- [ ] 0.8.1 Ajustes pelo teste no aparelho (atalho, tela por cima do jogo, legenda ao vivo).
+- [x] 0.8.1 Atalho com plano B (/dev/input), ação à escolha, overlay Fase A/B e leitura do MangoHud (a validar no aparelho).
 - [x] 0.8.0 Exibição da tradução sobre a tela congelada.
-- [ ] Legenda ao vivo sobre o jogo (depende de como desenhar por cima do jogo no Gamescope).
+- [ ] Legenda ao vivo estável sobre o jogo (validar a Fase B no Gamescope e ajustar).
+- [ ] 0.8.2 Medidor de consumo usando o MangoHud.
 - [ ] Melhoria futura: revisão geral da interface do frontend.
 - [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.
