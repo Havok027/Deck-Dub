@@ -218,10 +218,18 @@ def group_lines(lines, aspect=1.6, max_areas=6, min_score=0.5):
 
     for i in range(len(items)):
         for j in range(i + 1, len(items)):
-            hgap, vgap, hov, vov, wmin, hmin, hmax = _unit(items[i][0], items[j][0], aspect)
+            a, b = items[i][0], items[j][0]
+            hgap, vgap, hov, vov, wmin, hmin, hmax = _unit(a, b, aspect)
+            ratio = hmax / max(hmin, 1e-6)
+            if ratio > 2.2:  # letras de tamanhos muito diferentes (logo x botão) não se juntam
+                continue
             same_row = vov >= 0.5 * hmin and hgap <= 2.0 * hmax
             stacked = vgap <= 0.9 * hmax and hov >= 0.3 * wmin
-            if same_row or stacked:
+            # botões de menu: textos alinhados (esquerda ou centro) e empilhados com folga maior
+            ca, cb = (a[0] + a[2]) / 2 * aspect, (b[0] + b[2]) / 2 * aspect
+            aligned = abs(a[0] - b[0]) * aspect <= 1.5 * hmax or abs(ca - cb) <= 1.5 * hmax
+            menu = ratio <= 1.6 and aligned and vgap <= 3.0 * hmax
+            if same_row or stacked or menu:
                 parent[find(i)] = find(j)
     groups = {}
     for i, (r, n) in enumerate(items):
