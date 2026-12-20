@@ -1,6 +1,6 @@
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { autoStart, autoStatus, autoStop, getOverlay, getRegions, mangoStatus, setOverlay } from "./api";
+import { autoStart, autoStatus, autoStop, getOverlay, getRegions, mangoStatus } from "./api";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -22,9 +22,11 @@ export default function AutoPage() {
   const [ovl, setOvl] = useState<OverlayView | null>(null);
   const [mg, setMg] = useState<MangoStatus | null>(null);
   const checkMango = () => mangoStatus().then(setMg).catch(() => undefined);
-  const toggleOvl = (enabled: boolean) => setOverlay(enabled, true).then(setOvl).catch(() => undefined);
 
-  const refresh = () => autoStatus().then(setSt).catch(() => undefined);
+  const refresh = () => {
+    void autoStatus().then(setSt).catch(() => undefined);
+    void getOverlay().then(setOvl).catch(() => undefined); // fase pode mudar no retry do helper
+  };
 
   useEffect(() => {
     void refresh();
@@ -101,11 +103,8 @@ export default function AutoPage() {
           );
         })}
         <div className="px-label" style={{ marginTop: 14 }}>{t("ovl_sec")}</div>
-        <Focusable className="px-btnrow" {...ROW}>
-          <GButton on={!!ovl?.enabled} onClick={() => void toggleOvl(!ovl?.enabled)}>{t("ovl_enable")}</GButton>
-        </Focusable>
         <div>{t(`ovl_phase_${ovl?.phase ?? "off"}`)}</div>
-        {ovl?.enabled && ovl.phase === "A" ? <div>{t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })}</div> : null}
+        {ovl?.phase === "A" ? <div>{t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })}</div> : null}
         <div className="px-hint" style={{ padding: 0 }}>{t("ovl_hint")}</div>
         <div className="px-label" style={{ marginTop: 14 }}>{t("mg_sec")}</div>
         {mg?.found ? (

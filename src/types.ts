@@ -206,6 +206,8 @@ export interface OverlayView {
   enabled: boolean;
   helper: boolean;
   helper_error: string;
+  helper_stage?: string;
+  configuring?: boolean;
   visible_without_qam?: boolean;
   items: { id: string; rect: number[]; text: string }[];
 }

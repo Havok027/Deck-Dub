@@ -6,7 +6,7 @@ import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { CaptureInfo, LangScore, OcrLine, OcrStatus, Region, RegionProfile } from "./types";
-import { GButton } from "./ui";
+import { GButton, useConfiguringPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
 // Salto das setas: quanto cada toque move ou muda o tamanho, em % da tela.
@@ -17,6 +17,7 @@ const costOf = (r: Region) => (r.enabled ? Math.round((r.w * r.h * 100 * 2) / r.
 let seq = 0;
 
 export default function RegionsPage() {
+  useConfiguringPause(); // boxes pausadas/limpas enquanto configura
   const app = (Router as any)?.MainRunningApp;
   const key: string = app?.appid ? String(app.appid) : "default";
   const gameName: string = app?.display_name ?? "";

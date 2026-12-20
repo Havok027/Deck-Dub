@@ -23,6 +23,8 @@ class Fake:
         self.t = 0.0
         self.scans = []
         self.scan_answers = []
+        self.reads = 0
+        self.read_answers = []
         self.translations = []
         self.tr_ok = True
         self.captures = 0
@@ -44,7 +46,11 @@ class Fake:
             self.translations.append(text)
             return {"ok": True, "text": "PT:" + text} if self.tr_ok else {"ok": False, "error": "quota"}
 
-        return auto.Deps(capture=capture, scan=scan, read=lambda i, l, c: {"ok": True, "lines": [L("Hello there")]},
+        def read_now(img, lang, crop):
+            self.reads += 1
+            return self.read_answers.pop(0) if self.read_answers else {"ok": True, "lines": [L("Hello there")]}
+
+        return auto.Deps(capture=capture, scan=scan, read=read_now,
                          translate=translate, regions=lambda k: self.regions, battery=lambda: self.batt,
                          emit=lambda n, p: self.emitted.append((n, p)))
 
@@ -233,6 +239,47 @@ class RunnerTest(unittest.TestCase):
         c = r.once("g", REGION)
         self.assertFalse(c["found"])
         self.assertEqual(len(f.translations), 1)  # a segunda veio do cache
+
+    def test_force_read_bypasses_scan_and_translates(self):
+        # 0.8.4: ao ligar o automático / sair da configuração, lê já, sem esperar estabilizar.
+        f = Fake()
+        r = f.runner()
+        r.force_read()
+        r.cycle(REGION)
+        self.assertEqual(f.scans, [])
+        self.assertEqual(f.reads, 1)
+        self.assertEqual(f.translations, ["Hello there"])
+        self.assertEqual(r.tot["ocr"], 1)
+
+    def test_animated_scene_eventually_reads(self):
+        # Menu com água/árvores animadas: a área nunca "para de mudar" e Leituras ficava em 0.
+        f = Fake()
+        r = f.runner()
+        f.scan_answers = [{"ok": True, "state": "changing"}] * 3
+        r.cycle(REGION)
+        f.t += 4
+        r.cycle(REGION)
+        self.assertEqual(f.translations, [])
+        f.t += 5  # 9 s mudando: lê mesmo assim
+        r.cycle(REGION)
+        self.assertEqual(f.reads, 1)
+        self.assertEqual(f.translations, ["Hello there"])
+
+    def test_empty_read_is_retried_periodically(self):
+        # 1ª leitura pegou a tela errada (sem texto): "sem mudança" não pode travar para sempre.
+        f = Fake()
+        r = f.runner()
+        f.t = 1
+        f.scan_answers = [read()]
+        r.cycle(REGION)
+        self.assertEqual(r.tot["no_text"], 1)
+        f.t += 10
+        r.cycle(REGION)  # ainda cedo: scan idle, sem re-ler
+        self.assertEqual(f.reads, 0)
+        f.t += 15  # passou FORCE_REREAD_S sem boxes: re-lê e acha o menu
+        r.cycle(REGION)
+        self.assertEqual(f.reads, 1)
+        self.assertEqual(f.translations, ["Hello there"])
 
     def test_start_and_stop_thread(self):
         f = Fake()

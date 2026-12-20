@@ -8,7 +8,7 @@ import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
 import type { CaptureInfo, OcrStatus, Region } from "./types";
 import { ROUTE_AUTO, ROUTE_REGIONS } from "./types";
-import { GButton } from "./ui";
+import { GButton, useConfiguringPause } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
 const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s5"]; // 0.8.3: sem passo de modo (só automático)
@@ -28,6 +28,7 @@ const newRegion = (over: Partial<Region> = {}): Region => ({
 });
 
 export default function GuidePage() {
+  useConfiguringPause(); // boxes pausadas/limpas enquanto configura
   const app = (Router as any)?.MainRunningApp;
   const key: string = app?.appid ? String(app.appid) : "default";
   const gameName: string = app?.display_name ?? "";

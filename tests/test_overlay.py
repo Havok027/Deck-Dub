@@ -140,17 +140,61 @@ class ControllerTest(unittest.TestCase):
         c.on_auto_start(REGS)
         self.assertEqual((c.phase, h.alive), ("B", True))
 
-    def test_disabled_and_stop(self):
+    def test_old_disabled_config_is_migrated_to_on(self):
+        # 0.8.4: no teste real a tela por cima do jogo estava desligada na config salva e
+        # nada aparecia sem o QAM. Exibir deixou de ser opcional.
         h = FakeHelper()
-        c, ev = ctl(h, {"enabled": False})
+        c, ev = ctl(h, {"enabled": False, "helper": False})
+        self.assertEqual(c.config(), {"enabled": True, "helper": True})
         c.on_auto_start(REGS)
+        self.assertEqual(c.phase, "B")
+        c.set_config(False, False)  # front antigo tentando desligar: ignorado
+        self.assertEqual(c.phase, "B")
+        self.assertTrue(c.view()["enabled"])
+        c.on_auto_stop()
         self.assertEqual(c.phase, "off")
-        c.on_event("auto_translation", {"region": "r1", "items": [{"id": "r1.0", "rect": [0, 0, 0.5, 0.05], "text": "x"}]})
+
+    def test_configuring_pauses_and_clears_boxes(self):
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        box = {"id": "r1.0", "rect": [0.2, 0.8, 0.6, 0.04], "text": "Olá"}
+        c.on_event("auto_translation", {"region": "r1", "items": [box]})
+        self.assertEqual(h.sent[-1], [box])
+        c.set_configuring(True)  # entrou em Áreas de texto/guia
+        self.assertEqual(h.sent[-1], [])  # helper limpo já
+        self.assertEqual(ev[-1][1]["items"], [])
+        self.assertTrue(ev[-1][1]["configuring"])
+        # Tradução nova durante a configuração não redesenha sobre a prévia.
+        sent_before = len(h.sent)
+        c.on_event("auto_translation", {"region": "r1", "items": [{**box, "text": "Tchau"}]})
+        self.assertEqual(len(h.sent), sent_before)
+        c.set_configuring(True)  # guia -> editor: contador
+        c.set_configuring(False)
+        self.assertTrue(c.configuring)
+        self.assertEqual(len(h.sent), sent_before)
+        c.set_configuring(False)  # saiu de tudo: retoma com o estado mais recente
+        self.assertFalse(c.configuring)
+        self.assertEqual([i["text"] for i in h.sent[-1]], ["Tchau"])
+
+    def test_configuring_hides_phase_a_items(self):
+        c, ev = ctl(FakeHelper(ok=False))
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [{"id": "r1.0", "rect": [0, 0, 0.5, 0.05], "text": "Oi"}]})
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+        c.set_configuring(True)
+        self.assertEqual(ev[-1][1]["items"], [])
+        c.set_configuring(False)
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+
+    def test_regions_saved_clears_old_boxes(self):
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [{"id": "r1.0", "rect": [0, 0, 0.5, 0.05], "text": "Oi"}]})
+        c.on_regions_saved(REGS)
+        self.assertEqual(h.sent[-1], [])
         self.assertEqual(c.state.items(), [])
-        c2, ev2 = ctl(FakeHelper())
-        c2.on_auto_start(REGS)
-        c2.on_auto_stop()
-        self.assertEqual((c2.phase, ev2[-1][1]["auto"]), ("off", False))
 
     def test_events_ignored_when_auto_is_off(self):
         c, ev = ctl(FakeHelper())
@@ -196,6 +240,67 @@ class X11HelperIntegrationTest(unittest.TestCase):
                 os.environ.pop("DISPLAY", None)
             else:
                 os.environ["DISPLAY"] = old
+
+
+class HelperStartTest(unittest.TestCase):
+    """0.8.4: crash do helper vira erro real, nunca "timeout" genérico."""
+
+    def _helper(self, code):
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "fake_helper.py")
+        with open(path, "w") as fh:
+            fh.write(code)
+        return overlay.Helper(path, python=sys.executable)
+
+    def test_crash_reports_exit_code_and_stderr(self):
+        h = self._helper("import sys; print('STAGE libs', flush=True); "
+                         "print('OSError: libX11.so.6 missing', file=sys.stderr, flush=True); sys.exit(3)\n")
+        self.assertFalse(h.start())
+        self.assertIn("exit 3", h.error)
+        self.assertIn("libX11", h.error)
+        self.assertNotIn("timeout", h.error)
+        self.assertEqual(h.stage, "libs")
+
+    def test_err_line_is_reported(self):
+        h = self._helper("print('STAGE display :0 auth=no', flush=True); print('ERR no_display', flush=True)\n")
+        self.assertFalse(h.start())
+        self.assertIn("no_display", h.error)
+
+    def test_hang_reports_stage(self):
+        old = overlay.START_WAIT_S
+        overlay.START_WAIT_S = 0.6
+        try:
+            h = self._helper("import time; print('STAGE display :0 auth=no', flush=True); time.sleep(30)\n")
+            self.assertFalse(h.start())
+        finally:
+            overlay.START_WAIT_S = old
+        self.assertIn("timeout@display", h.error)
+        self.assertFalse(h.running)
+
+    def test_ready_after_stages(self):
+        h = self._helper("import sys, time; print('STAGE libs', flush=True); "
+                         "print('STAGE display ok :0', flush=True); print('READY', flush=True); "
+                         "[print(l, flush=True) for l in sys.stdin]\n")
+        self.assertTrue(h.start())
+        self.assertEqual(h.stage, "ready")
+        h.stop()
+
+
+class CandidateDisplaysTest(unittest.TestCase):
+    def test_steam_display_first_and_only_existing_sockets(self):
+        d = tempfile.mkdtemp()
+        for n in (2, 0, 1):
+            open(os.path.join(d, f"X{n}"), "w").close()
+        self.assertEqual(overlay_x11.candidate_displays({"DISPLAY": ":2"}, d), [":0", ":2", ":1"])
+        self.assertEqual(overlay_x11.candidate_displays({"DISPLAY": ":9"}, d), [":0", ":1", ":2"])
+        self.assertEqual(overlay_x11.candidate_displays({}, tempfile.mkdtemp()), [])
+
+    def test_auths_are_few_and_existing(self):
+        d = tempfile.mkdtemp()
+        auth = os.path.join(d, ".Xauthority")
+        open(auth, "w").close()
+        self.assertEqual(overlay_x11.candidate_auths({"XAUTHORITY": "/nope"}, d), ["", auth])
+        self.assertEqual(overlay_x11.candidate_auths({"XAUTHORITY": auth}, d), ["", auth])
 
 
 class HelperFailTest(unittest.TestCase):

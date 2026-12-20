@@ -20,7 +20,7 @@ export default function OverlayLayer() {
     getOverlay().then(setV).catch(() => undefined);
     return () => removeEventListener("overlay_state", on);
   }, []);
-  if (!v || v.phase !== "A" || v.items.length === 0) return null;
+  if (!v || v.phase !== "A" || v.configuring || v.items.length === 0) return null;
   const vw = window.innerWidth || 1280;
   const vh = window.innerHeight || 800;
   return (

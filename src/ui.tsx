@@ -1,5 +1,7 @@
 import { DialogButton } from "@decky/ui";
+import { useEffect } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { setOverlayConfiguring } from "./api";
 import { CSS_ALL } from "./styles";
 import { BTN, BTN_ON } from "./theme";
 
@@ -41,4 +43,16 @@ export function Skin({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** Telas de configuração (áreas/guia): pausa e limpa as boxes traduzidas enquanto a tela
+ * estiver aberta, para elas não ficarem sobre a prévia; retoma ao sair. O backend conta
+ * as telas abertas, então navegar do guia para o editor não retoma no meio do caminho. */
+export function useConfiguringPause() {
+  useEffect(() => {
+    void setOverlayConfiguring(true).catch(() => undefined);
+    return () => {
+      void setOverlayConfiguring(false).catch(() => undefined);
+    };
+  }, []);
 }

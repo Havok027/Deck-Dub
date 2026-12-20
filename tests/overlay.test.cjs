@@ -26,3 +26,14 @@ test("textos novos existem nos 3 idiomas", () => {
     assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
   }
 });
+
+test("0.8.4: sem botão de ligar/desligar o overlay; configurar pausa as boxes", () => {
+  const auto = src("AutoPage.tsx");
+  assert.ok(!auto.includes("setOverlay") && !auto.includes("ovl_enable"));
+  assert.ok(auto.includes("ovl_phase_a_warn"));
+  for (const f of ["RegionsPage.tsx", "GuidePage.tsx"]) {
+    assert.ok(src(f).includes("useConfiguringPause"), f);
+  }
+  assert.ok(src("ui.tsx").includes("setOverlayConfiguring"));
+  assert.ok(src("OverlayLayer.tsx").includes("configuring"));
+});
