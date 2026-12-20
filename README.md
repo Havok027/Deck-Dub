@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.7.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** (o resultado aparece na tela do plugin; a exibição sobre o jogo vem na 0.8.0).
+Status (0.7.1): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** (o resultado aparece na tela do plugin; a exibição sobre o jogo vem na 0.8.0).
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -34,7 +34,7 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma, mod
 - [x] 0.5–0.6 Leitor de texto local por idioma e editor de áreas.
 - [x] 0.6.3 Fluxo guiado "Configurar este jogo".
 - [x] 0.7.0 Tradução automática: leitor persistente, foto do recorte, verificação de mudança, cache, limites.
-- [ ] 0.7.1 Medidor de consumo (tempo, memória e CPU por ciclo) e atalho de botão para traduzir no modo manual.
+- [x] 0.7.1 Achar todos os textos da tela com um botão e editor de áreas em grupos (Posição e tamanho, Quando ler, Idioma).
+- [ ] Atalho de botão do controle para traduzir no modo manual (a definir).
 - [ ] 0.8.0 Exibição da tradução sobre o jogo: primeiro tela congelada, depois legenda ao vivo.
-- [ ] Melhoria futura: detectar a legenda automaticamente em caixas de diálogo translúcidas (hoje só funciona com texto claro de contorno escuro).
 - [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.

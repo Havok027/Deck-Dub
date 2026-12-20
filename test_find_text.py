@@ -1,0 +1,54 @@
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import ocr_worker as worker  # noqa: E402
+
+
+def line(x0, y0, x1, y1, text="HELLO", score=0.9):
+    return {"text": text, "score": score, "rect": [x0, y0, x1, y1]}
+
+
+class GroupLinesTest(unittest.TestCase):
+    def test_stacked_menu_becomes_one_area(self):
+        lines = [line(0.1, 0.30 + i * 0.07, 0.25, 0.34 + i * 0.07) for i in range(4)]
+        areas = worker.group_lines(lines)
+        self.assertEqual(len(areas), 1)
+        self.assertEqual(areas[0]["lines"], 4)
+
+    def test_same_row_words_join(self):
+        lines = [line(0.10, 0.10, 0.18, 0.14), line(0.20, 0.10, 0.28, 0.14), line(0.30, 0.10, 0.38, 0.14)]
+        self.assertEqual(len(worker.group_lines(lines)), 1)
+
+    def test_far_apart_stay_separate(self):
+        lines = [line(0.05, 0.05, 0.25, 0.09), line(0.20, 0.85, 0.80, 0.90)]
+        areas = worker.group_lines(lines)
+        self.assertEqual(len(areas), 2)
+        self.assertGreater(areas[0]["chars"], 0)
+
+    def test_ignores_low_score_and_noise(self):
+        lines = [line(0.1, 0.1, 0.3, 0.14, score=0.2), line(0.1, 0.5, 0.3, 0.54, text="-"), line(0.1, 0.8, 0.5, 0.85, "OK THEN")]
+        areas = worker.group_lines(lines)
+        self.assertEqual(len(areas), 1)
+        self.assertGreater(areas[0]["rect"][1], 0.7)
+
+    def test_rect_is_xywh_inside_screen_and_limited(self):
+        lines = [line(0.0, 0.0, 0.2, 0.04), line(0.8, 0.96, 1.0, 1.0)] + [line(0.1, 0.1 + i * 0.12, 0.2, 0.14 + i * 0.12) for i in range(2, 9)]
+        areas = worker.group_lines(lines, max_areas=3)
+        self.assertLessEqual(len(areas), 3)
+        for a in areas:
+            x, y, w, h = a["rect"]
+            self.assertGreaterEqual(x, 0)
+            self.assertGreaterEqual(y, 0)
+            self.assertLessEqual(x + w, 1.0001)
+            self.assertLessEqual(y + h, 1.0001)
+
+    def test_empty(self):
+        self.assertEqual(worker.group_lines([]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

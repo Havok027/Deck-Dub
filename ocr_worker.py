@@ -2,6 +2,7 @@
 para a pasta de pacotes que o Deck-Dub instalou. Subcomandos:
   read     --image P --models DIR --lang FAMILIA [--crop x y w h] [--threads N]
   detect   --image P                       (sugere retângulos de legenda pela cor)
+  find     --image P --models DIR [--max N] (acha todos os lugares com texto, lendo a tela)
   langs    --image P --models DIR --families a,b [--crop x y w h]
   selftest --models DIR --lang FAMILIA
   serve    [--threads N]                   (fica rodando; recebe um JSON por linha na entrada padrão)
@@ -184,6 +185,91 @@ def detect_subtitles(path, max_regions=3):
     return [r for _, r in found[:max_regions]]
 
 
+# ---------------------------------------------------------------- achar todos os textos (0.7.1)
+
+def _unit(a, b, aspect):
+    """Distâncias entre dois retângulos [x0, y0, x1, y1] (frações), com x corrigido pela proporção da tela."""
+    ax0, ay0, ax1, ay1 = a[0] * aspect, a[1], a[2] * aspect, a[3]
+    bx0, by0, bx1, by1 = b[0] * aspect, b[1], b[2] * aspect, b[3]
+    return (max(ax0, bx0) - min(ax1, bx1),  # folga horizontal (negativa = sobrepõe)
+            max(ay0, by0) - min(ay1, by1),  # folga vertical (negativa = sobrepõe)
+            min(ax1, bx1) - max(ax0, bx0),  # sobreposição horizontal
+            min(ay1, by1) - max(ay0, by0),  # sobreposição vertical
+            min(ax1 - ax0, bx1 - bx0), min(ay1 - ay0, by1 - by0), max(ay1 - ay0, by1 - by0))
+
+
+def group_lines(lines, aspect=1.6, max_areas=6, min_score=0.5):
+    """Junta linhas de texto vizinhas (mesma linha ou empilhadas) em áreas.
+    Devolve [{"rect": [x, y, w, h], "lines": n, "chars": n}], as com mais texto primeiro."""
+    items = []
+    for ln in lines:
+        r = ln.get("rect") or []
+        txt = str(ln.get("text", ""))
+        if len(r) == 4 and float(ln.get("score", 0)) >= min_score and sum(c.isalnum() for c in txt) >= 2 \
+                and r[2] > r[0] and r[3] > r[1]:
+            items.append((r, sum(c.isalnum() for c in txt)))
+    parent = list(range(len(items)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(items)):
+        for j in range(i + 1, len(items)):
+            hgap, vgap, hov, vov, wmin, hmin, hmax = _unit(items[i][0], items[j][0], aspect)
+            same_row = vov >= 0.5 * hmin and hgap <= 2.0 * hmax
+            stacked = vgap <= 0.9 * hmax and hov >= 0.3 * wmin
+            if same_row or stacked:
+                parent[find(i)] = find(j)
+    groups = {}
+    for i, (r, n) in enumerate(items):
+        groups.setdefault(find(i), []).append((r, n))
+    out = []
+    for members in groups.values():
+        x0 = min(r[0] for r, _ in members)
+        y0 = min(r[1] for r, _ in members)
+        x1 = max(r[2] for r, _ in members)
+        y1 = max(r[3] for r, _ in members)
+        avg_h = sum(r[3] - r[1] for r, _ in members) / len(members)
+        fx0, fx1 = max(0.0, x0 - 0.012), min(1.0, x1 + 0.012)
+        fy0, fy1 = max(0.0, y0 - 0.4 * avg_h), min(1.0, y1 + 0.4 * avg_h)
+        out.append({"rect": [round(fx0, 4), round(fy0, 4), round(fx1 - fx0, 4), round(fy1 - fy0, 4)],
+                    "lines": len(members), "chars": sum(n for _, n in members)})
+    out.sort(key=lambda g: -g["chars"])
+    return out[:max_areas]
+
+
+def find_text_areas(path, models, threads=2, max_areas=6):
+    """Lê a tela inteira (reduzida a 1280 px de largura) e marca todos os lugares com texto.
+    Se a leitura não achar nada, tenta a detecção pela cor."""
+    from PIL import Image
+    img = Image.open(path).convert("RGB")
+    aspect = img.width / max(1, img.height)
+    tmp = path
+    made = False
+    if img.width > 1280:
+        small = img.resize((1280, max(8, int(img.height * 1280 / img.width))), Image.BILINEAR)
+        tmp = os.path.join(tempfile.gettempdir(), f"deckdub_find_{os.getpid()}.png")
+        small.save(tmp)
+        made = True
+    try:
+        engine = load_engine(models, "english", threads)
+        W, H = Image.open(tmp).size
+        lines = to_rects(parse(recognize(engine, tmp)), (0, 0), (W, H))
+    finally:
+        if made:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    areas = group_lines(lines, aspect, max_areas)
+    if areas:
+        return [a["rect"] for a in areas], "text"
+    return detect_subtitles(path, max_areas), "color"
+
+
 # ---------------------------------------------------------------- modo persistente
 
 THUMB_W = 48
@@ -342,6 +428,10 @@ def main(argv):
         if cmd == "detect":
             emit({"ok": True, "rects": detect_subtitles(opt(argv, "--image")), "ms": int((time.time() - t0) * 1000)})
             return 0
+        if cmd == "find":
+            rects, how = find_text_areas(opt(argv, "--image"), models, threads, int(opt(argv, "--max", default="6")))
+            emit({"ok": True, "rects": rects, "how": how, "ms": int((time.time() - t0) * 1000)})
+            return 0
         if cmd == "selftest":
             path = os.path.join(tempfile.gettempdir(), "deckdub_selftest.png")
             selftest_image(path)
@@ -381,7 +471,7 @@ def main(argv):
                 except OSError:
                     pass
             return 0
-        emit({"ok": False, "error": "uso: read | detect | langs | selftest"})
+        emit({"ok": False, "error": "uso: read | detect | find | langs | selftest"})
         return 2
     except Exception as e:  # noqa: BLE001
         import traceback
