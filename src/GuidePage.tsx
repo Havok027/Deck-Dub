@@ -70,7 +70,11 @@ export default function GuidePage() {
       .then((p) => { if (alive) setRegions(p.regions); })
       .catch(() => undefined);
     // O backend avisa quando a foto fica pronta.
-    const onDone = () => { void refreshCap(); setMsg(""); };
+    const onDone = (ok: boolean, _ms: number, error: string, detail?: string) => {
+      void refreshCap();
+      // Falha do print aparece no guia com o detalhe, não só no toast (0.8.8).
+      setMsg(ok ? "" : `${t("cap_fail", { error: te(error || "gst_failed") })}${detail ? ` ${t("cap_detail", { detail })}` : ""}`);
+    };
     addEventListener("capture_done", onDone);
     return () => {
       alive = false;
@@ -109,7 +113,8 @@ export default function GuidePage() {
     setMsg("");
     try {
       const r = await captureNow(5);
-      setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+      setMsg(r.started ? t("cap_started", { s: 5 })
+        : r.retry_in ? t("cap_busy_retry", { s: r.retry_in }) : t("cap_busy"));
     } catch {
       setMsg(te("unknown"));
     }
@@ -234,6 +239,9 @@ export default function GuidePage() {
             <>
               <div className="px-hint" style={{ padding: 0 }}>{t("g_s2_hint")}</div>
               <div>{photoOk ? `✓ ${t("g_photo_ok")}` : t("g_no_photo")}</div>
+              {!photoOk && cap.error && (
+                <div>{t("cap_fail", { error: te(cap.error) })}{cap.detail ? ` ${t("cap_detail", { detail: cap.detail })}` : ""}</div>
+              )}
               {!ready && (
                 <Focusable className="px-btnrow" {...ROW}>
                   <GButton disabled={busy || installing} onClick={() => void onInstall()}>
@@ -242,8 +250,8 @@ export default function GuidePage() {
                 </Focusable>
               )}
               <Focusable className="px-btnrow" {...ROW}>
-                <GButton on disabled={busy} onClick={() => void onShoot()}>{t("g_shoot")}</GButton>
-                <GButton disabled={busy} onClick={() => void refreshCap()}>{t("g_refresh")}</GButton>
+                <GButton on onClick={() => void onShoot()}>{cap.error ? t("cap_retry") : t("g_shoot")}</GButton>
+                <GButton onClick={() => void refreshCap()}>{t("g_refresh")}</GButton>
               </Focusable>
             </>
           )}
@@ -285,7 +293,7 @@ export default function GuidePage() {
           {msg && <div>{msg}</div>}
 
           <Focusable className="px-btnrow" {...ROW}>
-            <GButton disabled={busy} onClick={() => (step === 0 ? Navigation.NavigateBack() : setStep(step - 1))}>
+            <GButton onClick={() => (step === 0 ? Navigation.NavigateBack() : setStep(step - 1))}>
               {step === 0 ? t("back") : t("g_prev")}
             </GButton>
             {step < 3 ? (

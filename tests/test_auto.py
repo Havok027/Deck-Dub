@@ -367,9 +367,6 @@ class BoxesRunnerTest(unittest.TestCase):
         self.assertAlmostEqual(item["rect"][1], 0.794, places=3)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ModeTest(unittest.TestCase):
     """0.8.6: modo manual/automático, tempo de captura e suspensão com QAM aberto."""
@@ -447,3 +444,44 @@ class ModeTest(unittest.TestCase):
         r = f.runner()
         r.cycle(r._auto_regions()[0])
         self.assertGreaterEqual(r.states["r1"]["next_at"] - f.t, 4.0)
+
+
+class StopStuckTest(unittest.TestCase):
+    """0.8.8: desligar não espera ciclo preso em captura/OCR (join era 8 s)."""
+
+    def test_stop_detaches_stuck_loop_and_allows_restart(self):
+        import threading, time as _time
+        f = Fake()
+        r = f.runner()
+        started = threading.Event()
+        release = threading.Event()
+        orig_tick = r.tick
+        def stuck(gen=-1, ev=None):
+            started.set()
+            release.wait(5)
+        r.tick = stuck
+        self.assertTrue(r.start("default"))
+        self.assertTrue(started.wait(2))
+        t0 = _time.monotonic()
+        self.assertFalse(r.stop(wait_s=0.2))  # destacou, não esperou os 5 s
+        self.assertLess(_time.monotonic() - t0, 1.5)
+        self.assertFalse(r.running)
+        r.tick = orig_tick
+        self.assertTrue(r.start("default"))  # religar já funciona
+        release.set()
+        r.stop(wait_s=0.5)
+
+    def test_capture_failures_back_off_with_cap(self):
+        f = Fake()
+        f.cap_ok = False
+        r = f.runner()
+        waits = []
+        for _ in range(8):
+            r.cycle(REGION)
+            waits.append(r.states[REGION["id"]]["next_at"] - f.t)
+        self.assertEqual(waits[:6], [5, 10, 20, 40, 80, 120])
+        self.assertTrue(all(w <= 120 for w in waits))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,7 +47,10 @@ export default function RegionsPage() {
   useEffect(() => {
     let alive = true;
     getSettings().then((c) => setOcrLang(c.ocr_language || "english")).catch(() => undefined);
-    const onDone = () => { getLastCapture().then(setCap).catch(() => undefined); };
+    const onDone = (ok: boolean, _ms: number, error: string, detail?: string) => {
+      getLastCapture().then(setCap).catch(() => undefined);
+      setMsg(ok ? "" : `${t("cap_fail", { error: te(error || "gst_failed") })}${detail ? ` ${t("cap_detail", { detail })}` : ""}`);
+    };
     addEventListener("capture_done", onDone);
     Promise.all([getRegions(key), getLastCapture(), ocrStatus()])
       .then(([p, c, o]) => {
@@ -211,7 +214,8 @@ export default function RegionsPage() {
     setMsg("");
     try {
       const r = await captureNow(5);
-      setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+      setMsg(r.started ? t("cap_started", { s: 5 })
+        : r.retry_in ? t("cap_busy_retry", { s: r.retry_in }) : t("cap_busy"));
     } catch {
       setMsg(te("unknown"));
     }
@@ -258,8 +262,8 @@ export default function RegionsPage() {
             <div className="px-col">
               <div className="px-hint" style={{ padding: 0 }}>{t("rg_need_capture")}</div>
               <Focusable className="px-btnrow" {...ROW}>
-                <GButton on disabled={busy} onClick={() => void onShoot()}>{t("g_shoot")}</GButton>
-                <GButton disabled={busy} onClick={() => Navigation.Navigate(ROUTE_GUIDE)}>{t("guide_open")}</GButton>
+                <GButton on onClick={() => void onShoot()}>{cap.error ? t("cap_retry") : t("g_shoot")}</GButton>
+                <GButton onClick={() => Navigation.Navigate(ROUTE_GUIDE)}>{t("guide_open")}</GButton>
               </Focusable>
             </div>
           )}

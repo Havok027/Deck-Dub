@@ -63,5 +63,18 @@ class WorkerProcessTest(unittest.TestCase):
         self.assertEqual(w.request({"cmd": "x"}, 2)["error"], "ocr_failed")
 
 
+    def test_circuit_breaker_stops_restart_loop(self):
+        # 0.8.8: worker morrendo repetido não é recriado sem parar.
+        for _ in range(3):
+            self.assertFalse(self.w.request({"cmd": "die"}, 10)["ok"])
+        starts = self.w.starts
+        res = self.w.request({"cmd": "x", "v": 1}, 10)
+        self.assertFalse(res["ok"])
+        self.assertIn("pausado", res["detail"])
+        self.assertEqual(self.w.starts, starts)  # não subiu outro processo
+        self.t += 200  # cooldown passou: volta a tentar
+        self.assertEqual(self.w.request({"cmd": "x", "v": 9}, 10)["echo"], 9)
+
+
 if __name__ == "__main__":
     unittest.main()

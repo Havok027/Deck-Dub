@@ -36,6 +36,8 @@ def fake_run(tmp, fail_targets=(), have_png=True, node=True):
             return (0, PW_DUMP, "") if node else (0, "[]", "")
         if cmd[0] == "gst-inspect-1.0":
             return (0, "", "") if (cmd[-1] != "pngenc" or have_png) else (1, "", "")
+        if cmd[0] == "gamescopectl":
+            return 1, "", "sem gamescope"
         if cmd[0] == "pgrep":
             return 0, "1\n", ""
         if cmd[0] == "gst-launch-1.0":
@@ -139,9 +141,6 @@ class CaptureTest(unittest.TestCase):
             self.assertIsNone(cap.preview_data_url(p, fake_run(d), max_raw=10))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_preview_retries_with_explicit_decoder(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "capture.png")
@@ -159,3 +158,46 @@ if __name__ == "__main__":
             url = cap.preview_data_url(p, run)
             self.assertTrue(url.startswith("data:image/jpeg;base64,"))
             self.assertEqual(len(seen), 2)
+
+
+class GamescopectlTest(unittest.TestCase):
+    """0.8.8: print manual pelo gamescopectl, fallback e orçamento curto."""
+
+    def test_prefer_ctl_for_manual_photo(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = fake_run(d)
+            def run(cmd, timeout):
+                if cmd[0] == "gamescopectl":
+                    with open(cmd[2], "wb") as fh:
+                        fh.write(png_bytes(128, 64))
+                    return 0, "", ""
+                return base(cmd, timeout)
+            r = cap.capture_frame(d, run, lambda x: "/x", prefer_ctl=True)
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["method"], "gamescopectl screenshot")
+
+    def test_ctl_is_fallback_when_pipewire_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = fake_run(d, fail_targets=("path=57", "target-object=1234", "target-object=gamescope"))
+            def run(cmd, timeout):
+                if cmd[0] == "gamescopectl":
+                    with open(cmd[2], "wb") as fh:
+                        fh.write(png_bytes(128, 64))
+                    return 0, "", ""
+                return base(cmd, timeout)
+            r = cap.capture_frame(d, run, lambda x: "/x")
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["method"], "gamescopectl screenshot")
+
+    def test_failed_targets_are_not_retried_three_times(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = fake_run(d, fail_targets=("path=57", "target-object=1234", "target-object=gamescope"))
+            r = cap.capture_frame(d, run, lambda x: "/x")
+            self.assertFalse(r["ok"])
+            launches = [c for c in run.calls if c[0] == "gst-launch-1.0"]
+            self.assertEqual(len(launches), 3)  # 1x por alvo, sem voltas (antes: até 9)
+            self.assertIn("gamescopectl", r["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()

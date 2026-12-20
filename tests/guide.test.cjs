@@ -65,3 +65,20 @@ test("0.8.7: manual com print primeiro; editor sem print tem saída; região nov
   assert.ok(regions.includes("capture_done")); // print novo aparece no editor
   assert.ok(regions.includes("lang: ocrLang"));
 });
+
+test("0.8.8: falha do print com detalhe no guia/editor, tentar de novo sempre", () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
+  for (const f of ["GuidePage.tsx", "RegionsPage.tsx"]) {
+    const s = read(f);
+    assert.ok(s.includes("cap_fail") && s.includes("cap_detail"), f);
+    assert.ok(s.includes("cap_retry"), f);
+    assert.ok(s.includes("cap_busy_retry"), f);
+    assert.ok(!s.includes("disabled={busy} onClick={() => void onShoot()}"), f);
+  }
+  const guide = read("GuidePage.tsx");
+  assert.ok(!guide.includes("disabled={busy} onClick={() => (step === 0")); // voltar sempre disponível
+  const i18n = read("i18n.ts");
+  for (const k of ["cap_busy_retry", "cap_retry", "cap_detail"]) {
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
+  }
+});

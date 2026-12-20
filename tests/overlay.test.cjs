@@ -95,10 +95,24 @@ test("0.8.7: painel enquadrado, idioma do jogo com download, sem assinatura no f
   const css = src("styles.ts");
   assert.ok(css.includes("overflow-x: hidden") && css.includes("box-sizing: border-box"));
   assert.ok(css.includes("minmax(0, 1fr)")); // grade do modo não vaza
-  assert.ok(css.includes("gamepaddialog_Field_")); // Field do Steam contido no QAM
+  assert.ok(!css.includes(".px-qam [class*=\"gamepaddialog_Field_\"]")); // 0.8.8: sem override de Field no QAM
   const i18n = src("i18n.ts");
   for (const k of ["lang_sec", "lang_game", "lang_hint", "lang_download", "lang_downloading",
     "lang_download_err", "lang_ready"]) {
     assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
   }
+});
+
+test("0.8.8: painel nativo do Decky, toggle otimista, sem larguras que vazam", () => {
+  const q = src("QamPanel.tsx");
+  for (const c of ["PanelSection", "PanelSectionRow", "ButtonItem", "SliderField", "DropdownItem", "Field"]) {
+    assert.ok(q.includes(c), c);
+  }
+  assert.ok(!q.includes("px-glass-scope")); // sem CSS global lutando com o Steam
+  assert.ok(q.includes("setOn(want)")); // otimista: responde na hora
+  assert.ok(q.includes("toggleWant")); // reconcilia com autoStatus sem piscar
+  assert.ok(!q.includes("disabled={busy}")); // toggle nunca trava esperando backend
+  const css = src("styles.ts");
+  assert.ok(!css.includes(".px-qam .px-own { margin")); // botão do painel não força 100%
+  assert.ok(css.includes("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)")); // cores/modo lado a lado
 });

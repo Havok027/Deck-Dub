@@ -521,5 +521,30 @@ class HelperFailTest(unittest.TestCase):
             self.assertFalse(h.running)
 
 
+
+class SlowHelperTest(unittest.TestCase):
+    """0.8.8: helper lento/travado não segura ligar/desligar."""
+
+    def test_on_auto_start_and_stop_do_not_block_on_slow_helper(self):
+        import threading
+        class Slow(FakeHelper):
+            def start(self):
+                time.sleep(2)
+                return super().start()
+        h = Slow()
+        c, ev = ctl(h)
+        t0 = time.monotonic()
+        c.on_auto_start(REGS)
+        self.assertLess(time.monotonic() - t0, 1.0)  # graça curta, resto em 2º plano
+        self.assertEqual(c.phase, "A")
+        t0 = time.monotonic()
+        c.on_auto_stop()
+        self.assertLess(time.monotonic() - t0, 1.0)
+        self.assertEqual(c.phase, "off")
+        time.sleep(2.2)  # boot tardio não religa o overlay desligado
+        self.assertEqual(c.phase, "off")
+        self.assertFalse(h.alive)
+
+
 if __name__ == "__main__":
     unittest.main()
