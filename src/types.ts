@@ -165,3 +165,26 @@ export interface OnceResult {
   error?: string;
   detail?: string;
 }
+
+export const ROUTE_OVERLAY = "/deck-dub/screen";
+export const ROUTE_SHORTCUT = "/deck-dub/shortcut";
+
+export interface ScreenItem {
+  id: string;
+  rect: number[];
+  original: string;
+  text: string;
+  cached: boolean;
+}
+
+export interface ScreenResult {
+  ok: boolean;
+  error?: string;
+  detail?: string;
+  w?: number;
+  h?: number;
+  frame?: string | null;
+  items?: ScreenItem[];
+  skipped?: number;
+  ms?: number;
+}

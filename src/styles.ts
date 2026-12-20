@@ -62,6 +62,13 @@ export const CSS_ALL = `
 .px-glass-scope [class*="gamepaddialog_Field_"], .px-glass-scope [class*="gamepaddialog_FieldChildren"] {
   background: transparent !important; box-shadow: none !important; }
 
+/* ---- tradução sobre a tela congelada ---- */
+.px-ovl { position: fixed; inset: 0; z-index: 5; background: #000; }
+.px-ovl-msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: #fff; font-size: 16px; padding: 0 24px; }
+.px-ovl-bar { position: fixed; right: 16px; bottom: 14px; display: flex; gap: 8px; z-index: 20; }
+.px-ovl-bar .px-own { width: auto !important; height: 38px !important; min-height: 38px !important; padding: 0 16px !important;
+  font-size: 14px !important; margin: 0 !important; }
+
 /* ---- assinatura: só texto, sem animação e sem foco ---- */
 .px-sign { text-align: center; opacity: .35; font-size: 11px; letter-spacing: 1px; padding: 14px 0 4px; pointer-events: none; }
 .px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;

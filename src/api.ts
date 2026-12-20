@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import type { AutoStatus, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
+import type { AutoStatus, ScreenResult, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
 
 export const ping = callable<[], { ok: boolean; version: string }>("ping");
 export const getSettings = callable<[], Settings>("get_settings");
@@ -23,3 +23,7 @@ export const autoStart = callable<[key: string, name: string], { ok: boolean; st
 export const autoStop = callable<[], { ok: boolean }>("auto_stop");
 export const autoStatus = callable<[], AutoStatus>("auto_status");
 export const translateRegionNow = callable<[key: string, regionId: string], OnceResult>("translate_region_now");
+export const screenTranslate = callable<[key: string, name: string, delay: number], { started: boolean; error?: string; delay?: number }>("screen_translate");
+export const getScreenResult = callable<[], ScreenResult>("get_screen_result");
+export const getShortcut = callable<[], { lo: string; hi: string }>("get_shortcut");
+export const setShortcut = callable<[lo: string, hi: string], { lo: string; hi: string }>("set_shortcut");

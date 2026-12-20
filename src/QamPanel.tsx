@@ -1,15 +1,22 @@
 import { Navigation, PanelSection, PanelSectionRow } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { FaCamera, FaCrop, FaLanguage, FaMagic, FaPlay } from "react-icons/fa";
+import { FaCamera, FaCrop, FaEye, FaKeyboard, FaLanguage, FaMagic, FaPlay } from "react-icons/fa";
 import { autoStatus } from "./api";
-import { t } from "./i18n";
+import { t, te } from "./i18n";
+import { startScreen } from "./screen";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import { ROUTE, ROUTE_AUTO, ROUTE_CAPTURE, ROUTE_GUIDE, ROUTE_REGIONS } from "./types";
+import { ROUTE, ROUTE_AUTO, ROUTE_CAPTURE, ROUTE_GUIDE, ROUTE_OVERLAY, ROUTE_REGIONS, ROUTE_SHORTCUT } from "./types";
 import { GButton } from "./ui";
 
 export default function QamPanel() {
   const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState("");
+  const SHOT_DELAY = 4;
+  const onShot = async () => {
+    const e = await startScreen(SHOT_DELAY);
+    setMsg(e ? te(e) : t("scr_close_menu", { s: SHOT_DELAY }));
+  };
   useEffect(() => {
     const poll = () => autoStatus().then((s) => setOn(!!s.running)).catch(() => undefined);
     void poll();
@@ -24,6 +31,13 @@ export default function QamPanel() {
           <GButton on icon={<FaMagic />} onClick={() => Navigation.Navigate(ROUTE_GUIDE)}>
             {t("guide_open")}
           </GButton>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <GButton on icon={<FaEye />} onClick={() => void onShot()}>{t("scr_btn")}</GButton>
+        </PanelSectionRow>
+        {msg && <PanelSectionRow><div>{msg}</div></PanelSectionRow>}
+        <PanelSectionRow>
+          <GButton icon={<FaEye />} onClick={() => Navigation.Navigate(ROUTE_OVERLAY)}>{t("scr_last")}</GButton>
         </PanelSectionRow>
         <PanelSectionRow>
           <GButton icon={<FaPlay />} onClick={() => Navigation.Navigate(ROUTE_AUTO)}>
@@ -41,6 +55,9 @@ export default function QamPanel() {
           <GButton icon={<FaCrop />} onClick={() => Navigation.Navigate(ROUTE_REGIONS)}>
             {t("rg_open")}
           </GButton>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <GButton icon={<FaKeyboard />} onClick={() => Navigation.Navigate(ROUTE_SHORTCUT)}>{t("sc_open")}</GButton>
         </PanelSectionRow>
         <PanelSectionRow>
           <GButton icon={<FaCamera />} onClick={() => Navigation.Navigate(ROUTE_CAPTURE)}>
