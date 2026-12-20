@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.8.4): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho com plano B** e **leitura do MangoHud**. Sem modo manual desde a 0.8.3 e exibição por cima do jogo sempre ligada desde a 0.8.4. A legenda ao vivo ainda está em teste no aparelho.
+Status (0.8.5): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho com plano B** e **leitura do MangoHud**. Sem modo manual desde a 0.8.3 e exibição por cima do jogo sempre ligada desde a 0.8.4. A legenda ao vivo ainda está em teste no aparelho.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -25,7 +25,7 @@ Menu rápido → **Tradução automática** → **Ligar**. Não há modo manual:
 
 ## Atalho, tela por cima e MangoHud (0.8.1)
 - **Atalho de botão:** grave a combinação (Steam) e, se ela não chegar ao plugin, um atalho alternativo lido do `/dev/input`. Ação: ligar/desligar o automático.
-- **Por cima do jogo:** sempre ligada com o automático (sem botão; configuração antiga desligada é migrada). A Fase B (camada do sistema, click-through, janela no display do Steam) desenha cada box traduzida sobre a escrita, sem abrir o menu rápido. Se ela não subir, o plugin tenta de novo com espera crescente e, enquanto isso, usa a Fase A (camada do Steam) — que só aparece com o menu rápido (QAM) aberto; a tela do automático avisa e mostra o motivo real da falha do helper (etapa, código de saída e stderr). Ao configurar áreas ou usar o guia, as boxes são pausadas/limpas e retomam ao sair.
+- **Por cima do jogo:** sempre ligada com o automático (sem botão). Desde a 0.8.5 o caminho principal é o próprio front pedir ao Steam uma composição mínima "Notification" enquanto há boxes — é isso que faz o Gamescope compôr a camada do Steam acima do jogo com o QAM fechado, sem roubar o input (mecanismo confirmado no Decky Translator e no Gamu Translator). Se o Steam não expuser esse hook, o plugin tenta a camada do sistema (helper X11 click-through, Fase B) e, se ela também falhar, cai na Fase A (só com o QAM aberto), mostrando o motivo real na tela do automático. Ao configurar áreas ou usar o guia, as boxes são pausadas/limpas e retomam ao sair.
 - **MangoHud:** o plugin lê o log que o MangoHud já grava (sem tokens). Sem log, use nas opções de inicialização do jogo: `MANGOHUD_CONFIG=output_folder=/tmp/MangoHud,autostart_log=1,log_interval=1000 mangohud %command%` (crie antes a pasta: `mkdir -p /tmp/MangoHud`).
 
 ## Captura de tela (0.8.2)
@@ -48,9 +48,10 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma e in
 - [x] 0.8.0 Atalho de botão (opcional) e "Traduzir tela agora" pelo menu rápido.
 - [x] 0.8.1 Atalho com plano B (/dev/input), ação à escolha, overlay Fase A/B e leitura do MangoHud (a validar no aparelho).
 - [x] 0.8.0 Exibição da tradução sobre a tela congelada.
-- [ ] Legenda ao vivo estável sobre o jogo (validar a Fase B no Gamescope/Legion Go S e ajustar).
+- [ ] Legenda ao vivo estável sobre o jogo (validar a composição Notification no Gamescope/Legion Go S e ajustar).
 - [x] 0.8.2 Correção da captura da tela e da imagem na tradução congelada (a validar no aparelho).
 - [x] 0.8.3 Sem modo manual; regiões/boxes rentes às escritas, captura e tradução por box, Fase B sempre tentada com retry. Teste no aparelho (Divinum): traduções separadas e corretas, mas a tela por cima do jogo estava desligada na configuração salva e, ao ligar, caiu na Fase A com "(timeout)" do helper; boxes ficavam sobre a tela de configuração.
-- [x] 0.8.4 Helper da Fase B com diagnóstico real (stderr/exit code/etapa, sondagem de display rápida e limitada, display do Steam primeiro), exibição sempre ligada sem botão, boxes pausadas ao configurar e leitura forçada/re-leitura do automático (a validar no aparelho).
+- [x] 0.8.4 Helper da Fase B com diagnóstico real (stderr/exit code/etapa, sondagem de display rápida e limitada, display do Steam primeiro), exibição sempre ligada sem botão, boxes pausadas ao configurar e leitura forçada/re-leitura do automático. Teste no aparelho (Divinum): automático lendo e traduzindo (Leituras 43, 4 boxes do cache, separadas e corretas), mas exibição ainda só com o QAM aberto (Fase A, helper X11 morto com `exit -11`/SIGSEGV).
+- [x] 0.8.5 Exibição pelo caminho das referências: front pede composição "Notification" ao Steam enquanto há boxes (Decky Translator e Gamu Translator fazem o mesmo; nenhum dos dois desenha com janela X11/layer-shell própria). Helper X11 vira reserva para quando o hook não existir (a validar no aparelho).
 - [ ] Medidor de consumo usando o MangoHud (adiado da 0.8.3).
 - [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.

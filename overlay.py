@@ -1,11 +1,20 @@
 """Tradução por cima do jogo.
 
-Fase B (a que vale durante o jogo): helper X11/XWayland click-through marcado com
-GAMESCOPE_EXTERNAL_OVERLAY=1; o Gamescope desenha por cima do jogo, sem QAM.
-Fase A (plano B): o front desenha numa camada global da UI do Steam. Essa camada só é
-composta na tela quando a UI do Steam está visível — ou seja, com o QAM/menu aberto.
-Foi exatamente o sintoma da 0.8.2 ("a imagem só apareceu quando aperto o QAM"): o helper
-não tinha subido e o plugin caiu na Fase A em silêncio.
+Caminho principal (0.8.5): o front desenha as boxes na camada global da UI do Steam
+E pede ao Steam uma composição mínima "Notification" (hook interno
+useUIComposition) enquanto há boxes visíveis. É esse pedido que faz o Gamescope
+compôr a camada do Steam por cima do jogo com o QAM fechado, sem roubar o input —
+mecanismo confirmado no código das referências enviadas pelo Mauro: Decky Translator
+0.9.1 (src/Overlay.tsx) e Gamu Translator 0.6.0 (dist/index.js, comentário
+"verified on SteamOS 3.9.8"). Sem o pedido, a camada só é composta com a UI do
+Steam visível (QAM/menu aberto) — foi o sintoma de 0.8.2 a 0.8.4: boxes corretas
+com o QAM ativo, nada ao fechar. O nosso OverlayLayer desenhava sem pedir
+composição nenhuma.
+
+Reserva: se o front não encontrar o hook do Steam (atualização pode renomeá-lo),
+ele avisa o backend (set_composition(False)) e aí sim tentamos o helper X11
+(Fase B, GAMESCOPE_EXTERNAL_OVERLAY). Se o helper também falhar, Fase A: front
+desenha sem composição, visível só com o QAM aberto, com o motivo exposto.
 
 Desde a 0.8.3: a Fase B é sempre tentada, há novas tentativas com espera crescente
 enquanto o automático estiver ligado e o estado expõe `visible_without_qam` para a UI
@@ -146,8 +155,14 @@ class Helper:
             pass
 
     def _fail_reason(self, fallback: str) -> str:
+        # Etapa em que morreu sempre visível (foto da tela do automático basta para
+        # localizar), mais a linha do faulthandler se foi crash (exit -11).
+        where = f" @{self.stage}" if self.stage and "@" not in fallback else ""
+        loc = next((ln.strip() for ln in reversed(self._stderr_tail)
+                    if "overlay_x11.py" in ln and "line" in ln), "")
         tail = self._stderr_tail[-1][:180] if self._stderr_tail else ""
-        return f"{fallback}: {tail}" if tail else fallback
+        detail = loc[:180] or tail
+        return f"{fallback}{where}: {detail}" if detail else f"{fallback}{where}"
 
     def start(self) -> bool:
         with self._lock:
@@ -254,15 +269,20 @@ class Helper:
 class OverlayController:
     """Escolhe a fase e avisa o front (evento overlay_state) só quando algo muda.
 
-    A Fase B é o caminho normal; a Fase A é só plano B temporário, com novas tentativas
-    de subir o helper (espera crescente) enquanto o automático estiver ligado."""
+    Fase "ui" é o caminho normal: front + composição Notification do Steam.
+    O helper X11 (Fase B) só é tentado se o front disser que não achou o hook de
+    composição; Fase A é o último recurso (só com QAM aberto), com retry do helper."""
 
     def __init__(self, cfg_path: str, helper: Helper, emit: Callable[[str, Dict[str, Any]], None],
                  now: Callable[[], float] = time.monotonic) -> None:
         self.cfg_path, self.helper, self.emit, self.now = cfg_path, helper, emit, now
         self.state = OverlayState()
-        self.phase = "off"  # off | A | B
+        self.phase = "off"  # off | ui | A | B
         self.auto = False
+        # O front informa se achou o hook de composição do Steam. None = ainda não
+        # informou (front novo informa ao montar); nesse caso assumimos "ui" e, se
+        # ele avisar que não achou, caímos para o helper sem perder as boxes.
+        self.composition: Optional[bool] = None
         self._configuring = 0  # telas de configuração abertas (contador: guia -> editor)
         self._retry_at = 0.0
         self._retry_wait = RETRY_MIN_S
@@ -288,7 +308,7 @@ class OverlayController:
             json.dump({"enabled": True, "helper": True}, fh)
         os.replace(tmp, self.cfg_path)
         if self.auto and self.phase == "off":
-            self._try_helper()
+            self._start_display()
             self.push()
         return self.config()
 
@@ -329,6 +349,30 @@ class OverlayController:
         self._retry_wait = min(RETRY_MAX_S, self._retry_wait * 2)
         return False
 
+    def _start_display(self) -> None:
+        """Liga a exibição pelo melhor caminho disponível (ver docstring do módulo)."""
+        if self.composition is False:
+            self._try_helper()
+        else:
+            self.helper.stop()
+            self.phase = "ui"
+
+    def set_composition(self, available: bool) -> bool:
+        """Front achou (ou não) o hook de composição do Steam.
+
+        Sem hook, o front sozinho só aparece com o QAM aberto: tentamos o helper
+        X11. Com hook, paramos o helper e o front assume — nada de boxes duplas."""
+        self.composition = bool(available)
+        if self.auto and not self.configuring:
+            if self.composition and self.phase != "ui":
+                self.helper.stop()
+                self.phase = "ui"
+                self.push()
+            elif not self.composition and self.phase == "ui":
+                self._try_helper()
+                self.push()
+        return self.composition
+
     def _maybe_retry_helper(self) -> None:
         if self.auto and not self.configuring and self.phase == "A" and self.now() >= self._retry_at:
             self._try_helper()
@@ -338,7 +382,7 @@ class OverlayController:
         self.state.set_regions(regions)
         self.state.clear()
         self._retry_wait = RETRY_MIN_S
-        self._try_helper()  # exibição sempre ligada (0.8.4)
+        self._start_display()  # exibição sempre ligada; caminho principal é o front
         self.push()
 
     def on_auto_stop(self) -> None:
@@ -387,9 +431,10 @@ class OverlayController:
 
     def view(self, items: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         items = self.state.items() if items is None else items
-        shown = items if self.phase == "A" and not self.configuring else []
+        shown = items if self.phase in ("ui", "A") and not self.configuring else []
         return {"phase": self.phase, "auto": self.auto, "items": shown,
-                "visible_without_qam": self.phase == "B" and not self.configuring,
+                "visible_without_qam": self.phase in ("ui", "B") and not self.configuring,
+                "composition": self.composition,
                 "configuring": self.configuring,
                 "helper_error": self.helper.error,
                 "helper_stage": getattr(self.helper, "stage", ""), **self.config()}

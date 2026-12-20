@@ -1,3 +1,21 @@
+# 0.8.5
+
+Correção a partir do teste real da 0.8.4 no Legion Go S (Divinum) e da comparação com os dois plugins de referência que o Mauro enviou (Decky Translator 0.9.1 e Gamu Translator 0.6.0).
+
+**Teste da 0.8.4:** o automático funcionou — Leituras 43, Traduções 0, Do cache 4, Área 1 com 4 boxes separadas e corretas (PLAY→JOGAR, OPTIONS→OPÇÕES, EXTRAS→EXTRAS, QUIT→SAIR) sobrepondo os botões com o QAM aberto. Ao fechar o QAM, nenhuma tradução apareceu sobre o jogo, e a tela do automático continuava em "Fase A" com motivo **`(exit -11)`**: o helper X11 morre com SIGSEGV no aparelho, sem texto de stderr visível.
+
+**O que as referências fazem (evidência no código):**
+- **Decky Translator 0.9.1:** não desenha janela própria. O overlay é React na camada global do Steam (`routerHook.addGlobalComponent`) e, enquanto visível, um componente segura um pedido de composição mínima do Steam no nível **Notification** (hook interno `useUIComposition`, localizado pela assinatura `AddMinimumCompositionStateRequest` etc. em `src/Overlay.tsx`/`src/ActivationIndicator.tsx`). É esse pedido que mantém a camada do Steam composta acima do jogo com o QAM fechado.
+- **Gamu Translator 0.6.0:** idem. O daemon Rust (`bin/gamu-daemon`) só captura (gamescopectl/PipeWire), lê OCR e traduz — sem layer-shell nem janela X11 de overlay (strings do binário confirmam). Quem desenha é o front (`dist/index.js`): regiões em React + o mesmo pedido de composição Notification enquanto há regiões visíveis, com comentário de verificação no SteamOS 3.9.8. Se o hook não é encontrado, ele avisa "Overlay unavailable" no painel.
+- **Nosso erro até a 0.8.4:** o `OverlayLayer` desenhava as boxes na camada global **sem pedir composição nenhuma** — por isso só aparecia com o QAM aberto — e apostávamos tudo no helper X11 (`GAMESCOPE_EXTERNAL_OVERLAY`), que nenhuma das referências usa para isso.
+
+**Mudanças:**
+- **Caminho principal novo:** enquanto há boxes visíveis (e fora da configuração), o front segura o pedido de composição Notification e desenha as boxes; o input continua no jogo. Sem boxes, o pedido é liberado (nada de camada presa sobre o jogo).
+- **Segfault do helper auditado:** faltavam `argtypes` na maioria das funções X11 chamadas via ctypes — sem eles, XID (Window/Atom/Colormap/Font/região, `unsigned long`) e ponteiros passados como int do Python são convertidos para C int de 32 bits e truncados, receita de SIGSEGV. Agora todas as assinaturas são declaradas, retornos são validados, cada sub-etapa da janela emite STAGE (`window/colormap`, `window/create`, `window/properties`, `window/shape`, `window/gc`, `window/map`) e o `faulthandler` registra a linha de um eventual novo crash. Se ainda cair, a tela do automático mostra erro + etapa (ex.: `exit -11 @window/create: ... line N`), localizável por foto.
+- **Helper X11 vira reserva:** o front avisa o backend se achou o hook do Steam. Se não achou, o backend tenta o helper (Fase B) como antes; se o helper também falhar, Fase A com o motivo real na tela do automático (agora deixando claro que faltou a composição do Steam e qual foi o erro do helper). Com o hook presente, o helper nem sobe — sem boxes duplas e sem processo extra.
+- A tela do automático mostra a nova fase "Camada do Steam por cima do jogo (sem QAM)" quando o caminho principal está ativo.
+- Mantidos: boxes por item rentes às escritas, pausa/limpeza ao configurar áreas/guia, exibição sempre ligada, erro real exposto, baixo consumo (tradução só com palavras + cache).
+
 # 0.8.4
 
 Correções a partir do teste real da 0.8.3 no Legion Go S (Divinum): as traduções saíram separadas e corretas (JOGAR/OPÇÕES/EXTRAS/SAIR), mas a "Tela por cima do jogo" estava **Desligada** na configuração salva e, ao ligar, caiu na **Fase A com "(timeout)"** — o helper da Fase B não respondeu em 3 s e ninguém sabia por quê. As boxes também ficavam na tela durante a configuração das áreas/botões, e o automático chegou a ficar com Leituras 0/1 e Traduções 0.

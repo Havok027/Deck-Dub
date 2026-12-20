@@ -346,6 +346,16 @@ class Plugin:
         await asyncio.to_thread(self._overlay().set_config, bool(enabled), bool(helper))
         return self._overlay().view()
 
+    async def set_overlay_composition(self, available: bool) -> Dict[str, Any]:
+        """Front informa se achou o hook de composição do Steam (0.8.5).
+
+        Com o hook, as boxes são compostas por cima do jogo sem QAM pelo próprio
+        front; sem ele, o backend tenta o helper X11 como reserva."""
+        await asyncio.to_thread(self._overlay().set_composition, bool(available))
+        decky.logger.info(f"overlay: composição do Steam {'disponível' if available else 'NÃO encontrada'}; "
+                          f"fase {self._overlay().phase}")
+        return self._overlay().view()
+
     async def set_overlay_configuring(self, active: bool) -> Dict[str, Any]:
         """Telas de configuração (áreas/guia) pausam e limpam as boxes ao abrir e
         retomam ao fechar, com leitura forçada para republicar boxes frescas."""

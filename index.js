@@ -125,6 +125,7 @@ const setShortcut = callable("set_shortcut");
 const getOverlay = callable("get_overlay");
 callable("set_overlay");
 const setOverlayConfiguring = callable("set_overlay_configuring");
+const setOverlayComposition = callable("set_overlay_composition");
 const mangoStatus = callable("mango_status");
 const getInputCfg = callable("get_input_cfg");
 callable("set_input_action");
@@ -300,7 +301,8 @@ const PT = {
     ovl_sec: "Tela por cima do jogo",
     ovl_enable: "Mostrar tradução por cima do jogo",
     ovl_phase_off: "Aguardando a tradução automática",
-    ovl_phase_A: "Fase A (camada do Steam — só com o menu aberto)",
+    ovl_phase_ui: "Camada do Steam por cima do jogo (sem QAM)",
+    ovl_phase_A: "Fase A (sem composição do Steam — só com o menu aberto)",
     ovl_phase_B: "Fase B (camada do sistema — por cima do jogo)",
     ovl_hint: "Sempre ligada com a tradução automática: as boxes aparecem por cima do jogo, sem abrir o menu rápido.",
     mg_sec: "MangoHud (sem gastar tokens)",
@@ -310,7 +312,7 @@ const PT = {
     mg_none: "Nenhum log recente do MangoHud. Nas opções de inicialização do jogo, use:",
     mg_dir: "Crie a pasta antes com: mkdir -p /tmp/MangoHud",
     auto_boxes: "{n} box(es)",
-    ovl_phase_a_warn: "Atenção: assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando a camada do sistema de novo ({e}).",
+    ovl_phase_a_warn: "Atenção: o Steam não expôs a composição e a camada do sistema falhou ({e}); assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando de novo.",
     warn_fullscreen_disabled: "Região de tela cheia desativada: use Achar textos para criar boxes rentes às escritas.",
 };
 const EN = {
@@ -482,7 +484,8 @@ const EN = {
     ovl_sec: "Overlay on the game",
     ovl_enable: "Show translation over the game",
     ovl_phase_off: "Waiting for automatic translation",
-    ovl_phase_A: "Phase A (Steam layer — only with the menu open)",
+    ovl_phase_ui: "Steam layer over the game (no QAM needed)",
+    ovl_phase_A: "Phase A (no Steam composition — only with the menu open)",
     ovl_phase_B: "Phase B (system layer — over the game)",
     ovl_hint: "Always on with automatic translation: the boxes appear over the game, without opening the quick menu.",
     mg_sec: "MangoHud (no tokens used)",
@@ -492,7 +495,7 @@ const EN = {
     mg_none: "No recent MangoHud log. In the game's launch options, use:",
     mg_dir: "Create the folder first with: mkdir -p /tmp/MangoHud",
     auto_boxes: "{n} box(es)",
-    ovl_phase_a_warn: "Warning: like this the translation only appears with the quick menu (QAM) open. Retrying the system layer ({e}).",
+    ovl_phase_a_warn: "Warning: Steam did not expose composition and the system layer failed ({e}); like this the translation only appears with the quick menu (QAM) open. Retrying.",
     warn_fullscreen_disabled: "Full-screen region disabled: use Find text to create boxes tight around the writing.",
 };
 const ES = {
@@ -664,7 +667,8 @@ const ES = {
     ovl_sec: "Capa sobre el juego",
     ovl_enable: "Mostrar traducción sobre el juego",
     ovl_phase_off: "Esperando la traducción automática",
-    ovl_phase_A: "Fase A (capa de Steam — solo con el menú abierto)",
+    ovl_phase_ui: "Capa de Steam sobre el juego (sin QAM)",
+    ovl_phase_A: "Fase A (sin composición de Steam — solo con el menú abierto)",
     ovl_phase_B: "Fase B (capa del sistema — sobre el juego)",
     ovl_hint: "Siempre activa con la traducción automática: las cajas aparecen sobre el juego, sin abrir el menú rápido.",
     mg_sec: "MangoHud (sin gastar tokens)",
@@ -674,7 +678,7 @@ const ES = {
     mg_none: "Sin log reciente de MangoHud. En las opciones de inicio del juego, usa:",
     mg_dir: "Crea antes la carpeta con: mkdir -p /tmp/MangoHud",
     auto_boxes: "{n} caja(s)",
-    ovl_phase_a_warn: "Atención: así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando la capa del sistema ({e}).",
+    ovl_phase_a_warn: "Atención: Steam no expuso la composición y la capa del sistema falló ({e}); así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando.",
     warn_fullscreen_disabled: "Región de pantalla completa desactivada: usa Buscar textos para crear cajas ajustadas a la escritura.",
 };
 const TABLES = { pt: PT, en: EN, es: ES };
@@ -1061,7 +1065,7 @@ function AutoPage() {
             }),
             window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("ovl_sec")),
             window.SP_REACT.createElement("div", null, t(`ovl_phase_${ovl?.phase ?? "off"}`)),
-            ovl?.phase === "A" ? window.SP_REACT.createElement("div", null, t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })) : null,
+            ovl?.phase === "A" ? window.SP_REACT.createElement("div", null, t("ovl_phase_a_warn", { e: `${ovl.helper_error || "?"}${ovl.helper_stage ? ` @${ovl.helper_stage}` : ""}` })) : null,
             window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ovl_hint")),
             window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("mg_sec")),
             mg?.found ? (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
@@ -1532,8 +1536,70 @@ function OverlayPage() {
             window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("ovl_close")))));
 }
 
-/** Overlay Fase A: desenha a tradução sobre as áreas do regions.json. Só aparece com a tradução automática
- *  ligada e quando o helper (Fase B) não está ativo. Sem polling: atualiza pelo evento overlay_state. */
+/**
+ * Boxes traduzidas por cima do jogo.
+ *
+ * Desenhar na camada global não basta: sem pedir composição ao Steam, essa camada
+ * só é composta na tela quando a UI do Steam está visível (QAM/menu aberto) — foi
+ * o sintoma até a 0.8.4. O que faz as boxes aparecerem com o QAM fechado é manter
+ * um pedido de composição mínima no nível Notification enquanto há boxes: o
+ * Gamescope compõe a camada do Steam acima do jogo e o input continua no jogo.
+ * Mecanismo confirmado nas referências (Decky Translator e Gamu Translator usam o
+ * mesmo hook interno do Steam); implementação própria aqui.
+ *
+ * Se o hook não for encontrado (atualização do Steam pode renomeá-lo), avisamos o
+ * backend, que tenta o helper X11 como reserva e expõe o motivo na tela do
+ * automático.
+ */
+const COMPOSITION_NOTIFICATION = 1;
+function isCompositionHook(fn) {
+    if (typeof fn !== "function")
+        return false;
+    const src = Function.prototype.toString.call(fn);
+    return (src.includes("AddMinimumCompositionStateRequest") &&
+        src.includes("ChangeMinimumCompositionStateRequest") &&
+        src.includes("RemoveMinimumCompositionStateRequest") &&
+        !src.includes("m_mapCompositionStateRequests"));
+}
+function findCompositionHook() {
+    const ui = DFL;
+    try {
+        const findExport = ui.findModuleExport;
+        if (typeof findExport === "function") {
+            const found = findExport((e) => isCompositionHook(e));
+            if (isCompositionHook(found))
+                return found;
+        }
+        const findChild = ui.findModuleChild;
+        if (typeof findChild === "function") {
+            const found = findChild((m) => {
+                if (!m || typeof m !== "object")
+                    return undefined;
+                for (const prop of Object.keys(m)) {
+                    const fn = m[prop];
+                    if (isCompositionHook(fn))
+                        return fn;
+                }
+                return undefined;
+            });
+            if (isCompositionHook(found))
+                return found;
+        }
+    }
+    catch {
+        /* sem hook: o backend tenta o helper X11 e avisa na tela do automático */
+    }
+    return null;
+}
+const useComposition = findCompositionHook();
+/** Não desenha nada: só segura o pedido de composição enquanto montado. */
+function CompositionRequest() {
+    // useComposition é constante do módulo (hook do Steam ou null); a chamada é
+    // estável entre renders deste componente.
+    if (useComposition)
+        useComposition(COMPOSITION_NOTIFICATION);
+    return null;
+}
 function OverlayLayer() {
     const [v, setV] = SP_REACT.useState(null);
     SP_REACT.useEffect(() => {
@@ -1546,22 +1612,26 @@ function OverlayLayer() {
             }
         };
         addEventListener("overlay_state", on);
+        // Diz ao backend se o caminho principal (composição) existe neste Steam.
+        setOverlayComposition(useComposition !== null).catch(() => undefined);
         getOverlay().then(setV).catch(() => undefined);
         return () => removeEventListener("overlay_state", on);
     }, []);
-    if (!v || v.phase !== "A" || v.configuring || v.items.length === 0)
+    if (!v || v.phase === "off" || v.phase === "B" || v.configuring || v.items.length === 0)
         return null;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
-    return (window.SP_REACT.createElement("div", { style: { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 } }, v.items.map((it) => {
-        const [x, y, w, h] = it.rect;
-        return (window.SP_REACT.createElement("div", { key: it.id, style: {
-                position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
-                boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
-                textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.9)", color: "#fff", fontWeight: 700,
-                borderRadius: 3, lineHeight: 1.2, fontSize: fit(it.text, w * vw - 6, h * vh - 2),
-            } }, it.text));
-    })));
+    return (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+        useComposition ? window.SP_REACT.createElement(CompositionRequest, null) : null,
+        window.SP_REACT.createElement("div", { style: { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 } }, v.items.map((it) => {
+            const [x, y, w, h] = it.rect;
+            return (window.SP_REACT.createElement("div", { key: it.id, style: {
+                    position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+                    boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
+                    textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.9)", color: "#fff", fontWeight: 700,
+                    borderRadius: 3, lineHeight: 1.2, fontSize: fit(it.text, w * vw - 6, h * vh - 2),
+                } }, it.text));
+        }))));
 }
 
 const ROW$1 = { "flow-children": "horizontal" };

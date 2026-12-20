@@ -13,8 +13,18 @@ ninguém sabia em que etapa ele estava. Agora:
   que bloqueia não trava mais a subida inteira;
 - GAMESCOPE_NO_FOCUS=1 junto do GAMESCOPE_EXTERNAL_OVERLAY=1 (como o mangoapp), flags
   gravadas antes do map, e _NET_WM_WINDOW_OPACITY no máximo para a janela ser a escolhida
-  entre os external overlays."""
+  entre os external overlays.
+
+0.8.5 — no teste da 0.8.4 o helper morreu com exit -11 (SIGSEGV) no Legion Go S.
+Auditoria ctypes: faltavam argtypes na maioria das funções — sem eles, XID
+(Window/Atom/Colormap/Font/região, unsigned long) e ponteiros passados como int
+do Python são convertidos para C int de 32 bits e truncados. Agora todas as
+assinaturas são declaradas, retornos são validados, cada sub-etapa da janela emite
+STAGE e o faulthandler registra a linha de um eventual novo crash no stderr.
+Este helper virou reserva: o caminho principal é a composição do Steam no front
+(ver overlay.py), como fazem Decky Translator e Gamu Translator."""
 import ctypes
+import faulthandler
 import ctypes.util
 import glob
 import json
@@ -121,16 +131,46 @@ def load_libs():  # type: ignore[no-untyped-def]
             x11 = lib
         else:
             xfix = lib
-    x11.XOpenDisplay.restype = ctypes.c_void_p
-    x11.XCreateGC.restype = ctypes.c_void_p
-    x11.XLoadQueryFont.restype = ctypes.POINTER(XFontStruct)
-    x11.XInternAtom.restype = ctypes.c_ulong
-    x11.XCreateColormap.restype = ctypes.c_ulong
-    x11.XCreateWindow.restype = ctypes.c_ulong
-    x11.XDefaultRootWindow.restype = ctypes.c_ulong
-    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-    x11.XTextWidth.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-    xfix.XFixesCreateRegion.restype = ctypes.c_ulong
+    # Assinaturas completas de TODAS as funções usadas. Sem argtypes, o ctypes
+    # converte int do Python para C int (32 bits): Window/Atom/Colormap/Font/
+    # região são XID (unsigned long, 64 bits) e ponteiros idem — truncar qualquer
+    # um deles é receita de SIGSEGV (exit -11) no aparelho, como no teste da 0.8.4.
+    vp, ul, i, ui = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_uint
+    sig = {
+        "XOpenDisplay": (vp, [ctypes.c_char_p]),
+        "XCloseDisplay": (i, [vp]),
+        "XDefaultScreen": (i, [vp]),
+        "XDisplayWidth": (i, [vp, i]),
+        "XDisplayHeight": (i, [vp, i]),
+        "XDefaultRootWindow": (ul, [vp]),
+        "XMatchVisualInfo": (i, [vp, i, i, i, ctypes.POINTER(XVisualInfo)]),
+        "XLoadQueryFont": (ctypes.POINTER(XFontStruct), [vp, ctypes.c_char_p]),
+        "XCreateColormap": (ul, [vp, ul, vp, i]),
+        "XCreateWindow": (ul, [vp, ul, i, i, ui, ui, ui, i, ui, vp, ul,
+                               ctypes.POINTER(XSetWindowAttributes)]),
+        "XInternAtom": (ul, [vp, ctypes.c_char_p, i]),
+        "XChangeProperty": (i, [vp, ul, ul, ul, i, i, vp, i]),
+        "XCreateGC": (vp, [vp, ul, ul, vp]),
+        "XSetFont": (i, [vp, vp, ul]),
+        "XMapRaised": (i, [vp, ul]),
+        "XFlush": (i, [vp]),
+        "XClearWindow": (i, [vp, ul]),
+        "XSetForeground": (i, [vp, vp, ul]),
+        "XFillRectangle": (i, [vp, ul, vp, i, i, ui, ui]),
+        "XDrawString": (i, [vp, ul, vp, i, i, ctypes.c_char_p, i]),
+        "XTextWidth": (i, [ctypes.POINTER(XFontStruct), ctypes.c_char_p, i]),
+        "XConnectionNumber": (i, [vp]),
+        "XPending": (i, [vp]),
+        "XNextEvent": (i, [vp, vp]),
+        "XDestroyWindow": (i, [vp, ul]),
+    }
+    for name, (restype, argtypes) in sig.items():
+        fn = getattr(x11, name)
+        fn.restype, fn.argtypes = restype, argtypes
+    xfix.XFixesCreateRegion.restype = ul
+    xfix.XFixesCreateRegion.argtypes = [vp, vp, i]
+    xfix.XFixesSetWindowShapeRegion.restype = None
+    xfix.XFixesSetWindowShapeRegion.argtypes = [vp, ul, i, i, i, ul]
     return x11, xfix
 
 
@@ -218,6 +258,9 @@ def probe_main(argv: List[str]) -> int:
 
 
 def main() -> None:
+    # Se cair com SIGSEGV (exit -11, como na 0.8.4), o stderr capturado pelo pai
+    # traz a linha exata do helper onde morreu, em vez de silêncio.
+    faulthandler.enable(file=sys.stderr)
     started = time.monotonic()
     stage("libs")
     try:
@@ -244,24 +287,35 @@ def main() -> None:
             break
     if not font:
         fail("no_font", 3)
-    stage("window")
+    stage("window/colormap")
     cmap = x11.XCreateColormap(dpy, root, ctypes.c_void_p(vi.visual), 0)
+    if not cmap:
+        fail("no_colormap", 3)
     attrs = XSetWindowAttributes()
     attrs.background_pixel, attrs.border_pixel, attrs.override_redirect, attrs.colormap = 0, 0, 1, cmap
     attrs.event_mask = 1 << 15  # ExposureMask
     # CWBackPixel | CWBorderPixel | CWOverrideRedirect | CWEventMask | CWColormap
+    stage("window/create")
     win = x11.XCreateWindow(dpy, root, 0, 0, sw, sh, 0, 32, 1, ctypes.c_void_p(vi.visual),
                             (1 << 1) | (1 << 3) | (1 << 9) | (1 << 11) | (1 << 13), ctypes.byref(attrs))
+    if not win:
+        fail("no_window", 3)
+    stage("window/properties")
     # Flags antes do map: o Gamescope lê as propriedades quando a janela é mapeada.
     for prop, val in (("GAMESCOPE_EXTERNAL_OVERLAY", 1), ("GAMESCOPE_NO_FOCUS", 1),
                       ("_NET_WM_WINDOW_OPACITY", 0xFFFFFFFF)):
         atom = x11.XInternAtom(dpy, prop.encode(), 0)
         v = ctypes.c_ulong(val)
         x11.XChangeProperty(dpy, win, atom, 6, 32, 0, ctypes.byref(v), 1)  # 6 = XA_CARDINAL, 0 = PropModeReplace
+    stage("window/shape")
     region = xfix.XFixesCreateRegion(dpy, None, 0)
     xfix.XFixesSetWindowShapeRegion(dpy, win, 2, 0, 0, region)  # 2 = ShapeInput vazio: clique passa direto
+    stage("window/gc")
     gc = x11.XCreateGC(dpy, win, 0, None)
+    if not gc:
+        fail("no_gc", 3)
     x11.XSetFont(dpy, gc, font.contents.fid)
+    stage("window/map")
     x11.XMapRaised(dpy, win)
     x11.XFlush(dpy)
     print("READY", flush=True)
