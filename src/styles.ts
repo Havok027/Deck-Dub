@@ -89,6 +89,7 @@ export const CSS_ALL = `
 .px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .px-pill-on { background: linear-gradient(90deg, #1d9e57, #27c46b); }
 .px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
+.px-pill-wait { background: linear-gradient(90deg, #b07a1d, #d99a2b); }
 .px-qam-seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; }
 .px-qam-seg .px-own { height: auto !important; min-height: 48px !important; flex-direction: column;
   gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; margin: 0 !important;

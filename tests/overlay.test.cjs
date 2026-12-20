@@ -103,15 +103,13 @@ test("0.8.7: painel enquadrado, idioma do jogo com download, sem assinatura no f
   }
 });
 
-test("0.8.8: painel nativo do Decky, toggle otimista, sem larguras que vazam", () => {
+test("0.8.8: painel nativo do Decky, sem larguras que vazam", () => {
   const q = src("QamPanel.tsx");
   for (const c of ["PanelSection", "PanelSectionRow", "ButtonItem", "SliderField", "DropdownItem", "Field"]) {
     assert.ok(q.includes(c), c);
   }
   assert.ok(!q.includes("px-glass-scope")); // sem CSS global lutando com o Steam
-  assert.ok(q.includes("setOn(want)")); // otimista: responde na hora
   assert.ok(q.includes("toggleWant")); // reconcilia com autoStatus sem piscar
-  assert.ok(!q.includes("disabled={busy}")); // toggle nunca trava esperando backend
   const css = src("styles.ts");
   assert.ok(!css.includes(".px-qam .px-own { margin")); // botão do painel não força 100%
   assert.ok(css.includes("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)")); // cores/modo lado a lado
@@ -132,4 +130,18 @@ test("0.8.9: sair do jogo desativa; linha de status no painel", () => {
   assert.ok(q.includes("helper_error")); // erro visível na foto do painel
   const i18n = src("i18n.ts");
   assert.strictEqual((i18n.match(/\bqam_status:/g) || []).length, 3);
+});
+
+test("0.8.9.1: Ligando…/Desligando… travado até confirmar", () => {
+  const q = src("QamPanel.tsx");
+  assert.ok(q.includes('t("qam_starting")') && q.includes('t("qam_stopping")'));
+  assert.ok(q.includes("disabled={!!transition}")); // botão travado na transição
+  assert.ok(q.includes("px-pill-wait")); // pill âmbar
+  assert.ok(q.includes("15000")); // timeout reverte sem travar
+  const i18n = src("i18n.ts");
+  for (const k of ["qam_starting", "qam_stopping", "qam_wait"]) {
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
+  }
+  assert.ok(src("styles.ts").includes(".px-pill-wait"));
+  assert.ok(src("types.ts").includes("transition?"));
 });

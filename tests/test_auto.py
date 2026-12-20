@@ -220,8 +220,9 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(f.captures, 1)
 
     def test_only_enabled_regions_run_no_manual_mode(self):
-        # 0.8.3: sem modo manual; região ativada roda (mesmo se o perfil antigo dizia "manual").
+        # Manual: só regiões ativadas rodam. (Automático ignora regiões: 0.8.9.1.)
         f = Fake()
+        f.settings = {"mode": "manual"}
         f.regions = [dict(REGION), {**REGION, "id": "r2", "mode": "manual"}, {**REGION, "id": "r3", "enabled": False}]
         r = f.runner()
         r.wait = lambda s: None
@@ -386,7 +387,9 @@ class ModeTest(unittest.TestCase):
         self.assertEqual(regs[0]["interval"], 3.0)
         f.regions = [dict(REGION)]
         r.refresh_regions()
-        self.assertEqual(r._auto_regions()[0]["interval"], 3.0)  # tempo do painel manda
+        regs = r._auto_regions()
+        self.assertEqual([x["id"] for x in regs], ["auto-full"])  # 0.8.9.1: ignora regiões do Manual
+        self.assertEqual(regs[0]["interval"], 3.0)  # tempo do painel manda
 
     def test_manual_keeps_fixed_regions_and_intervals(self):
         f = Fake()
@@ -443,7 +446,7 @@ class ModeTest(unittest.TestCase):
         f.settings = {"mode": "auto", "capture_time": 4.0}
         r = f.runner()
         r.cycle(r._auto_regions()[0])
-        self.assertGreaterEqual(r.states["r1"]["next_at"] - f.t, 4.0)
+        self.assertGreaterEqual(r.states["auto-full"]["next_at"] - f.t, 4.0)
 
 
 class StopStuckTest(unittest.TestCase):
@@ -485,3 +488,43 @@ class StopStuckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransitionTest(unittest.TestCase):
+    """0.8.9.1: Ligando…/Desligando… — uma transição por vez, repetido ignorado."""
+
+    def test_repeated_transition_is_ignored_not_queued(self):
+        r = Fake().runner()
+        self.assertTrue(r.begin_transition("starting"))
+        self.assertFalse(r.begin_transition("starting"))  # apertar de novo: ignora
+        self.assertFalse(r.begin_transition("stopping"))  # nem alterna no meio
+        self.assertEqual(r.status()["transition"], "starting")
+        r.end_transition("stopping")  # fim de outra transição não limpa
+        self.assertEqual(r.transition, "starting")
+        r.end_transition("starting")
+        self.assertEqual(r.transition, "")
+        self.assertTrue(r.begin_transition("stopping"))
+
+
+class JournalTest(unittest.TestCase):
+    """0.8.9.1: diário de missões — parágrafo longo, score 0,5 e tela densa."""
+
+    def test_paragraph_with_periods_is_one_box(self):
+        lines = [
+            BOX("Sir Lionstone does not seem to have been returning to the city.", 0.55, 0.50, 0.95, 0.525),
+            BOX("He will have to enter Koinyx through the Windtorn Fields.", 0.55, 0.535, 0.95, 0.56),
+            BOX("Meet with Gynni in Clesseia to tell her what happened", 0.55, 0.57, 0.85, 0.595),
+        ]
+        boxes = auto.plan_boxes(lines, "auto-full")
+        self.assertEqual(len(boxes), 1)
+        self.assertIn("Sir Lionstone", boxes[0]["original"])
+        self.assertIn("Meet with Gynni", boxes[0]["original"])
+
+    def test_score_half_line_is_accepted(self):
+        boxes = auto.plan_boxes([BOX("The Knight and the Shield", 0.1, 0.1, 0.5, 0.13, score=0.5)], "r")
+        self.assertEqual(len(boxes), 1)
+
+    def test_dense_screen_keeps_more_than_twelve_boxes(self):
+        lines = [BOX(f"Quest entry number {i} here", 0.1, 0.02 + i * 0.045, 0.5, 0.045 + i * 0.045)
+                 for i in range(16)]
+        self.assertEqual(len(auto.plan_boxes(lines, "auto-full")), 16)

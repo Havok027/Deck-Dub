@@ -103,6 +103,17 @@ class GameExitedTest(unittest.TestCase):
             running = True
             key = "12345"
             stopped = False
+            transition = ""
+
+            def begin_transition(self, name):
+                if self.transition:
+                    return False
+                self.transition = name
+                return True
+
+            def end_transition(self, name=""):
+                if not name or self.transition == name:
+                    self.transition = ""
 
             def stop(self, wait_s=1.2):
                 self.running = False
@@ -147,3 +158,31 @@ class GameExitedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransitionGuardTest(unittest.TestCase):
+    """0.8.9.1: pedido repetido durante Ligando…/Desligando… é ignorado."""
+
+    def test_stop_during_transition_is_ignored(self):
+        async def scenario():
+            plugin = main.Plugin()
+            old_auto, old_ovl = main.Plugin._auto, main.Plugin._ovl
+
+            class FakeAuto:
+                running = True
+                key = "12345"
+                transition = "starting"
+
+            try:
+                main.Plugin._auto = FakeAuto()
+                r = await plugin.auto_stop()  # no meio do Ligando…: ignora
+                self.assertTrue(r["ignored"])
+                self.assertEqual(r["transition"], "starting")
+                r = await plugin.game_exited("12345")  # sair do jogo não se perde
+                self.assertTrue(r["pending"])
+                self.assertEqual(main.Plugin._exit_pending, "12345")
+            finally:
+                main.Plugin._auto, main.Plugin._ovl = old_auto, old_ovl
+                main.Plugin._exit_pending = ""
+
+        asyncio.run(scenario())

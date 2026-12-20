@@ -25,6 +25,10 @@ export default function QamPanel() {
   useQamPause();
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [on, setOn] = useState(false);
+  // Estado intermediário (0.8.9.1): LIGANDO…/DESLIGANDO… com o botão travado
+  // até o backend confirmar; sem isso parecia que o toque não pegava e o
+  // Mauro apertava 3x.
+  const [transition, setTransition] = useState<"" | "starting" | "stopping">("");
   const [version, setVersion] = useState("");
   const [dlBusy, setDlBusy] = useState(false);
   const [ocr, setOcr] = useState<OcrStatus | null>(null);
@@ -32,8 +36,6 @@ export default function QamPanel() {
   const [msg, setMsg] = useState("");
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Toggle otimista (0.8.8): o botão responde na hora; o poll só reconcilia
-  // depois que o backend confirma (ou o prazo passa), nunca no meio do caminho.
   const toggleAt = useRef(0);
   const toggleWant = useRef<boolean | null>(null);
 
@@ -44,15 +46,51 @@ export default function QamPanel() {
     const poll = () => autoStatus().then((s) => {
       setStatus(s);
       const running = !!s.running;
-      if (toggleWant.current !== null && running !== toggleWant.current
-          && Date.now() - toggleAt.current < 8000) return; // ainda confirmando
-      toggleWant.current = null;
-      setOn(running);
+      if (toggleWant.current !== null) {
+        if (running === toggleWant.current && !s.transition) {
+          // Backend confirmou: sai do intermediário para o valor final.
+          toggleWant.current = null;
+          setTransition("");
+          setOn(running);
+        } else if (Date.now() - toggleAt.current > 15000) {
+          // Timeout: volta ao estado real e avisa, sem travar o botão.
+          toggleWant.current = null;
+          setTransition("");
+          setOn(running);
+          setMsg(te("unknown"));
+        }
+        return; // durante a transição o poll não desfaz o LIGANDO…/DESLIGANDO…
+      }
+      if (s.transition) setTransition(s.transition);
+      else { setTransition(""); setOn(running); }
     }).catch(() => undefined);
     void poll();
     const id = setInterval(poll, 3000);
     return () => clearInterval(id);
   }, []);
+
+  // Durante Ligando…/Desligando… confirma rápido (poll de 3 s faria o
+  // intermediário durar mais que a transição de verdade).
+  useEffect(() => {
+    if (!transition) return;
+    const id = setInterval(() => {
+      autoStatus().then((s) => {
+        setStatus(s);
+        const running = !!s.running;
+        if (toggleWant.current !== null && running === toggleWant.current && !s.transition) {
+          toggleWant.current = null;
+          setTransition("");
+          setOn(running);
+        } else if (toggleWant.current !== null && Date.now() - toggleAt.current > 15000) {
+          toggleWant.current = null;
+          setTransition("");
+          setOn(running);
+          setMsg(te("unknown"));
+        }
+      }).catch(() => undefined);
+    }, 700);
+    return () => clearInterval(id);
+  }, [transition]);
 
   const downloading = ocr?.download.running ?? false;
   useEffect(() => {
@@ -76,25 +114,31 @@ export default function QamPanel() {
   };
 
   const toggle = async () => {
+    if (transition) return; // travado durante Ligando…/Desligando…
     const want = !on;
-    setOn(want); // otimista: responde na hora, sem esperar o backend
+    setTransition(want ? "starting" : "stopping"); // intermediário imediato
     setMsg("");
     toggleAt.current = Date.now();
     toggleWant.current = want;
     try {
       if (!want) {
-        await autoStop();
+        const r = await autoStop();
+        if (!r.ok) throw new Error(r.transition ?? "stop");
       } else {
         const app = (Router as any)?.MainRunningApp;
         const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
         if (!r.ok) {
           toggleWant.current = null;
+          setTransition("");
           setOn(false);
           setMsg(te(r.error));
         }
       }
+      // Sucesso aqui ainda não é o valor final: quem confirma é o poll do
+      // autoStatus (running == desejado, sem transição no backend).
     } catch {
       toggleWant.current = null;
+      setTransition("");
       setOn(!want);
       setMsg(te("unknown"));
     }
@@ -142,10 +186,15 @@ export default function QamPanel() {
             layout="below"
             bottomSeparator="none"
             label={t("qam_active")}
-            description={on ? t("qam_press_off") : t("qam_press_on")}
+            description={transition ? t("qam_wait") : on ? t("qam_press_off") : t("qam_press_on")}
+            disabled={!!transition}
             onClick={() => void toggle()}
           >
-            <span className={`px-pill ${on ? "px-pill-on" : "px-pill-off"}`}>{on ? t("qam_on") : t("qam_off")}</span>
+            <span className={`px-pill ${transition ? "px-pill-wait" : on ? "px-pill-on" : "px-pill-off"}`}>
+              {transition === "starting" ? t("qam_starting")
+                : transition === "stopping" ? t("qam_stopping")
+                : on ? t("qam_on") : t("qam_off")}
+            </span>
           </ButtonItem>
         </PanelSectionRow>
         {msg && (
@@ -153,7 +202,7 @@ export default function QamPanel() {
             <div className="px-qam-msg">{msg}</div>
           </PanelSectionRow>
         )}
-        {on && status && (
+        {(on || transition) && status && (
           // Linha discreta de diagnóstico (0.8.9): fase, leituras, boxes e
           // erro — dá para fotografar o painel em vez de caçar log.
           <PanelSectionRow>

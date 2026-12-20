@@ -172,6 +172,7 @@ export interface AutoRegionStatus {
 
 export interface AutoStatus {
   running: boolean;
+  transition?: "" | "starting" | "stopping";
   paused: string;
   mode?: "manual" | "auto";
   capture_time?: number;
