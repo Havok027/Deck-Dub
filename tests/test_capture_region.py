@@ -37,7 +37,7 @@ def runner(tmp, fail_targets=(), log=None):
         if cmd[0] == "pw-dump":
             return 0, PW_DUMP, ""
         if cmd[0] == "gst-launch-1.0":
-            tgt = cmd[3]
+            tgt = [c for c in cmd if c.startswith(("path=", "target-object="))][0]
             if tgt in fail_targets:
                 return 1, "", "no target"
             loc = [c for c in cmd if c.startswith("location=")][0][9:]

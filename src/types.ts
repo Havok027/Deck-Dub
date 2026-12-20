@@ -184,6 +184,7 @@ export interface ScreenResult {
   w?: number;
   h?: number;
   frame?: string | null;
+  frame_error?: string;
   items?: ScreenItem[];
   skipped?: number;
   ms?: number;

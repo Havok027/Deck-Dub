@@ -41,12 +41,12 @@ def fake_run(tmp, fail_targets=(), have_png=True, node=True):
         if cmd[0] == "gst-launch-1.0":
             if "filesrc" in cmd:  # miniatura: falha de propósito para cair no arquivo original
                 return 1, "", "sem decodebin"
-            tgt = cmd[3]
+            tgt = [c for c in cmd if c.startswith(("path=", "target-object="))][0]
             if tgt in fail_targets:
                 return 1, "", "no target"
             loc = [c for c in cmd if c.startswith("location=")][0][9:]
             with open(loc, "wb") as fh:
-                fh.write(png_bytes(64, 32))
+                fh.write(png_bytes(128, 64))
             return 0, "", ""
         raise AssertionError(cmd)
 
@@ -63,15 +63,15 @@ class CaptureTest(unittest.TestCase):
     def test_image_size_png(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "a.png")
-            open(p, "wb").write(png_bytes(64, 32))
-            self.assertEqual(cap.image_size(p), (64, 32))
+            open(p, "wb").write(png_bytes(128, 64))
+            self.assertEqual(cap.image_size(p), (128, 64))
             self.assertEqual(cap.image_size(os.path.join(d, "nada")), (0, 0))
 
     def test_capture_ok_first_target(self):
         with tempfile.TemporaryDirectory() as d:
             r = cap.capture_frame(d, fake_run(d), lambda x: "/usr/bin/" + x)
             self.assertTrue(r["ok"])
-            self.assertEqual((r["w"], r["h"], r["method"]), (64, 32, "path=57 pngenc"))
+            self.assertEqual((r["w"], r["h"], r["method"]), (128, 64, "path=57 pngenc"))
 
     def test_capture_falls_to_next_target(self):
         with tempfile.TemporaryDirectory() as d:
@@ -94,6 +94,36 @@ class CaptureTest(unittest.TestCase):
             r = cap.capture_frame(d, fake_run(d, fail_targets=("path=57", "target-object=1234", "target-object=gamescope")), lambda x: "/x")
             self.assertEqual(r["error"], "gst_failed")
 
+    def test_small_frames_are_retried_then_best_is_used(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = fake_run(d)
+
+            def run(cmd, timeout):
+                if cmd[0] == "gst-launch-1.0" and "filesrc" not in cmd:
+                    loc = [c for c in cmd if c.startswith("location=")][0][9:]
+                    with open(loc, "wb") as fh:
+                        fh.write(png_bytes(40, 20))  # ~2,4 KB: acima de 1 KB, abaixo do mínimo da foto inteira
+                    return 0, "", ""
+                return base(cmd, timeout)
+
+            old = cap.time.sleep
+            cap.time.sleep = lambda s: None
+            try:
+                r = cap.capture_frame(d, run, lambda x: "/x")
+            finally:
+                cap.time.sleep = old
+            self.assertTrue(r["ok"] and r.get("weak"))
+            self.assertTrue(os.path.isfile(r["file"]))
+
+    def test_capture_command_uses_snapshot_and_buffers(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = fake_run(d)
+            cap.capture_frame(d, run, lambda x: "/x")
+            cmd = [c for c in run.calls if c[0] == "gst-launch-1.0"][0]
+            self.assertIn("snapshot=true", cmd)
+            self.assertIn("num-buffers=5", cmd)
+            self.assertIn("-e", cmd)
+
     def test_diagnose(self):
         ids = {c["id"]: c for c in cap.diagnose(fake_run(None), lambda x: "/usr/bin/" + x)}
         self.assertTrue(ids["gst"]["ok"] and ids["node"]["ok"] and ids["pngenc"]["ok"] and ids["gamescope"]["ok"])
@@ -103,7 +133,7 @@ class CaptureTest(unittest.TestCase):
     def test_preview_falls_back_to_original_when_small(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "capture.png")
-            open(p, "wb").write(png_bytes(64, 32))
+            open(p, "wb").write(png_bytes(128, 64))
             url = cap.preview_data_url(p, fake_run(d))
             self.assertTrue(url.startswith("data:image/png;base64,"))
             self.assertIsNone(cap.preview_data_url(p, fake_run(d), max_raw=10))
@@ -111,3 +141,21 @@ class CaptureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_preview_retries_with_explicit_decoder(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "capture.png")
+            open(p, "wb").write(png_bytes(128, 64))
+            seen = []
+
+            def run(cmd, timeout):
+                seen.append(cmd)
+                if "pngdec" in cmd:
+                    loc = [c for c in cmd if c.startswith("location=") and c.endswith(".jpg")][0][9:]
+                    open(loc, "wb").write(b"\xff\xd8" + b"x" * 900)
+                    return 0, "", ""
+                return 1, "", "decodebin falhou"
+
+            url = cap.preview_data_url(p, run)
+            self.assertTrue(url.startswith("data:image/jpeg;base64,"))
+            self.assertEqual(len(seen), 2)

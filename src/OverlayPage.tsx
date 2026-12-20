@@ -62,9 +62,19 @@ export default function OverlayPage() {
             );
           })}
         </div>
+      ) : res?.ok ? (
+        <div style={{ position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px 70px", color: "#fff" }}>
+          <div style={{ fontSize: 16, marginBottom: 12, textAlign: "center" }}>{t("ovl_nopic")}</div>
+          {items.map((it) => (
+            <div key={it.id} style={{ margin: "0 auto 10px", maxWidth: 900, fontSize: 20, lineHeight: 1.3 }}>
+              <div style={{ opacity: 0.55, fontSize: 13 }}>{it.original}</div>
+              <div style={{ fontWeight: 700 }}>{it.text}</div>
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="px-ovl-msg">
-          {res === null ? "…" : res.ok ? t("ovl_nopic") : res.error === "no_screen" ? t("ovl_none") : te(res.error)}
+          {res === null ? "…" : res.error === "no_screen" ? t("ovl_none") : te(res.error)}
         </div>
       )}
       {res?.ok && items.length === 0 && <div className="px-ovl-msg" style={{ top: "auto", bottom: 70 }}>{t("scr_empty")}</div>}
