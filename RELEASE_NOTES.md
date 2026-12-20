@@ -1,3 +1,16 @@
+# 0.8.6
+
+Painel único no QAM e boxes legíveis, a partir do teste real da 0.8.5 no Legion Go S (Divinum) e da foto de referência do painel aprovada pelo Mauro.
+
+**Teste da 0.8.5:** funcionou — Leituras 14, 4 boxes do cache e as traduções se sobrepuseram aos botões do jogo sem o QAM. Quem desenhou foi a **Fase B** (helper X11, já sem o segfault), não a camada `ui`. Problemas restantes: boxes bem pequenas, sem fundo e difíceis de ler; e exibidas também com o QAM aberto, sobrepondo as configurações.
+
+**Mudanças:**
+- **Painel único no QAM** igual à referência: topo "Deck-Dub" com versão/autor e badge de atalho LB+R3; botão Tradutor Ativo com pill verde LIGADO / vermelho DESLIGADO; MODO DE TRADUÇÃO Manual (Legendas fixas, com acesso a Ajustar áreas) / Automático (Legendas ao vivo) com slider de Tempo de captura ("Menos atraso ↔ Mais bateria", padrão 1,5 s equilibrado); AJUSTE DAS LEGENDAS com opacidade do fundo (padrão 85%), tamanho do texto (padrão 16px, Pequeno/Médio/Grande), cor do texto Branco/Amarelo (padrão Amarelo) e margem da caixa (padrão 12px); CONFIGURAÇÃO com Configurar Chave API (Gemini / OpenRouter). Itens técnicos (diagnóstico, leituras, fase, OCR, atalho) saíram do fluxo principal e continuam nas sub-rotas existentes.
+- **Boxes ocultas com o QAM aberto:** o front avisa o backend ao montar/desmontar o painel e as páginas do plugin (sem `alwaysRender`, o Decky desmonta o conteúdo ao fechar o QAM). Com a UI na frente, as boxes somem nas duas camadas (React e helper) e as checagens pausam — nada de capturar/traduzir a própria tela de configurações. Ao fechar, as boxes voltam com leitura nova. Limitação conhecida: abrir o QAM em outra aba/plugin não é detectado por esse sinal.
+- **Estilo nas duas camadas:** opacidade/cor/tamanho/margem valem para as boxes React e para o helper X11. Tamanho e margem são px na escala lógica de 1280 e escalados para a resolução real (16px viram 24px em 1920 de largura — era a fonte fixa pequena da 0.8.5). Fundo preto com a opacidade configurada (alfa pré-multiplicado no helper), caixa cresce para a tradução caber sem cortar e nunca sai da tela (clamp nas bordas).
+- **Modos:** Manual usa as regiões fixas salvas, cada uma com seu intervalo. Automático adapta as boxes a cada tela com o tempo de captura do painel (0,5–5 s: maior = menos checagens/consumo, menor = menos atraso); sem nenhuma área marcada, lê a tela inteira. Economia mantida: gating OCR (só traduz se achar palavras), cache em disco, limite de 30 traduções/min, pausa em bateria baixa e leitura local do log do MangoHud — ajustes da UI não geram chamadas de tradução.
+- **Não testado no aparelho:** o painel novo, a ocultação ao abrir/fechar o QAM (sinal de montar/desmontar), o tamanho/opacidade reais das boxes da Fase B e o modo automático de tela cheia precisam do teste no Legion Go S.
+
 # 0.8.5
 
 Correção a partir do teste real da 0.8.4 no Legion Go S (Divinum) e da comparação com os dois plugins de referência que o Mauro enviou (Decky Translator 0.9.1 e Gamu Translator 0.6.0).

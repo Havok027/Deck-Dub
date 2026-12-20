@@ -43,6 +43,30 @@ MAX_TEXT = 400
 RETRY_MIN_S = 5.0
 RETRY_MAX_S = 60.0
 
+# 0.8.6 — estilo das boxes ajustável no painel do QAM (padrões da foto de
+# referência). Vale para as duas camadas: React (front) e helper X11 (Fase B).
+DEFAULT_STYLE: Dict[str, Any] = {"opacity": 85, "text_size": 16, "text_color": "yellow", "margin": 12}
+
+
+def clean_style(raw: Any) -> Dict[str, Any]:
+    """Estilo válido a partir de qualquer entrada (settings ou payload)."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    def num(key: str, lo: float, hi: float) -> int:
+        try:
+            return int(round(max(lo, min(hi, float(raw.get(key, DEFAULT_STYLE[key]))))))
+        except (TypeError, ValueError):
+            return int(DEFAULT_STYLE[key])
+
+    return {"opacity": num("opacity", 0, 100), "text_size": num("text_size", 12, 28),
+            "text_color": raw.get("text_color") if raw.get("text_color") in ("white", "yellow") else "yellow",
+            "margin": num("margin", 0, 24)}
+
+
+def style_from_settings(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    return clean_style({"opacity": cfg.get("box_opacity"), "text_size": cfg.get("box_text_size"),
+                        "text_color": cfg.get("box_text_color"), "margin": cfg.get("box_margin")})
+
 
 class OverlayState:
     """Boxes traduzidas atuais, por região. Só guarda texto e rect (nenhuma imagem)."""
@@ -233,12 +257,14 @@ class Helper:
             self._kill()
             return False
 
-    def send(self, items: List[Dict[str, Any]]) -> bool:
+    def send(self, items: List[Dict[str, Any]], style: Optional[Dict[str, Any]] = None) -> bool:
         with self._lock:
             if not self.running or not self.proc or not self.proc.stdin:
                 return False
             try:
-                self.proc.stdin.write(json.dumps({"items": [{"rect": i["rect"], "text": i["text"]} for i in items]}, ensure_ascii=False) + "\n")
+                payload = {"items": [{"rect": i["rect"], "text": i["text"]} for i in items],
+                           "style": clean_style(style)}
+                self.proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
                 self.proc.stdin.flush()
                 return True
             except (OSError, ValueError):
@@ -284,6 +310,12 @@ class OverlayController:
         # ele avisar que não achou, caímos para o helper sem perder as boxes.
         self.composition: Optional[bool] = None
         self._configuring = 0  # telas de configuração abertas (contador: guia -> editor)
+        # 0.8.6: painel/páginas do plugin abertos (QAM). Sem alwaysRender, o Decky
+        # monta o conteúdo ao abrir o QAM e desmonta ao fechar — o front avisa nos
+        # dois momentos e as boxes somem enquanto a UI do plugin estiver na frente
+        # (no teste da 0.8.5 elas vazavam sobre as configurações).
+        self._qam = 0
+        self.style: Dict[str, Any] = dict(DEFAULT_STYLE)
         self._retry_at = 0.0
         self._retry_wait = RETRY_MIN_S
 
@@ -316,6 +348,40 @@ class OverlayController:
     def configuring(self) -> bool:
         return self._configuring > 0
 
+    @property
+    def qam_open(self) -> bool:
+        return self._qam > 0
+
+    @property
+    def hidden(self) -> bool:
+        """Boxes ocultas: configurando áreas/guia ou com a UI do plugin aberta."""
+        return self.configuring or self.qam_open
+
+    def set_style(self, style: Dict[str, Any]) -> Dict[str, Any]:
+        """Novo estilo das boxes (painel do QAM): redesenha já, sem retraduzir."""
+        self.style = clean_style(style)
+        if self.auto and not self.hidden:
+            self.push()
+        return self.style
+
+    def set_qam(self, open_: bool) -> bool:
+        """UI do plugin abriu/fechou (painel do QAM ou página do plugin).
+
+        Contador, como o de configuração: navegar do painel para uma página não
+        mostra as boxes no meio do caminho. Ao fechar de vez, push() redesenha as
+        boxes guardadas; o main força uma leitura nova para o caso de a cena ter
+        mudado com o QAM aberto."""
+        before = self._qam
+        if open_:
+            self._qam += 1
+            if before == 0 and self.phase == "B":
+                self.helper.send([], self.style)  # limpa a janela do helper já
+        else:
+            self._qam = max(0, self._qam - 1)
+        if (before == 0) != (self._qam == 0):
+            self.push()
+        return self.qam_open
+
     def set_configuring(self, active: bool) -> bool:
         """Pausa/limpa as boxes enquanto o usuário configura áreas/botões (editor/guia).
 
@@ -326,7 +392,7 @@ class OverlayController:
         if active:
             self._configuring += 1
             if before == 0 and self.phase == "B":
-                self.helper.send([])  # limpa a janela do helper já
+                self.helper.send([], self.style)  # limpa a janela do helper já
         else:
             self._configuring = max(0, self._configuring - 1)
         if (before == 0) != (self._configuring == 0):
@@ -363,7 +429,7 @@ class OverlayController:
         Sem hook, o front sozinho só aparece com o QAM aberto: tentamos o helper
         X11. Com hook, paramos o helper e o front assume — nada de boxes duplas."""
         self.composition = bool(available)
-        if self.auto and not self.configuring:
+        if self.auto and not self.hidden:
             if self.composition and self.phase != "ui":
                 self.helper.stop()
                 self.phase = "ui"
@@ -374,7 +440,7 @@ class OverlayController:
         return self.composition
 
     def _maybe_retry_helper(self) -> None:
-        if self.auto and not self.configuring and self.phase == "A" and self.now() >= self._retry_at:
+        if self.auto and not self.hidden and self.phase == "A" and self.now() >= self._retry_at:
             self._try_helper()
 
     def on_auto_start(self, regions: List[Dict[str, Any]]) -> None:
@@ -407,7 +473,7 @@ class OverlayController:
             changed = self.state.clear(rid)
         else:
             return
-        if self.configuring:
+        if self.hidden:
             return  # guarda o estado, mas nada é desenhado sobre a tela de configuração
         before = self.phase
         self._maybe_retry_helper()
@@ -415,26 +481,26 @@ class OverlayController:
             self.push()
 
     def push(self) -> None:
-        if self.configuring:
+        if self.hidden:
             if self.phase == "B":
-                self.helper.send([])
+                self.helper.send([], self.style)
             self.emit("overlay_state", self.view([]))
             return
         self._maybe_retry_helper()
         items = self.state.items()
-        if self.phase == "B" and not self.helper.send(items):
+        if self.phase == "B" and not self.helper.send(items, self.style):
             # Helper caiu: tenta subir de novo já; se não der, Fase A temporária com retry.
-            if not self._try_helper() or not self.helper.send(items):
+            if not self._try_helper() or not self.helper.send(items, self.style):
                 self.phase = "A"
                 self._retry_at = self.now() + self._retry_wait
         self.emit("overlay_state", self.view(items))
 
     def view(self, items: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         items = self.state.items() if items is None else items
-        shown = items if self.phase in ("ui", "A") and not self.configuring else []
+        shown = items if self.phase in ("ui", "A") and not self.hidden else []
         return {"phase": self.phase, "auto": self.auto, "items": shown,
-                "visible_without_qam": self.phase in ("ui", "B") and not self.configuring,
+                "visible_without_qam": self.phase in ("ui", "B") and not self.hidden,
                 "composition": self.composition,
-                "configuring": self.configuring,
+                "configuring": self.configuring, "qam_open": self.qam_open, "style": dict(self.style),
                 "helper_error": self.helper.error,
                 "helper_stage": getattr(self.helper, "stage", ""), **self.config()}

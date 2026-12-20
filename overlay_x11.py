@@ -66,6 +66,54 @@ def to_px(rect: List[float], sw: int, sh: int) -> Tuple[int, int, int, int]:
     return int(x * sw), int(y * sh), max(1, int(w * sw)), max(1, int(h * sh))
 
 
+# 0.8.6 — estilo das boxes vindo do painel do QAM (mesmos padrões do overlay.py).
+# O tamanho/margem são px na escala lógica de 1280 de largura (UI do Steam); aqui
+# são escalados para a resolução real, senão a letra fica minúscula no Legion Go S
+# (foi o que se viu no teste da 0.8.5: fonte fixa de 16/20 px em 1920x1200).
+DEFAULT_STYLE: Dict[str, Any] = {"opacity": 85, "text_size": 16, "text_color": "yellow", "margin": 12}
+TEXT_RGB = {"white": 0xFFFFFF, "yellow": 0xFFD94D}
+
+
+def clean_style(raw: Any) -> Dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+
+    def num(key: str, lo: float, hi: float) -> int:
+        try:
+            return int(round(max(lo, min(hi, float(raw.get(key, DEFAULT_STYLE[key]))))))
+        except (TypeError, ValueError):
+            return int(DEFAULT_STYLE[key])
+
+    return {"opacity": num("opacity", 0, 100), "text_size": num("text_size", 12, 28),
+            "text_color": raw.get("text_color") if raw.get("text_color") in TEXT_RGB else "yellow",
+            "margin": num("margin", 0, 24)}
+
+
+def scale_px(px: float, sw: int) -> int:
+    """px lógicos (1280 de largura) -> px reais da tela."""
+    return max(1, int(round(px * sw / 1280.0)))
+
+
+def premult_argb(rgb: int, opacity_pct: int) -> int:
+    """ARGB pré-multiplicado (visual de 32 bits): alfa da opacidade, cor escalada."""
+    a = max(0, min(255, int(round(255 * opacity_pct / 100.0))))
+    r, g, b = (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF
+    return (a << 24) | ((r * a // 255) << 16) | ((g * a // 255) << 8) | (b * a // 255)
+
+
+def box_rect(rect: List[float], sw: int, sh: int, margin: int,
+             text_w: int, text_h: int) -> Tuple[int, int, int, int]:
+    """Caixa desenhada: cobre o rect do texto original, cresce para caber a
+    tradução com a margem configurada e nunca sai da tela (clamp nas bordas)."""
+    x, y, w, h = to_px(rect, sw, sh)
+    bw = min(sw - 8, max(w + 2 * margin, text_w + 2 * margin))
+    bh = min(sh - 8, max(h + margin, text_h + margin))
+    bx = int(round(x + w / 2 - bw / 2))
+    by = int(round(y + h / 2 - bh / 2))
+    bx = max(4, min(bx, sw - bw - 4))
+    by = max(4, min(by, sh - bh - 4))
+    return bx, by, max(1, bw), max(1, bh)
+
+
 def fail(msg: str, code: int) -> None:
     print(f"ERR {msg}", flush=True)
     sys.exit(code)
@@ -145,6 +193,7 @@ def load_libs():  # type: ignore[no-untyped-def]
         "XDefaultRootWindow": (ul, [vp]),
         "XMatchVisualInfo": (i, [vp, i, i, i, ctypes.POINTER(XVisualInfo)]),
         "XLoadQueryFont": (ctypes.POINTER(XFontStruct), [vp, ctypes.c_char_p]),
+        "XFreeFont": (i, [vp, ctypes.POINTER(XFontStruct)]),
         "XCreateColormap": (ul, [vp, ul, vp, i]),
         "XCreateWindow": (ul, [vp, ul, i, i, ui, ui, ui, i, ui, vp, ul,
                                ctypes.POINTER(XSetWindowAttributes)]),
@@ -280,11 +329,27 @@ def main() -> None:
     if not x11.XMatchVisualInfo(dpy, screen, 32, 4, ctypes.byref(vi)):  # 4 = TrueColor
         fail("no_argb_visual", 3)
     stage("font")
-    font = None
-    for pat in (b"-*-fixed-medium-r-*-*-20-*-*-*-*-*-*-*", b"-*-fixed-medium-r-*-*-16-*-*-*-*-*-*-*", b"fixed"):
-        font = x11.XLoadQueryFont(dpy, pat)
+    fonts: Dict[int, Any] = {}
+
+    def load_font(px: int):  # type: ignore[no-untyped-def]
+        """Fonte no tamanho pedido (cache por tamanho); cai para tamanhos próximos
+        e por fim para a "fixed" do servidor."""
+        if px in fonts:
+            return fonts[px]
+        font = None
+        for cand in (px, px - 2, px + 2, px - 4, 20, 16):
+            if cand < 8:
+                continue
+            font = x11.XLoadQueryFont(dpy, f"-*-fixed-medium-r-*-*-{cand}-*-*-*-*-*-*-*".encode())
+            if font:
+                break
+        if not font:
+            font = x11.XLoadQueryFont(dpy, b"fixed")
         if font:
-            break
+            fonts[px] = font
+        return font
+
+    font = load_font(scale_px(DEFAULT_STYLE["text_size"], sw))
     if not font:
         fail("no_font", 3)
     stage("window/colormap")
@@ -321,25 +386,38 @@ def main() -> None:
     print("READY", flush=True)
 
     items: List[Any] = []
-    ascent, descent = font.contents.ascent, font.contents.descent
-    line_h = ascent + descent + 2
-
-    def width_of(s: str) -> int:
-        b = s.encode("latin-1", "replace")
-        return int(x11.XTextWidth(font, b, len(b)))
+    style: Dict[str, Any] = dict(DEFAULT_STYLE)
 
     def draw() -> None:
         x11.XClearWindow(dpy, win)
+        cur = load_font(scale_px(style["text_size"], sw)) or font
+        ascent, descent = cur.contents.ascent, cur.contents.descent
+        line_h = ascent + descent + 2
+        margin = scale_px(style["margin"], sw)
+        x11.XSetFont(dpy, gc, cur.contents.fid)
+
+        def width_of(t: str) -> int:
+            b = t.encode("latin-1", "replace")
+            return int(x11.XTextWidth(cur, b, len(b)))
+
         for it in items:
-            x, y, w, h = to_px(it["rect"], sw, sh)
-            x11.XSetForeground(dpy, gc, ctypes.c_ulong(0xE80E101E))  # ARGB pré-multiplicado: fundo escuro quase opaco
-            x11.XFillRectangle(dpy, win, gc, x, y, w, h)
-            lines = wrap(str(it["text"]), max(1, w - 8), width_of)[: max(1, h // line_h)]
-            x11.XSetForeground(dpy, gc, ctypes.c_ulong(0xFFFFFFFF))
-            ty = y + max(0, (h - len(lines) * line_h) // 2) + ascent + 1
+            text = str(it["text"])
+            _, _, w, _ = to_px(it["rect"], sw, sh)
+            # A caixa cresce para a tradução caber (sem cortar) até o limite da tela.
+            max_text_w = max(24, min(sw - 8 - 2 * margin, max(w, width_of(text))))
+            lines = wrap(text, max_text_w, width_of) or [text]
+            text_w = max(width_of(ln) for ln in lines)
+            bx, by, bw, bh = box_rect(it["rect"], sw, sh, margin, text_w, len(lines) * line_h)
+            if style["opacity"] > 0:
+                # Fundo preto com a opacidade configurada (ARGB pré-multiplicado;
+                # o visual de 32 bits compõe o alfa sobre o jogo).
+                x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(0x000000, style["opacity"])))
+                x11.XFillRectangle(dpy, win, gc, bx, by, bw, bh)
+            x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(TEXT_RGB[style["text_color"]], 100)))
+            ty = by + max(0, (bh - len(lines) * line_h) // 2) + ascent + 1
             for ln in lines:
                 b = ln.encode("latin-1", "replace")
-                x11.XDrawString(dpy, win, gc, x + max(2, (w - width_of(ln)) // 2), ty, b, len(b))
+                x11.XDrawString(dpy, win, gc, bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
                 ty += line_h
         x11.XFlush(dpy)
 
@@ -352,7 +430,9 @@ def main() -> None:
             if not line:
                 break
             try:
-                items = json.loads(line).get("items", [])
+                payload = json.loads(line)
+                items = payload.get("items", [])
+                style = clean_style(payload.get("style"))
             except ValueError:
                 continue
             draw()
@@ -360,6 +440,8 @@ def main() -> None:
             x11.XNextEvent(dpy, ev)
             if int.from_bytes(ev.raw[:4], "little") == 12:  # Expose
                 draw()
+    for f in fonts.values():
+        x11.XFreeFont(dpy, f)
     x11.XDestroyWindow(dpy, win)
     x11.XCloseDisplay(dpy)
 

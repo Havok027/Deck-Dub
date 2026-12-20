@@ -15,12 +15,12 @@ _VENDOR = os.path.join(_HERE, "py_modules", "vendor")
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
-from auto import AutoRunner, Deps, TranslationCache, read_battery  # noqa: E402
+from auto import FULL_REGION, AutoRunner, Deps, TranslationCache, clean_mode_settings, read_battery  # noqa: E402
 from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
 from inputdev import InputWatcher, clean_codes  # noqa: E402
 from mango import discover as mango_discover  # noqa: E402
 from ocr import OcrManager  # noqa: E402
-from overlay import HELPER, Helper, OverlayController  # noqa: E402
+from overlay import HELPER, Helper, OverlayController, style_from_settings  # noqa: E402
 from regions import LIMITS, RegionStore  # noqa: E402
 from screen import ScreenDeps, translate_screen  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
@@ -60,6 +60,11 @@ class Plugin:
         data = self._load()
         data.update(sanitize(patch))
         self._save(data)
+        # Painel do QAM (0.8.6): estilo redesenha já (sem retraduzir) e modo/tempo
+        # de captura valem do próximo ciclo, sem reiniciar o automático.
+        self._overlay().set_style(style_from_settings(data))
+        if Plugin._auto is not None and Plugin._auto.running:
+            Plugin._auto.refresh_regions()
         return public_view(data)
 
     async def translate(self, text: str) -> Dict[str, Any]:
@@ -179,6 +184,7 @@ class Plugin:
         if Plugin._ovl is None:
             Plugin._ovl = OverlayController(os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "overlay.json"),
                                             Helper(os.path.join(_HERE, HELPER)), self._emit_json)
+            Plugin._ovl.set_style(style_from_settings(self._load()))
         return Plugin._ovl
 
     def _emit_json(self, name: str, payload: Dict[str, Any]) -> None:
@@ -219,6 +225,7 @@ class Plugin:
                 regions=lambda key: self._regions().get(key)["regions"],
                 battery=read_battery,
                 emit=self._auto_emit,
+                settings=self._load,
             )
             Plugin._auto = AutoRunner(deps, Plugin._cache, pause_pct=int(LIMITS["pause_battery"]))
         return Plugin._auto
@@ -226,13 +233,19 @@ class Plugin:
     async def auto_start(self, key: str = "default", name: str = "") -> Dict[str, Any]:
         if self._ocr_mgr().status()["state"] != "ready":
             return {"ok": False, "error": "not_ready"}
-        regs = self._regions().get(key)["regions"]
-        if not any(r["enabled"] for r in regs):  # 0.8.3: sem modo manual, toda região ativada é automática
+        regs = [r for r in self._regions().get(key)["regions"] if r["enabled"]]
+        mode, _capture = clean_mode_settings(self._load())
+        if mode == "manual" and not regs:
+            # Manual = regiões fixas: sem área marcada não há o que ler.
             return {"ok": False, "error": "no_auto_regions"}
+        if not regs:
+            regs = [dict(FULL_REGION)]  # automático sem áreas: lê a tela inteira
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
         started = self._auto_runner().start(str(key))
         if started:
+            # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
+            Plugin._auto.set_suspended(self._overlay().hidden)
             await asyncio.to_thread(self._overlay().on_auto_start, regs)
             ovl = self._overlay()
             decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
@@ -360,9 +373,26 @@ class Plugin:
         """Telas de configuração (áreas/guia) pausam e limpam as boxes ao abrir e
         retomam ao fechar, com leitura forçada para republicar boxes frescas."""
         configuring = await asyncio.to_thread(self._overlay().set_configuring, bool(active))
-        if not configuring and Plugin._auto is not None and Plugin._auto.running:
+        self._sync_suspension()
+        if not self._overlay().hidden and Plugin._auto is not None and Plugin._auto.running:
             Plugin._auto.force_read()
         return self._overlay().view()
+
+    async def set_overlay_qam(self, open_: bool) -> Dict[str, Any]:
+        """UI do plugin abriu/fechou (painel do QAM ou página do plugin, 0.8.6).
+
+        O front avisa ao montar/desmontar (sem alwaysRender, o Decky desmonta o
+        conteúdo ao fechar o QAM). Com a UI na frente as boxes somem e as
+        checagens pausam; ao fechar, as boxes voltam com leitura nova."""
+        await asyncio.to_thread(self._overlay().set_qam, bool(open_))
+        self._sync_suspension()
+        if not self._overlay().hidden and Plugin._auto is not None and Plugin._auto.running:
+            Plugin._auto.force_read()
+        return self._overlay().view()
+
+    def _sync_suspension(self) -> None:
+        if Plugin._auto is not None:
+            Plugin._auto.set_suspended(self._overlay().hidden)
 
     async def mango_status(self) -> Dict[str, Any]:
         return await asyncio.to_thread(mango_discover)

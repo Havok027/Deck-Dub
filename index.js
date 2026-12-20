@@ -82,21 +82,13 @@ function IconBase(props) {
 }
 
 // THIS FILE IS AUTO GENERATED
-function FaPlay (props) {
-  return GenIcon({"attr":{"viewBox":"0 0 448 512"},"child":[{"tag":"path","attr":{"d":"M424.4 214.7L72.4 6.6C43.8-10.3 0 6.1 0 47.9V464c0 37.5 40.7 60.1 72.4 41.3l352-208c31.4-18.5 31.5-64.1 0-82.6z"},"child":[]}]})(props);
-}function FaMagic (props) {
-  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M224 96l16-32 32-16-32-16-16-32-16 32-32 16 32 16 16 32zM80 160l26.66-53.33L160 80l-53.34-26.67L80 0 53.34 53.33 0 80l53.34 26.67L80 160zm352 128l-26.66 53.33L352 368l53.34 26.67L432 448l26.66-53.33L512 368l-53.34-26.67L432 288zm70.62-193.77L417.77 9.38C411.53 3.12 403.34 0 395.15 0c-8.19 0-16.38 3.12-22.63 9.38L9.38 372.52c-12.5 12.5-12.5 32.76 0 45.25l84.85 84.85c6.25 6.25 14.44 9.37 22.62 9.37 8.19 0 16.38-3.12 22.63-9.37l363.14-363.15c12.5-12.48 12.5-32.75 0-45.24zM359.45 203.46l-50.91-50.91 86.6-86.6 50.91 50.91-86.6 86.6z"},"child":[]}]})(props);
-}function FaLanguage (props) {
+function FaLanguage (props) {
   return GenIcon({"attr":{"viewBox":"0 0 640 512"},"child":[{"tag":"path","attr":{"d":"M152.1 236.2c-3.5-12.1-7.8-33.2-7.8-33.2h-.5s-4.3 21.1-7.8 33.2l-11.1 37.5H163zM616 96H336v320h280c13.3 0 24-10.7 24-24V120c0-13.3-10.7-24-24-24zm-24 120c0 6.6-5.4 12-12 12h-11.4c-6.9 23.6-21.7 47.4-42.7 69.9 8.4 6.4 17.1 12.5 26.1 18 5.5 3.4 7.3 10.5 4.1 16.2l-7.9 13.9c-3.4 5.9-10.9 7.8-16.7 4.3-12.6-7.8-24.5-16.1-35.4-24.9-10.9 8.7-22.7 17.1-35.4 24.9-5.8 3.5-13.3 1.6-16.7-4.3l-7.9-13.9c-3.2-5.6-1.4-12.8 4.2-16.2 9.3-5.7 18-11.7 26.1-18-7.9-8.4-14.9-17-21-25.7-4-5.7-2.2-13.6 3.7-17.1l6.5-3.9 7.3-4.3c5.4-3.2 12.4-1.7 16 3.4 5 7 10.8 14 17.4 20.9 13.5-14.2 23.8-28.9 30-43.2H412c-6.6 0-12-5.4-12-12v-16c0-6.6 5.4-12 12-12h64v-16c0-6.6 5.4-12 12-12h16c6.6 0 12 5.4 12 12v16h64c6.6 0 12 5.4 12 12zM0 120v272c0 13.3 10.7 24 24 24h280V96H24c-13.3 0-24 10.7-24 24zm58.9 216.1L116.4 167c1.7-4.9 6.2-8.1 11.4-8.1h32.5c5.1 0 9.7 3.3 11.4 8.1l57.5 169.1c2.6 7.8-3.1 15.9-11.4 15.9h-22.9a12 12 0 0 1-11.5-8.6l-9.4-31.9h-60.2l-9.1 31.8c-1.5 5.1-6.2 8.7-11.5 8.7H70.3c-8.2 0-14-8.1-11.4-15.9z"},"child":[]}]})(props);
-}function FaKeyboard (props) {
-  return GenIcon({"attr":{"viewBox":"0 0 576 512"},"child":[{"tag":"path","attr":{"d":"M528 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48zM128 180v-40c0-6.627-5.373-12-12-12H76c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm-336 96v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm-336 96v-40c0-6.627-5.373-12-12-12H76c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm288 0v-40c0-6.627-5.373-12-12-12H172c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h232c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12z"},"child":[]}]})(props);
-}function FaCrop (props) {
-  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M488 352h-40V109.25l59.31-59.31c6.25-6.25 6.25-16.38 0-22.63L484.69 4.69c-6.25-6.25-16.38-6.25-22.63 0L402.75 64H192v96h114.75L160 306.75V24c0-13.26-10.75-24-24-24H88C74.75 0 64 10.74 64 24v40H24C10.75 64 0 74.74 0 88v48c0 13.25 10.75 24 24 24h40v264c0 13.25 10.75 24 24 24h232v-96H205.25L352 205.25V488c0 13.25 10.75 24 24 24h48c13.25 0 24-10.75 24-24v-40h40c13.25 0 24-10.75 24-24v-48c0-13.26-10.75-24-24-24z"},"child":[]}]})(props);
-}function FaCamera (props) {
-  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M512 144v288c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V144c0-26.5 21.5-48 48-48h88l12.3-32.9c7-18.7 24.9-31.1 44.9-31.1h125.5c20 0 37.9 12.4 44.9 31.1L376 96h88c26.5 0 48 21.5 48 48zM376 288c0-66.2-53.8-120-120-120s-120 53.8-120 120 53.8 120 120 120 120-53.8 120-120zm-32 0c0 48.5-39.5 88-88 88s-88-39.5-88-88 39.5-88 88-88 88 39.5 88 88z"},"child":[]}]})(props);
+}function FaKey (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M512 176.001C512 273.203 433.202 352 336 352c-11.22 0-22.19-1.062-32.827-3.069l-24.012 27.014A23.999 23.999 0 0 1 261.223 384H224v40c0 13.255-10.745 24-24 24h-40v40c0 13.255-10.745 24-24 24H24c-13.255 0-24-10.745-24-24v-78.059c0-6.365 2.529-12.47 7.029-16.971l161.802-161.802C163.108 213.814 160 195.271 160 176 160 78.798 238.797.001 335.999 0 433.488-.001 512 78.511 512 176.001zM336 128c0 26.51 21.49 48 48 48s48-21.49 48-48-21.49-48-48-48-48 21.49-48 48z"},"child":[]}]})(props);
 }
 
-callable("ping");
+const ping = callable("ping");
 const getSettings = callable("get_settings");
 const getModels = callable("get_models");
 const saveSettings = callable("set_settings");
@@ -125,6 +117,7 @@ const setShortcut = callable("set_shortcut");
 const getOverlay = callable("get_overlay");
 callable("set_overlay");
 const setOverlayConfiguring = callable("set_overlay_configuring");
+const setOverlayQam = callable("set_overlay_qam");
 const setOverlayComposition = callable("set_overlay_composition");
 const mangoStatus = callable("mango_status");
 const getInputCfg = callable("get_input_cfg");
@@ -314,6 +307,20 @@ const PT = {
     auto_boxes: "{n} box(es)",
     ovl_phase_a_warn: "Atenção: o Steam não expôs a composição e a camada do sistema falhou ({e}); assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando de novo.",
     warn_fullscreen_disabled: "Região de tela cheia desativada: use Achar textos para criar boxes rentes às escritas.",
+    qam_shortcut: "Atalho", qam_active: "Tradutor Ativo", qam_on: "LIGADO", qam_off: "DESLIGADO",
+    qam_press_off: "Pressione para desligar", qam_press_on: "Pressione para ligar",
+    mode_sec: "Modo de tradução", mode_manual: "Manual", mode_manual_sub: "(Legendas fixas)",
+    mode_auto: "Automático", mode_auto_sub: "(Legendas ao vivo)", mode_auto_card: "Modo Automático",
+    capture_time: "Tempo de captura: {s} s", capture_less: "Menos atraso", capture_mid: "Equilibrado",
+    capture_more: "Mais bateria", capture_balanced: "{s} s (Equilibrado)",
+    adjust_areas: "Ajustar áreas", adjust_areas_sub: "Regiões fixas de leitura",
+    box_sec: "Ajuste das legendas", box_opacity: "Opacidade do fundo: {n}%",
+    box_opacity_hint: "Fundo escuro para leitura", box_size: "Tamanho do texto: {n}px",
+    box_small: "Pequeno", box_medium: "Médio", box_large: "Grande",
+    box_color: "Cor do texto:", color_white: "Branco", color_yellow: "Amarelo",
+    box_margin: "Margem da caixa: {n}px", cfg_sec: "Configuração",
+    api_open: "Configurar Chave API", api_sub: "Gemini / OpenRouter",
+    qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido.",
 };
 const EN = {
     app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -497,6 +504,20 @@ const EN = {
     auto_boxes: "{n} box(es)",
     ovl_phase_a_warn: "Warning: Steam did not expose composition and the system layer failed ({e}); like this the translation only appears with the quick menu (QAM) open. Retrying.",
     warn_fullscreen_disabled: "Full-screen region disabled: use Find text to create boxes tight around the writing.",
+    qam_shortcut: "Shortcut", qam_active: "Translator Active", qam_on: "ON", qam_off: "OFF",
+    qam_press_off: "Press to turn off", qam_press_on: "Press to turn on",
+    mode_sec: "Translation mode", mode_manual: "Manual", mode_manual_sub: "(Fixed subtitles)",
+    mode_auto: "Automatic", mode_auto_sub: "(Live subtitles)", mode_auto_card: "Automatic Mode",
+    capture_time: "Capture time: {s} s", capture_less: "Less delay", capture_mid: "Balanced",
+    capture_more: "More battery", capture_balanced: "{s} s (Balanced)",
+    adjust_areas: "Adjust areas", adjust_areas_sub: "Fixed reading regions",
+    box_sec: "Subtitle adjustment", box_opacity: "Background opacity: {n}%",
+    box_opacity_hint: "Dark background for reading", box_size: "Text size: {n}px",
+    box_small: "Small", box_medium: "Medium", box_large: "Large",
+    box_color: "Text color:", color_white: "White", color_yellow: "Yellow",
+    box_margin: "Box margin: {n}px", cfg_sec: "Settings",
+    api_open: "Configure API Key", api_sub: "Gemini / OpenRouter",
+    qam_hint_boxes: "Subtitles appear over the game when you close the quick menu.",
 };
 const ES = {
     app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -680,6 +701,20 @@ const ES = {
     auto_boxes: "{n} caja(s)",
     ovl_phase_a_warn: "Atención: Steam no expuso la composición y la capa del sistema falló ({e}); así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando.",
     warn_fullscreen_disabled: "Región de pantalla completa desactivada: usa Buscar textos para crear cajas ajustadas a la escritura.",
+    qam_shortcut: "Atajo", qam_active: "Traductor Activo", qam_on: "ACTIVADO", qam_off: "DESACTIVADO",
+    qam_press_off: "Pulsa para desactivar", qam_press_on: "Pulsa para activar",
+    mode_sec: "Modo de traducción", mode_manual: "Manual", mode_manual_sub: "(Subtítulos fijos)",
+    mode_auto: "Automático", mode_auto_sub: "(Subtítulos en vivo)", mode_auto_card: "Modo Automático",
+    capture_time: "Tiempo de captura: {s} s", capture_less: "Menos retraso", capture_mid: "Equilibrado",
+    capture_more: "Más batería", capture_balanced: "{s} s (Equilibrado)",
+    adjust_areas: "Ajustar áreas", adjust_areas_sub: "Regiones fijas de lectura",
+    box_sec: "Ajuste de subtítulos", box_opacity: "Opacidad del fondo: {n}%",
+    box_opacity_hint: "Fondo oscuro para leer", box_size: "Tamaño del texto: {n}px",
+    box_small: "Pequeño", box_medium: "Medio", box_large: "Grande",
+    box_color: "Color del texto:", color_white: "Blanco", color_yellow: "Amarillo",
+    box_margin: "Margen de la caja: {n}px", cfg_sec: "Configuración",
+    api_open: "Configurar Clave API", api_sub: "Gemini / OpenRouter",
+    qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido.",
 };
 const TABLES = { pt: PT, en: EN, es: ES };
 /** Idioma do cliente Steam; PT como padrão. Trocar por uma configuração salva, se houver. */
@@ -782,6 +817,39 @@ const CSS_ALL = `
 .px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;
   letter-spacing: 1px; pointer-events: none; z-index: 1; }
 
+/* ---- painel único do QAM (0.8.6, foto de referência) ---- */
+.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; }
+.px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.px-qam-ver { font-size: 11px; opacity: .65; }
+.px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
+.px-qam-badge b { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 5px; padding: 1px 6px; font-weight: 700; }
+.px-qam-sec { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
+  opacity: .85; margin: 16px 2px 8px; }
+.px-qam-card { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
+  border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.px-qam-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.px-qam-labels { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .75; margin-top: -2px; }
+.px-qam-power { display: flex !important; align-items: center; gap: 12px; width: 100% !important;
+  text-align: left !important; justify-content: flex-start !important; height: auto !important;
+  min-height: 56px !important; padding: 10px 14px !important; white-space: normal !important; }
+.px-pill { flex: none; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 12.5px; font-weight: 800;
+  color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
+.px-pill-on { background: linear-gradient(90deg, #1d9e57, #27c46b); }
+.px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
+.px-qam-power-main { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
+.px-qam-power-sub { font-size: 12px; opacity: .7; line-height: 1.25; }
+.px-qam-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.px-qam-seg .px-own { height: auto !important; min-height: 52px !important; flex-direction: column;
+  gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; }
+.px-qam-seg-main { font-size: 15px; font-weight: 700; }
+.px-qam-seg-sub { font-size: 11.5px; opacity: .75; }
+.px-qam-color { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.px-qam-color .px-own { width: auto !important; flex: 1; }
+.px-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
+.px-qam-msg { font-size: 13px; padding: 8px 2px 0; }
+
 @media (prefers-reduced-motion: reduce) { .px-own { transition: none; } }
 `;
 
@@ -802,8 +870,8 @@ const BTN_ON = {
 };
 
 /** Botão padrão (vidro + foco luminoso). Use no lugar do ButtonItem, que não recebe o estilo de foco. */
-function GButton({ children, onClick, disabled, on, autoFocus, style, label, wide, icon }) {
-    return (window.SP_REACT.createElement(DFL.DialogButton, { className: `px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}`, ...(autoFocus ? { autoFocus: true } : {}), disabled: disabled, "aria-label": label, style: { ...(on ? BTN_ON : BTN), opacity: disabled ? 0.5 : 1, ...style }, onClick: onClick },
+function GButton({ children, onClick, disabled, on, autoFocus, style, label, wide, icon, className }) {
+    return (window.SP_REACT.createElement(DFL.DialogButton, { className: `px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}${className ? ` ${className}` : ""}`, ...(autoFocus ? { autoFocus: true } : {}), disabled: disabled, "aria-label": label, style: { ...(on ? BTN_ON : BTN), opacity: disabled ? 0.5 : 1, ...style }, onClick: onClick },
         icon,
         children));
 }
@@ -818,6 +886,18 @@ function useConfiguringPause() {
         };
     }, []);
 }
+/** UI do plugin na frente (painel do QAM ou página do plugin): as boxes somem e
+ * as checagens pausam enquanto estiver aberta; ao fechar, voltam com leitura nova.
+ * Sem alwaysRender, o Decky monta o conteúdo ao abrir o QAM e desmonta ao fechar,
+ * então montar/desmontar é o sinal de QAM aberto/fechado (0.8.6). */
+function useQamPause() {
+    SP_REACT.useEffect(() => {
+        void setOverlayQam(true).catch(() => undefined);
+        return () => {
+            void setOverlayQam(false).catch(() => undefined);
+        };
+    }, []);
+}
 
 const ROW$5 = { "flow-children": "horizontal" };
 const LABELS = {
@@ -826,6 +906,7 @@ const LABELS = {
     pwdump: "pw-dump", node: "Gamescope (fluxo)", gamescope: "Gamescope (processo)",
 };
 function CapturePage() {
+    useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
     const [checks, setChecks] = SP_REACT.useState([]);
     const [info, setInfo] = SP_REACT.useState({ has: false });
     const [busy, setBusy] = SP_REACT.useState(false);
@@ -975,6 +1056,7 @@ function CapturePage() {
 
 const ROW$4 = { "flow-children": "horizontal" };
 function AutoPage() {
+    useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
     const app = DFL.Router?.MainRunningApp;
     const key = app?.appid ? String(app.appid) : "default";
     const gameName = app?.display_name ?? "";
@@ -1116,6 +1198,7 @@ const ROUTE_CAPTURE = "/deck-dub/capture";
 const ROUTE_REGIONS = "/deck-dub/regions";
 const ROUTE_GUIDE = "/deck-dub/guide";
 const ROUTE_AUTO = "/deck-dub/auto";
+const DEFAULT_BOX_STYLE = { opacity: 85, text_size: 16, text_color: "yellow", margin: 12 };
 const ROUTE_OVERLAY = "/deck-dub/screen";
 const ROUTE_SHORTCUT = "/deck-dub/shortcut";
 
@@ -1343,6 +1426,7 @@ const openUrl = (url) => {
         window.open(url, "_blank");
 };
 function MainPage() {
+    useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
     const [cfg, setCfg] = SP_REACT.useState(null);
     const [models, setModels] = SP_REACT.useState([]);
     const [model, setModel] = SP_REACT.useState("auto");
@@ -1484,58 +1568,6 @@ function MainPage() {
         window.SP_REACT.createElement(Signature, null)));
 }
 
-/** Maior tamanho de letra (px) em que o texto cabe na caixa (estimativa: letra ~0,55 da altura). */
-const fit = (text, w, h) => {
-    for (let s = Math.min(34, Math.floor(h * 0.9)); s >= 9; s--) {
-        const perLine = Math.max(1, Math.floor(w / (s * 0.58)));
-        if (Math.ceil(text.length / perLine) * s * 1.2 <= h)
-            return s;
-    }
-    return 9;
-};
-function OverlayPage() {
-    const [res, setRes] = SP_REACT.useState(null);
-    const [show, setShow] = SP_REACT.useState(true);
-    SP_REACT.useEffect(() => {
-        const load = () => getScreenResult().then(setRes).catch(() => setRes({ ok: false, error: "unknown" }));
-        void load();
-        addEventListener("screen_done", load);
-        return () => removeEventListener("screen_done", load);
-    }, []);
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 800;
-    const w = res?.w || 16;
-    const h = res?.h || 10;
-    const scale = Math.min(vw / w, vh / h);
-    const bw = Math.round(w * scale);
-    const bh = Math.round(h * scale);
-    const items = res?.items ?? [];
-    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl", onCancel: () => DFL.Navigation.NavigateBack() },
-        window.SP_REACT.createElement("style", null, CSS_ALL),
-        res?.ok && res.frame ? (window.SP_REACT.createElement("div", { style: { position: "absolute", left: Math.round((vw - bw) / 2), top: Math.round((vh - bh) / 2), width: bw, height: bh } },
-            window.SP_REACT.createElement("img", { src: res.frame, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } }),
-            show && items.map((it) => {
-                const [x, y, rw, rh] = it.rect;
-                const pw = rw * bw;
-                const ph = rh * bh;
-                return (window.SP_REACT.createElement("div", { key: it.id, style: {
-                        position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${rw * 100}%`, height: `${rh * 100}%`,
-                        boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
-                        textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.92)", color: "#fff", fontWeight: 700,
-                        border: "1px solid rgba(180,140,255,.7)", borderRadius: 3, lineHeight: 1.2, pointerEvents: "none",
-                        fontSize: fit(it.text, pw - 6, ph - 2),
-                    } }, it.text));
-            }))) : res?.ok ? (window.SP_REACT.createElement("div", { style: { position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px 70px", color: "#fff" } },
-            window.SP_REACT.createElement("div", { style: { fontSize: 16, marginBottom: 12, textAlign: "center" } }, t("ovl_nopic")),
-            items.map((it) => (window.SP_REACT.createElement("div", { key: it.id, style: { margin: "0 auto 10px", maxWidth: 900, fontSize: 20, lineHeight: 1.3 } },
-                window.SP_REACT.createElement("div", { style: { opacity: 0.55, fontSize: 13 } }, it.original),
-                window.SP_REACT.createElement("div", { style: { fontWeight: 700 } }, it.text)))))) : (window.SP_REACT.createElement("div", { className: "px-ovl-msg" }, res === null ? "…" : res.error === "no_screen" ? t("ovl_none") : te(res.error))),
-        res?.ok && items.length === 0 && window.SP_REACT.createElement("div", { className: "px-ovl-msg", style: { top: "auto", bottom: 70 } }, t("scr_empty")),
-        window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl-bar", ...{ "flow-children": "horizontal" } },
-            window.SP_REACT.createElement(GButton, { on: true, autoFocus: true, onClick: () => setShow((v) => !v) }, show ? t("ovl_hide") : t("ovl_show")),
-            window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("ovl_close")))));
-}
-
 /**
  * Boxes traduzidas por cima do jogo.
  *
@@ -1617,21 +1649,90 @@ function OverlayLayer() {
         getOverlay().then(setV).catch(() => undefined);
         return () => removeEventListener("overlay_state", on);
     }, []);
-    if (!v || v.phase === "off" || v.phase === "B" || v.configuring || v.items.length === 0)
+    // Oculto com a UI do plugin aberta (QAM/páginas): nada sobre as configurações.
+    if (!v || v.phase === "off" || v.phase === "B" || v.configuring || v.qam_open || v.items.length === 0)
         return null;
+    const st = { ...DEFAULT_BOX_STYLE, ...(v.style ?? {}) };
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
+    const scale = vw / 1280; // px do painel são na escala lógica de 1280
+    const font = Math.max(10, st.text_size * scale);
+    const margin = st.margin * scale;
+    const color = st.text_color === "white" ? "#ffffff" : "#ffd94d";
     return (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
         useComposition ? window.SP_REACT.createElement(CompositionRequest, null) : null,
         window.SP_REACT.createElement("div", { style: { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 } }, v.items.map((it) => {
             const [x, y, w, h] = it.rect;
+            // Box adaptativa: cobre a escrita original, cresce para a tradução
+            // caber com a margem configurada e nunca sai da tela (clamp).
+            const estTextW = it.text.length * font * 0.58;
+            const bw = Math.min(vw - 16, Math.max(w * vw + 2 * margin, estTextW + 2 * margin));
+            const lines = Math.max(1, Math.ceil(estTextW / Math.max(24, bw - 2 * margin)));
+            const bh = Math.min(vh - 16, Math.max(h * vh + margin, lines * font * 1.25 + margin));
+            const cx = (x + w / 2) * vw;
+            const cy = (y + h / 2) * vh;
+            const left = Math.max(8, Math.min(cx - bw / 2, vw - bw - 8));
+            const top = Math.max(8, Math.min(cy - bh / 2, vh - bh - 8));
             return (window.SP_REACT.createElement("div", { key: it.id, style: {
-                    position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+                    position: "absolute", left, top, width: bw, minHeight: bh,
                     boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
-                    textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.9)", color: "#fff", fontWeight: 700,
-                    borderRadius: 3, lineHeight: 1.2, fontSize: fit(it.text, w * vw - 6, h * vh - 2),
+                    textAlign: "center", padding: `${margin / 2}px ${margin}px`,
+                    background: `rgba(0,0,0,${st.opacity / 100})`, color, fontWeight: 700,
+                    borderRadius: 6, lineHeight: 1.25, fontSize: font, wordBreak: "break-word",
                 } }, it.text));
         }))));
+}
+
+/** Maior tamanho de letra (px) em que o texto cabe na caixa (estimativa: letra ~0,55 da altura). */
+const fit = (text, w, h) => {
+    for (let s = Math.min(34, Math.floor(h * 0.9)); s >= 9; s--) {
+        const perLine = Math.max(1, Math.floor(w / (s * 0.58)));
+        if (Math.ceil(text.length / perLine) * s * 1.2 <= h)
+            return s;
+    }
+    return 9;
+};
+function OverlayPage() {
+    const [res, setRes] = SP_REACT.useState(null);
+    const [show, setShow] = SP_REACT.useState(true);
+    SP_REACT.useEffect(() => {
+        const load = () => getScreenResult().then(setRes).catch(() => setRes({ ok: false, error: "unknown" }));
+        void load();
+        addEventListener("screen_done", load);
+        return () => removeEventListener("screen_done", load);
+    }, []);
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const w = res?.w || 16;
+    const h = res?.h || 10;
+    const scale = Math.min(vw / w, vh / h);
+    const bw = Math.round(w * scale);
+    const bh = Math.round(h * scale);
+    const items = res?.items ?? [];
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        res?.ok && res.frame ? (window.SP_REACT.createElement("div", { style: { position: "absolute", left: Math.round((vw - bw) / 2), top: Math.round((vh - bh) / 2), width: bw, height: bh } },
+            window.SP_REACT.createElement("img", { src: res.frame, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } }),
+            show && items.map((it) => {
+                const [x, y, rw, rh] = it.rect;
+                const pw = rw * bw;
+                const ph = rh * bh;
+                return (window.SP_REACT.createElement("div", { key: it.id, style: {
+                        position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${rw * 100}%`, height: `${rh * 100}%`,
+                        boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
+                        textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.92)", color: "#fff", fontWeight: 700,
+                        border: "1px solid rgba(180,140,255,.7)", borderRadius: 3, lineHeight: 1.2, pointerEvents: "none",
+                        fontSize: fit(it.text, pw - 6, ph - 2),
+                    } }, it.text));
+            }))) : res?.ok ? (window.SP_REACT.createElement("div", { style: { position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px 70px", color: "#fff" } },
+            window.SP_REACT.createElement("div", { style: { fontSize: 16, marginBottom: 12, textAlign: "center" } }, t("ovl_nopic")),
+            items.map((it) => (window.SP_REACT.createElement("div", { key: it.id, style: { margin: "0 auto 10px", maxWidth: 900, fontSize: 20, lineHeight: 1.3 } },
+                window.SP_REACT.createElement("div", { style: { opacity: 0.55, fontSize: 13 } }, it.original),
+                window.SP_REACT.createElement("div", { style: { fontWeight: 700 } }, it.text)))))) : (window.SP_REACT.createElement("div", { className: "px-ovl-msg" }, res === null ? "…" : res.error === "no_screen" ? t("ovl_none") : te(res.error))),
+        res?.ok && items.length === 0 && window.SP_REACT.createElement("div", { className: "px-ovl-msg", style: { top: "auto", bottom: 70 } }, t("scr_empty")),
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl-bar", ...{ "flow-children": "horizontal" } },
+            window.SP_REACT.createElement(GButton, { on: true, autoFocus: true, onClick: () => setShow((v) => !v) }, show ? t("ovl_hide") : t("ovl_show")),
+            window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("ovl_close")))));
 }
 
 const ROW$1 = { "flow-children": "horizontal" };
@@ -2017,6 +2118,7 @@ const stopInput = () => {
 
 const ROW = { "flow-children": "horizontal" };
 function ShortcutPage() {
+    useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
     const [live, setLive] = SP_REACT.useState("0:0");
     const [events, setEvents] = SP_REACT.useState(0);
     const [fired, setFired] = SP_REACT.useState(0);
@@ -2135,33 +2237,131 @@ function ShortcutPage() {
         window.SP_REACT.createElement(Signature, null)));
 }
 
-/** Menu rápido simplificado (0.8.3): configurar o jogo e ligar o automático.
- *  Sem modo manual e sem tradução avulsa de tela: cada região/box é lida,
- *  traduzida e exibida separadamente, por cima do jogo. */
+/**
+ * Painel único do QAM (0.8.6, desenho da foto de referência do Mauro):
+ * ligar/desligar, modo Manual/Automático com tempo de captura, ajuste das
+ * legendas e chave de API — tudo numa página, sem itens técnicos no fluxo
+ * principal (diagnóstico/OCR/atalho continuam nas sub-rotas existentes).
+ * Com o painel aberto as boxes ficam ocultas (useQamPause).
+ */
 function QamPanel() {
+    useQamPause();
+    const [cfg, setCfg] = SP_REACT.useState(null);
     const [on, setOn] = SP_REACT.useState(false);
+    const [version, setVersion] = SP_REACT.useState("");
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const pending = SP_REACT.useRef({});
+    const timer = SP_REACT.useRef(null);
     SP_REACT.useEffect(() => {
+        getSettings().then(setCfg).catch(() => undefined);
+        ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
         const poll = () => autoStatus().then((s) => setOn(!!s.running)).catch(() => undefined);
         void poll();
         const id = setInterval(poll, 3000);
         return () => clearInterval(id);
     }, []);
+    /** Ajuste local imediato; grava no backend com um respiro (slider não vira enxurrada). */
+    const patch = (p) => {
+        setCfg((c) => (c ? { ...c, ...p } : c));
+        pending.current = { ...pending.current, ...p };
+        if (timer.current)
+            clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+            const body = pending.current;
+            pending.current = {};
+            saveSettings(body).catch(() => undefined);
+        }, 250);
+    };
+    const toggle = async () => {
+        setBusy(true);
+        setMsg("");
+        try {
+            if (on) {
+                await autoStop();
+                setOn(false);
+            }
+            else {
+                const app = DFL.Router?.MainRunningApp;
+                const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
+                if (r.ok)
+                    setOn(true);
+                else
+                    setMsg(te(r.error));
+            }
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const fmt = (n) => (lang() === "en" ? String(n) : String(n).replace(".", ","));
+    const off = !cfg;
     return (window.SP_REACT.createElement("div", { className: "px-glass-scope px-qam" },
         window.SP_REACT.createElement("style", null, CSS_ALL),
-        window.SP_REACT.createElement(DFL.PanelSection, null,
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { on: true, icon: window.SP_REACT.createElement(FaMagic, null), onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open"))),
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaPlay, null), onClick: () => DFL.Navigation.Navigate(ROUTE_AUTO) }, `${t("auto_open")}: ${on ? t("auto_running") : t("auto_stopped")}`))),
-        window.SP_REACT.createElement(DFL.PanelSection, { title: t("adv_menu") },
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaLanguage, null), onClick: () => DFL.Navigation.Navigate(ROUTE) }, t("set_open"))),
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaCrop, null), onClick: () => DFL.Navigation.Navigate(ROUTE_REGIONS) }, t("rg_open"))),
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaKeyboard, null), onClick: () => DFL.Navigation.Navigate(ROUTE_SHORTCUT) }, t("sc_open"))),
-            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaCamera, null), onClick: () => DFL.Navigation.Navigate(ROUTE_CAPTURE) }, t("cap_open")))),
+        window.SP_REACT.createElement("div", { className: "px-qam-head" },
+            window.SP_REACT.createElement("div", null,
+                window.SP_REACT.createElement("div", { className: "px-qam-name" }, t("app")),
+                window.SP_REACT.createElement("div", { className: "px-qam-ver" },
+                    version ? `v${version} · ` : "",
+                    t("sign"))),
+            window.SP_REACT.createElement("div", { className: "px-qam-badge" },
+                t("qam_shortcut"),
+                ": ",
+                window.SP_REACT.createElement("b", null, "LB"),
+                " + ",
+                window.SP_REACT.createElement("b", null, "R3"))),
+        window.SP_REACT.createElement(GButton, { className: "px-qam-power", disabled: busy, onClick: () => void toggle() },
+            window.SP_REACT.createElement("span", { className: `px-pill ${on ? "px-pill-on" : "px-pill-off"}` }, on ? t("qam_on") : t("qam_off")),
+            window.SP_REACT.createElement("span", null,
+                window.SP_REACT.createElement("span", { className: "px-qam-power-main" }, t("qam_active")),
+                window.SP_REACT.createElement("br", null),
+                window.SP_REACT.createElement("span", { className: "px-qam-power-sub" }, on ? t("qam_press_off") : t("qam_press_on")))),
+        msg && window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg),
+        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("mode_sec")),
+        window.SP_REACT.createElement("div", { className: "px-qam-seg" },
+            window.SP_REACT.createElement(GButton, { on: cfg?.mode === "manual", disabled: off, onClick: () => patch({ mode: "manual" }) },
+                window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_manual")),
+                window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_manual_sub"))),
+            window.SP_REACT.createElement(GButton, { on: cfg?.mode === "auto", disabled: off, onClick: () => patch({ mode: "auto" }) },
+                window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_auto")),
+                window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_auto_sub")))),
+        cfg?.mode === "auto" && (window.SP_REACT.createElement("div", { className: "px-qam-card" },
+            window.SP_REACT.createElement("div", { className: "px-qam-card-title" }, t("mode_auto_card")),
+            window.SP_REACT.createElement(DFL.SliderField, { label: t("capture_time", { s: fmt(cfg.capture_time) }), value: cfg.capture_time, min: 0.5, max: 5, step: 0.5, showValue: false, onChange: (v) => patch({ capture_time: v }) }),
+            window.SP_REACT.createElement("div", { className: "px-qam-labels" },
+                window.SP_REACT.createElement("span", null, t("capture_less")),
+                window.SP_REACT.createElement("span", null, t("capture_mid")),
+                window.SP_REACT.createElement("span", null, t("capture_more"))),
+            window.SP_REACT.createElement("div", { className: "px-qam-labels", style: { opacity: 0.9 } },
+                window.SP_REACT.createElement("span", null, t("capture_balanced", { s: fmt(cfg.capture_time) }))))),
+        cfg?.mode === "manual" && (window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.Navigate(ROUTE_REGIONS) }, `${t("adjust_areas")} · ${t("adjust_areas_sub")}`)),
+        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("box_sec")),
+        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_opacity", { n: cfg?.box_opacity ?? 85 }), value: cfg?.box_opacity ?? 85, min: 0, max: 100, step: 5, showValue: false, disabled: off, onChange: (v) => patch({ box_opacity: v }) }),
+        window.SP_REACT.createElement("div", { className: "px-qam-labels" },
+            window.SP_REACT.createElement("span", null, t("box_opacity_hint"))),
+        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_size", { n: cfg?.box_text_size ?? 16 }), value: cfg?.box_text_size ?? 16, min: 12, max: 28, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_text_size: v }) }),
+        window.SP_REACT.createElement("div", { className: "px-qam-labels" },
+            window.SP_REACT.createElement("span", null, t("box_small")),
+            window.SP_REACT.createElement("span", null, t("box_medium")),
+            window.SP_REACT.createElement("span", null, t("box_large"))),
+        window.SP_REACT.createElement("div", { className: "px-qam-color" },
+            window.SP_REACT.createElement("span", null, t("box_color")),
+            window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "white", disabled: off, onClick: () => patch({ box_text_color: "white" }) },
+                window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffffff" } }),
+                " ",
+                t("color_white")),
+            window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "yellow", disabled: off, onClick: () => patch({ box_text_color: "yellow" }) },
+                window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffd94d" } }),
+                " ",
+                t("color_yellow"))),
+        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_margin", { n: cfg?.box_margin ?? 12 }), value: cfg?.box_margin ?? 12, min: 0, max: 24, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_margin: v }) }),
+        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("cfg_sec")),
+        window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaKey, null), onClick: () => DFL.Navigation.Navigate(ROUTE) }, `${t("api_open")} · ${t("api_sub")}`),
+        msg && cfg?.mode === "manual" && (window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open"))),
+        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: "10px 2px 0" } }, t("qam_hint_boxes")),
         window.SP_REACT.createElement(Signature, { className: "px-sign" })));
 }
 

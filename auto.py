@@ -40,6 +40,26 @@ TERMINAL = re.compile(r"[.!?…][\"'”’)]?$")
 FORCE_REREAD_S = 20.0  # sem boxes, re-lê de tempos em tempos (a 1ª leitura pode ter pegado a tela errada)
 MAX_CHANGING_S = 8.0  # cena animada nunca estabiliza: depois disso lê mesmo assim
 
+# 0.8.6 — modos do painel: "manual" usa as regiões fixas salvas (legendas fixas,
+# intervalo de cada região); "auto" adapta as boxes a cada tela com o tempo de
+# captura escolhido pelo usuário e, sem nenhuma região marcada, lê a tela inteira
+# (o gating por mudança + cache + limite/min seguram o consumo/tokens).
+FULL_REGION: Dict[str, Any] = {"id": "auto-full", "name": "Tela inteira", "x": 0.0, "y": 0.0,
+                               "w": 1.0, "h": 1.0, "lang": "english", "mode": "auto",
+                               "interval": 1.5, "enabled": True}
+DEFAULT_CAPTURE_TIME = 1.5
+
+
+def clean_mode_settings(raw: Any) -> Tuple[str, float]:
+    """(modo, tempo de captura) válidos a partir das configurações salvas."""
+    raw = raw if isinstance(raw, dict) else {}
+    mode = raw.get("mode") if raw.get("mode") in ("manual", "auto") else "auto"
+    try:
+        capture = float(raw.get("capture_time", DEFAULT_CAPTURE_TIME))
+    except (TypeError, ValueError):
+        capture = DEFAULT_CAPTURE_TIME
+    return mode, max(0.5, min(5.0, capture))
+
 
 def _rect(ln: Dict[str, Any]) -> Optional[List[float]]:
     r = ln.get("rect") or []
@@ -264,9 +284,10 @@ class Deps:
                  translate: Callable[[str], Dict[str, Any]],
                  regions: Callable[[str], List[Dict[str, Any]]],
                  battery: Callable[[], Optional[Tuple[int, bool]]] = read_battery,
-                 emit: Callable[[str, Dict[str, Any]], None] = lambda n, p: None) -> None:
+                 emit: Callable[[str, Dict[str, Any]], None] = lambda n, p: None,
+                 settings: Callable[[], Dict[str, Any]] = lambda: {}) -> None:
         self.capture, self.scan, self.read, self.translate = capture, scan, read, translate
-        self.regions, self.battery, self.emit = regions, battery, emit
+        self.regions, self.battery, self.emit, self.settings = regions, battery, emit, settings
 
 
 def _new_state() -> Dict[str, Any]:
@@ -301,6 +322,7 @@ class AutoRunner:
         self._regs_at = -1e9
         self._force_all = False
         self._force_done: set = set()
+        self.suspended = False  # UI do plugin aberta (QAM/configuração): não captura nem lê
 
     # ------------------------------------------------------------ controle
     @property
@@ -341,13 +363,32 @@ class AutoRunner:
         with self._lock:
             self._regs_at = -1e9
 
+    def set_suspended(self, suspended: bool) -> None:
+        """Pausa as checagens com a UI do plugin na frente (QAM aberto/configurando):
+        capturar a tela de configurações só gastaria bateria e poderia traduzir a
+        própria UI. Ao retomar, o main força uma leitura nova."""
+        self.suspended = bool(suspended)
+
+    def mode_settings(self) -> Tuple[str, float]:
+        try:
+            return clean_mode_settings(self.d.settings())
+        except Exception:  # noqa: BLE001 - ajuste ilegível não pode derrubar o ciclo
+            return "auto", DEFAULT_CAPTURE_TIME
+
     def _st(self, rid: str) -> Dict[str, Any]:
         return self.states.setdefault(rid, _new_state())
 
     def _auto_regions(self) -> List[Dict[str, Any]]:
         if self.now() - self._regs_at >= REGION_REFRESH_S:
-            # 0.8.3: sem modo manual — toda região ativada roda no automático.
-            self._regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
+            mode, capture = self.mode_settings()
+            regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
+            if mode == "auto":
+                # Automático: o tempo de captura do painel vale para todas as
+                # regiões; sem região marcada, a tela inteira vira a área de leitura
+                # e as boxes se adaptam a cada tela.
+                regs = [{**r, "interval": capture} for r in regs] or [{**FULL_REGION, "interval": capture}]
+            # Manual: regiões fixas salvas, cada uma com seu intervalo.
+            self._regs = regs
             self._regs_at = self.now()
         return self._regs
 
@@ -362,6 +403,10 @@ class AutoRunner:
                 self.wait(3)
 
     def tick(self) -> None:
+        if self.suspended:
+            self.paused = "ui"
+            self.wait(0.5)
+            return
         batt = self.d.battery()
         if batt and batt[0] <= self.pause_pct and not batt[1]:
             self.paused = "battery"
@@ -381,7 +426,11 @@ class AutoRunner:
             self.cycle(r)
 
     def cycle(self, r: Dict[str, Any]) -> None:
-        st, base = self._st(r["id"]), max(1, int(r.get("interval", 2)))
+        st = self._st(r["id"])
+        try:
+            base = max(0.5, float(r.get("interval", 2)))
+        except (TypeError, ValueError):
+            base = 2.0
         self.tot["cycles"] += 1
         if st["pending"] and self.now() >= st["retry_at"]:
             self._translate_boxes(st, list(st["pending"]), r, merge_prev=True)
@@ -582,7 +631,9 @@ class AutoRunner:
                          "translated": st["translated"], "cached": st["cached"], "no_text": st["no_text"],
                          "last_ms": st["last_ms"]})
         batt = self.d.battery()
+        mode, capture = self.mode_settings()
         return {"running": self.running, "paused": self.paused, "key": self.key, "error": self.error,
+                "mode": mode, "capture_time": capture, "suspended": self.suspended,
                 "totals": dict(self.tot), "regions": regs, "cache": len(self.cache),
                 "uptime": int(now - self.started_at) if self.running else 0,
                 "battery": {"pct": batt[0], "charging": batt[1]} if batt else None}

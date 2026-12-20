@@ -43,6 +43,22 @@ DEFAULTS: Dict[str, Any] = {
     "fallback_google": True,
     "api_key": "",
     "openrouter_key": "",
+    # 0.8.6 — painel único no QAM (foto de referência do Mauro): modo, tempo de
+    # captura e estilo das boxes. São ajustes locais: não gastam tokens.
+    "mode": "auto",            # "manual" (regiões fixas) | "auto" (adapta por tela)
+    "capture_time": 1.5,       # s entre checagens no automático (0.5–5)
+    "box_opacity": 85,         # % de opacidade do fundo da box
+    "box_text_size": 16,       # px (na escala lógica de 1280 de largura)
+    "box_text_color": "yellow",  # "white" | "yellow"
+    "box_margin": 12,          # px de margem/padding da caixa
+}
+
+# Faixas aceitas dos ajustes do painel (sanitize limita qualquer valor fora).
+UI_RANGES: Dict[str, Tuple[float, float]] = {
+    "capture_time": (0.5, 5.0),
+    "box_opacity": (0, 100),
+    "box_text_size": (12, 28),
+    "box_margin": (0, 24),
 }
 
 LANG_NAMES = {"pt-BR": "Brazilian Portuguese (pt-BR)"}
@@ -184,12 +200,26 @@ def sanitize(patch: Any) -> Dict[str, Any]:
             v = v.strip()
             if v == "" or _KEY_RE.match(v):
                 out[k] = v
+    if patch.get("mode") in ("manual", "auto"):
+        out["mode"] = patch["mode"]
+    if patch.get("box_text_color") in ("white", "yellow"):
+        out["box_text_color"] = patch["box_text_color"]
+    for k, (lo, hi) in UI_RANGES.items():
+        v = patch.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        v = max(lo, min(hi, float(v)))
+        # Tempo de captura em passos de 0,5 s; os demais ajustes são inteiros.
+        out[k] = round(v * 2) / 2 if k == "capture_time" else int(round(v))
     return out
 
 
 def public_view(cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Configurações para a interface: nunca inclui as chaves inteiras."""
-    view = {k: cfg[k] for k in ("target_lang", "source_lang", "gemini_model", "fallback_google")}
+    merged = {**DEFAULTS, **cfg}
+    view = {k: merged[k] for k in ("target_lang", "source_lang", "gemini_model", "fallback_google",
+                                    "mode", "capture_time", "box_opacity", "box_text_size",
+                                    "box_text_color", "box_margin")}
     key = cfg.get("api_key") or ""
     orkey = cfg.get("openrouter_key") or ""
     view["has_key"] = bool(key)
