@@ -123,7 +123,8 @@ const getScreenResult = callable("get_screen_result");
 const getShortcut = callable("get_shortcut");
 const setShortcut = callable("set_shortcut");
 const getOverlay = callable("get_overlay");
-const setOverlay = callable("set_overlay");
+callable("set_overlay");
+const setOverlayConfiguring = callable("set_overlay_configuring");
 const mangoStatus = callable("mango_status");
 const getInputCfg = callable("get_input_cfg");
 callable("set_input_action");
@@ -298,10 +299,10 @@ const PT = {
     sc_alt_have: "Alternativo gravado: {n} botões.",
     ovl_sec: "Tela por cima do jogo",
     ovl_enable: "Mostrar tradução por cima do jogo",
-    ovl_phase_off: "Desligada",
+    ovl_phase_off: "Aguardando a tradução automática",
     ovl_phase_A: "Fase A (camada do Steam — só com o menu aberto)",
     ovl_phase_B: "Fase B (camada do sistema — por cima do jogo)",
-    ovl_hint: "A tradução aparece por cima do jogo, sem abrir o menu rápido. Vale ao ligar a tradução automática.",
+    ovl_hint: "Sempre ligada com a tradução automática: as boxes aparecem por cima do jogo, sem abrir o menu rápido.",
     mg_sec: "MangoHud (sem gastar tokens)",
     mg_check: "Verificar",
     mg_found: "Log: {file} (há {s} s)",
@@ -480,10 +481,10 @@ const EN = {
     sc_alt_have: "Alternative recorded: {n} buttons.",
     ovl_sec: "Overlay on the game",
     ovl_enable: "Show translation over the game",
-    ovl_phase_off: "Off",
+    ovl_phase_off: "Waiting for automatic translation",
     ovl_phase_A: "Phase A (Steam layer — only with the menu open)",
     ovl_phase_B: "Phase B (system layer — over the game)",
-    ovl_hint: "The translation appears over the game, without opening the quick menu. Applies when automatic translation starts.",
+    ovl_hint: "Always on with automatic translation: the boxes appear over the game, without opening the quick menu.",
     mg_sec: "MangoHud (no tokens used)",
     mg_check: "Check",
     mg_found: "Log: {file} ({s} s ago)",
@@ -662,10 +663,10 @@ const ES = {
     sc_alt_have: "Alternativo grabado: {n} botones.",
     ovl_sec: "Capa sobre el juego",
     ovl_enable: "Mostrar traducción sobre el juego",
-    ovl_phase_off: "Apagada",
+    ovl_phase_off: "Esperando la traducción automática",
     ovl_phase_A: "Fase A (capa de Steam — solo con el menú abierto)",
     ovl_phase_B: "Fase B (capa del sistema — sobre el juego)",
-    ovl_hint: "La traducción aparece sobre el juego, sin abrir el menú rápido. Se aplica al activar la traducción automática.",
+    ovl_hint: "Siempre activa con la traducción automática: las cajas aparecen sobre el juego, sin abrir el menú rápido.",
     mg_sec: "MangoHud (sin gastar tokens)",
     mg_check: "Verificar",
     mg_found: "Log: {file} (hace {s} s)",
@@ -801,6 +802,17 @@ function GButton({ children, onClick, disabled, on, autoFocus, style, label, wid
     return (window.SP_REACT.createElement(DFL.DialogButton, { className: `px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}`, ...(autoFocus ? { autoFocus: true } : {}), disabled: disabled, "aria-label": label, style: { ...(on ? BTN_ON : BTN), opacity: disabled ? 0.5 : 1, ...style }, onClick: onClick },
         icon,
         children));
+}
+/** Telas de configuração (áreas/guia): pausa e limpa as boxes traduzidas enquanto a tela
+ * estiver aberta, para elas não ficarem sobre a prévia; retoma ao sair. O backend conta
+ * as telas abertas, então navegar do guia para o editor não retoma no meio do caminho. */
+function useConfiguringPause() {
+    SP_REACT.useEffect(() => {
+        void setOverlayConfiguring(true).catch(() => undefined);
+        return () => {
+            void setOverlayConfiguring(false).catch(() => undefined);
+        };
+    }, []);
 }
 
 const ROW$5 = { "flow-children": "horizontal" };
@@ -969,8 +981,10 @@ function AutoPage() {
     const [ovl, setOvl] = SP_REACT.useState(null);
     const [mg, setMg] = SP_REACT.useState(null);
     const checkMango = () => mangoStatus().then(setMg).catch(() => undefined);
-    const toggleOvl = (enabled) => setOverlay(enabled, true).then(setOvl).catch(() => undefined);
-    const refresh = () => autoStatus().then(setSt).catch(() => undefined);
+    const refresh = () => {
+        void autoStatus().then(setSt).catch(() => undefined);
+        void getOverlay().then(setOvl).catch(() => undefined); // fase pode mudar no retry do helper
+    };
     SP_REACT.useEffect(() => {
         void refresh();
         getRegions(key).then((p) => setRegions(p.regions)).catch(() => undefined);
@@ -1046,10 +1060,8 @@ function AutoPage() {
                     rs?.last_error ? window.SP_REACT.createElement("div", null, te(rs.last_error)) : null));
             }),
             window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("ovl_sec")),
-            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
-                window.SP_REACT.createElement(GButton, { on: !!ovl?.enabled, onClick: () => void toggleOvl(!ovl?.enabled) }, t("ovl_enable"))),
             window.SP_REACT.createElement("div", null, t(`ovl_phase_${ovl?.phase ?? "off"}`)),
-            ovl?.enabled && ovl.phase === "A" ? window.SP_REACT.createElement("div", null, t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })) : null,
+            ovl?.phase === "A" ? window.SP_REACT.createElement("div", null, t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })) : null,
             window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ovl_hint")),
             window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("mg_sec")),
             mg?.found ? (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
@@ -1113,6 +1125,7 @@ const newRegion = (over = {}) => ({
     lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
 });
 function GuidePage() {
+    useConfiguringPause(); // boxes pausadas/limpas enquanto configura
     const app = DFL.Router?.MainRunningApp;
     const key = app?.appid ? String(app.appid) : "default";
     const gameName = app?.display_name ?? "";
@@ -1536,7 +1549,7 @@ function OverlayLayer() {
         getOverlay().then(setV).catch(() => undefined);
         return () => removeEventListener("overlay_state", on);
     }, []);
-    if (!v || v.phase !== "A" || v.items.length === 0)
+    if (!v || v.phase !== "A" || v.configuring || v.items.length === 0)
         return null;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
@@ -1559,6 +1572,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const costOf = (r) => (r.enabled ? Math.round((r.w * r.h * 100 * 2) / r.interval) : 0);
 let seq = 0;
 function RegionsPage() {
+    useConfiguringPause(); // boxes pausadas/limpas enquanto configura
     const app = DFL.Router?.MainRunningApp;
     const key = app?.appid ? String(app.appid) : "default";
     const gameName = app?.display_name ?? "";

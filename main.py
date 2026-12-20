@@ -132,7 +132,13 @@ class Plugin:
         return self._regions().get(key)
 
     async def save_regions(self, key: str, name: str, regions: List[Dict[str, Any]]) -> Dict[str, Any]:
-        return self._regions().put(key, name, regions)
+        out = self._regions().put(key, name, regions)
+        # Geometria mudou: limpa as boxes antigas e força leitura nova com as regiões novas.
+        self._overlay().on_regions_saved(out["regions"])
+        if Plugin._auto is not None and Plugin._auto.running:
+            Plugin._auto.refresh_regions()
+            Plugin._auto.force_read()
+        return out
 
     # ------------------------------------------------------------ tradução automática
     def _auto_dir(self) -> str:
@@ -336,7 +342,16 @@ class Plugin:
         return self._overlay().view()
 
     async def set_overlay(self, enabled: bool, helper: bool) -> Dict[str, Any]:
+        # Compatibilidade: desde a 0.8.4 a exibição fica sempre ligada; argumentos ignorados.
         await asyncio.to_thread(self._overlay().set_config, bool(enabled), bool(helper))
+        return self._overlay().view()
+
+    async def set_overlay_configuring(self, active: bool) -> Dict[str, Any]:
+        """Telas de configuração (áreas/guia) pausam e limpam as boxes ao abrir e
+        retomam ao fechar, com leitura forçada para republicar boxes frescas."""
+        configuring = await asyncio.to_thread(self._overlay().set_configuring, bool(active))
+        if not configuring and Plugin._auto is not None and Plugin._auto.running:
+            Plugin._auto.force_read()
         return self._overlay().view()
 
     async def mango_status(self) -> Dict[str, Any]:

@@ -2,17 +2,37 @@
 GAMESCOPE_EXTERNAL_OVERLAY = 1 para o Gamescope desenhar por cima do jogo. Só stdlib (ctypes + libX11/libXfixes).
 
 Entrada (stdin): uma linha JSON por atualização: {"items":[{"rect":[x,y,w,h],"text":"..."}]} (frações da tela).
-Saída (stdout): READY ou ERR <motivo>. Sai quando o stdin fecha."""
+Saída (stdout): linhas "STAGE <etapa>" durante a subida, depois READY ou ERR <motivo>. Sai quando o stdin fecha.
+
+0.8.4 — o teste da 0.8.3 no Legion Go S deu só "(timeout)": o helper não respondia em 3 s e
+ninguém sabia em que etapa ele estava. Agora:
+- cada etapa emite STAGE (libs/display/visual/font/window), então um timeout diz onde travou;
+- a sondagem de DISPLAY é rápida e determinística: só displays com socket existente em
+  /tmp/.X11-unix, com o :0 (display do Steam, onde o Gamescope procura o external overlay)
+  primeiro, e cada tentativa roda num processo filho sondador com timeout — um XOpenDisplay
+  que bloqueia não trava mais a subida inteira;
+- GAMESCOPE_NO_FOCUS=1 junto do GAMESCOPE_EXTERNAL_OVERLAY=1 (como o mangoapp), flags
+  gravadas antes do map, e _NET_WM_WINDOW_OPACITY no máximo para a janela ser a escolhida
+  entre os external overlays."""
 import ctypes
 import ctypes.util
 import glob
 import json
 import os
 import select
+import subprocess
 import sys
-from typing import Any, List, Tuple
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 CardOk = 0
+PROBE_TIMEOUT_S = 0.7
+DISPLAY_DEADLINE_S = 5.0
+MAX_DISPLAYS = 3
+
+
+def stage(name: str) -> None:
+    print(f"STAGE {name}", flush=True)
 
 
 def wrap(text: str, max_w: int, width_of) -> List[str]:  # type: ignore[no-untyped-def]
@@ -41,6 +61,79 @@ def fail(msg: str, code: int) -> None:
     sys.exit(code)
 
 
+def candidate_displays(env: Optional[Dict[str, str]] = None, socket_dir: str = "/tmp/.X11-unix") -> List[str]:
+    """Displays a tentar, em ordem determinística e curta.
+
+    Só entram displays com socket existente (nada de :0/:1/:2 às cegas). O :0 vem primeiro:
+    é o display do Steam e é dele que o Gamescope tira o external overlay — janela no
+    display do jogo não é desenhada por cima dele. Depois o DISPLAY do ambiente e os
+    demais sockets em ordem numérica."""
+    env = os.environ if env is None else env
+    found = []
+    for sock in glob.glob(os.path.join(socket_dir, "X*")):
+        num = os.path.basename(sock)[1:]
+        if num.isdigit():
+            found.append(int(num))
+    found.sort()
+    order: List[str] = []
+    for name in [":0", env.get("DISPLAY", "")] + [f":{n}" for n in found]:
+        # DISPLAY pode vir como ":0.0" ou "host:0"; só aceita o formato local ":N[.M]".
+        base = name.split(".")[0] if name.startswith(":") else ""
+        if base[1:].isdigit() and int(base[1:]) in found and base not in order:
+            order.append(base)
+    return order[:MAX_DISPLAYS]
+
+
+def candidate_auths(env: Optional[Dict[str, str]] = None, home: str = "") -> List[str]:
+    """Arquivos de autorização a tentar, poucos e só os que existem. "" = sem XAUTHORITY
+    (é como o overlay de referência roda no display do Steam)."""
+    env = os.environ if env is None else env
+    home = home or os.path.expanduser("~")
+    out = [""]
+    for cand in (env.get("XAUTHORITY", ""), os.path.join(home, ".Xauthority"), "/home/deck/.Xauthority"):
+        if cand and cand not in out and os.path.isfile(cand):
+            out.append(cand)
+    return out
+
+
+def load_libs():  # type: ignore[no-untyped-def]
+    """Carrega libX11/libXfixes pelos sonames usuais (rápido, sem ldconfig); só cai para
+    find_library se os sonames não existirem. Levanta OSError com o motivo real."""
+    errors = []
+    for names in (("libX11.so.6", "X11"), ("libXfixes.so.3", "Xfixes")):
+        lib = None
+        for name in names:
+            try:
+                lib = ctypes.CDLL(name)
+                break
+            except OSError as e:
+                errors.append(f"{name}: {e}")
+                found = ctypes.util.find_library(name) if name == names[1] else None
+                if found:
+                    try:
+                        lib = ctypes.CDLL(found)
+                        break
+                    except OSError as e2:
+                        errors.append(f"{found}: {e2}")
+        if lib is None:
+            raise OSError("; ".join(errors[-2:]))
+        if names[0].startswith("libX11"):
+            x11 = lib
+        else:
+            xfix = lib
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XCreateGC.restype = ctypes.c_void_p
+    x11.XLoadQueryFont.restype = ctypes.POINTER(XFontStruct)
+    x11.XInternAtom.restype = ctypes.c_ulong
+    x11.XCreateColormap.restype = ctypes.c_ulong
+    x11.XCreateWindow.restype = ctypes.c_ulong
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x11.XTextWidth.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+    xfix.XFixesCreateRegion.restype = ctypes.c_ulong
+    return x11, xfix
+
+
 class XVisualInfo(ctypes.Structure):
     _fields_ = [("visual", ctypes.c_void_p), ("visualid", ctypes.c_ulong), ("screen", ctypes.c_int), ("depth", ctypes.c_int),
                 ("cls", ctypes.c_int), ("red_mask", ctypes.c_ulong), ("green_mask", ctypes.c_ulong), ("blue_mask", ctypes.c_ulong),
@@ -63,62 +156,87 @@ class XFontStruct(ctypes.Structure):
                 ("ascent", ctypes.c_int), ("descent", ctypes.c_int)]
 
 
-def open_display(x11):  # type: ignore[no-untyped-def]
-    # O backend do Decky pode subir sem DISPLAY/XAUTHORITY: descobre pelos sockets do
-    # XWayland do Gamescope e pelos arquivos de autorização usuais. Sem isso o helper
-    # não sobe e a tradução só aparece com o QAM aberto (Fase A).
-    names = [os.environ.get("DISPLAY", "")]
-    names += [":" + os.path.basename(s)[1:] for s in sorted(glob.glob("/tmp/.X11-unix/X*"))]
-    names += [":0", ":1", ":2"]
-    auths = [os.environ.get("XAUTHORITY", ""), "/run/user/1000/gdm/Xauthority",
-             os.path.expanduser("~/.Xauthority"), "/home/deck/.Xauthority"]
-    auths += sorted(glob.glob("/run/user/*/xauth_*"))
-    auths += sorted(glob.glob("/run/user/*/.mutter-Xwaylandauth.*"))
-    seen = set()
-    for n in names:
-        if not n or n in seen:
-            continue
-        seen.add(n)
-        for a in auths:
-            if a and os.path.exists(a):
-                os.environ["XAUTHORITY"] = a
-            elif a:
+def _probe(display: str, auth: str, timeout: float) -> bool:
+    """Tenta abrir o display num processo filho com timeout: se o XOpenDisplay bloquear
+    (display errado, auth pendurada), quem morre é o filho, não a subida do helper."""
+    try:
+        rc = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--probe", display, auth or "-"],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=max(0.1, timeout)).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return rc == 0
+
+
+def open_display(x11, deadline: float, probe: Callable[[str, str, float], bool] = _probe):  # type: ignore[no-untyped-def]
+    """Abre o primeiro display que responder dentro do prazo, ou None.
+
+    A sondagem (filho com timeout) prova que a combinação display+auth abre rápido; só
+    então o XOpenDisplay de verdade roda aqui, já sabendo que não vai travar."""
+    displays = candidate_displays()
+    auths = candidate_auths()
+    tried = []
+    for name in displays:
+        for auth in auths:
+            left = deadline - time.monotonic()
+            if left <= 0.15:
+                stage(f"display deadline tried={','.join(tried) or 'none'}")
+                return None
+            stage(f"display {name} auth={'yes' if auth else 'no'}")
+            tried.append(name)
+            if not probe(name, auth, min(PROBE_TIMEOUT_S, left)):
                 continue
-            d = x11.XOpenDisplay(n.encode())
+            if auth:
+                os.environ["XAUTHORITY"] = auth
+            else:
+                os.environ.pop("XAUTHORITY", None)
+            d = x11.XOpenDisplay(name.encode())
             if d:
+                os.environ["DISPLAY"] = name
+                stage(f"display ok {name}")
                 return d
-        os.environ.pop("XAUTHORITY", None)
-        d = x11.XOpenDisplay(n.encode())
-        if d:
-            return d
+    stage(f"display none tried={','.join(tried) or 'no-socket'}")
     return None
 
 
+def probe_main(argv: List[str]) -> int:
+    """Filho sondador: abre e fecha o display; 0 = abriu."""
+    display, auth = argv[0], argv[1] if len(argv) > 1 else "-"
+    if auth and auth != "-":
+        os.environ["XAUTHORITY"] = auth
+    else:
+        os.environ.pop("XAUTHORITY", None)
+    try:
+        x11, _ = load_libs()
+    except OSError:
+        return 3
+    d = x11.XOpenDisplay(display.encode())
+    if not d:
+        return 2
+    x11.XCloseDisplay(ctypes.c_void_p(d))
+    return 0
+
+
 def main() -> None:
-    xl, xf = ctypes.util.find_library("X11"), ctypes.util.find_library("Xfixes")
-    if not xl or not xf:
-        fail("no_xlib", 2)
-    x11, xfix = ctypes.CDLL(xl), ctypes.CDLL(xf)
-    x11.XOpenDisplay.restype = ctypes.c_void_p
-    x11.XCreateGC.restype = ctypes.c_void_p
-    x11.XLoadQueryFont.restype = ctypes.POINTER(XFontStruct)
-    x11.XInternAtom.restype = ctypes.c_ulong
-    x11.XCreateColormap.restype = ctypes.c_ulong
-    x11.XCreateWindow.restype = ctypes.c_ulong
-    x11.XDefaultRootWindow.restype = ctypes.c_ulong
-    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
-    x11.XTextWidth.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-    xfix.XFixesCreateRegion.restype = ctypes.c_ulong
-    dpy = open_display(x11)
+    started = time.monotonic()
+    stage("libs")
+    try:
+        x11, xfix = load_libs()
+    except OSError as e:
+        fail(f"libs: {e}", 2)
+    stage("display")
+    dpy = open_display(x11, started + DISPLAY_DEADLINE_S)
     if not dpy:
         fail("no_display", 2)
     dpy = ctypes.c_void_p(dpy)
     screen = x11.XDefaultScreen(dpy)
     sw, sh = x11.XDisplayWidth(dpy, screen), x11.XDisplayHeight(dpy, screen)
     root = x11.XDefaultRootWindow(dpy)
+    stage("visual")
     vi = XVisualInfo()
     if not x11.XMatchVisualInfo(dpy, screen, 32, 4, ctypes.byref(vi)):  # 4 = TrueColor
         fail("no_argb_visual", 3)
+    stage("font")
     font = None
     for pat in (b"-*-fixed-medium-r-*-*-20-*-*-*-*-*-*-*", b"-*-fixed-medium-r-*-*-16-*-*-*-*-*-*-*", b"fixed"):
         font = x11.XLoadQueryFont(dpy, pat)
@@ -126,6 +244,7 @@ def main() -> None:
             break
     if not font:
         fail("no_font", 3)
+    stage("window")
     cmap = x11.XCreateColormap(dpy, root, ctypes.c_void_p(vi.visual), 0)
     attrs = XSetWindowAttributes()
     attrs.background_pixel, attrs.border_pixel, attrs.override_redirect, attrs.colormap = 0, 0, 1, cmap
@@ -133,9 +252,12 @@ def main() -> None:
     # CWBackPixel | CWBorderPixel | CWOverrideRedirect | CWEventMask | CWColormap
     win = x11.XCreateWindow(dpy, root, 0, 0, sw, sh, 0, 32, 1, ctypes.c_void_p(vi.visual),
                             (1 << 1) | (1 << 3) | (1 << 9) | (1 << 11) | (1 << 13), ctypes.byref(attrs))
-    atom = x11.XInternAtom(dpy, b"GAMESCOPE_EXTERNAL_OVERLAY", 0)
-    val = ctypes.c_ulong(1)
-    x11.XChangeProperty(dpy, win, atom, 6, 32, 0, ctypes.byref(val), 1)  # 6 = XA_CARDINAL, 0 = PropModeReplace
+    # Flags antes do map: o Gamescope lê as propriedades quando a janela é mapeada.
+    for prop, val in (("GAMESCOPE_EXTERNAL_OVERLAY", 1), ("GAMESCOPE_NO_FOCUS", 1),
+                      ("_NET_WM_WINDOW_OPACITY", 0xFFFFFFFF)):
+        atom = x11.XInternAtom(dpy, prop.encode(), 0)
+        v = ctypes.c_ulong(val)
+        x11.XChangeProperty(dpy, win, atom, 6, 32, 0, ctypes.byref(v), 1)  # 6 = XA_CARDINAL, 0 = PropModeReplace
     region = xfix.XFixesCreateRegion(dpy, None, 0)
     xfix.XFixesSetWindowShapeRegion(dpy, win, 2, 0, 0, region)  # 2 = ShapeInput vazio: clique passa direto
     gc = x11.XCreateGC(dpy, win, 0, None)
@@ -189,4 +311,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--probe":
+        sys.exit(probe_main(sys.argv[2:]))
     main()

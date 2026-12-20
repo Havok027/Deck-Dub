@@ -9,7 +9,15 @@ distintos numa tradução só.
 Ciclo de cada região: foto só do recorte -> o leitor compara com a anterior e só lê quando
 a área mudou e parou de mudar -> só se o OCR achar palavras as boxes vão para a tradução
 (antes passam pelo cache) -> o resultado é publicado box a box. Parado na mesma cena, o
-intervalo cresce (1x, 2x, 4x). Há limite de traduções por minuto e pausa com bateria baixa."""
+intervalo cresce (1x, 2x, 4x). Há limite de traduções por minuto e pausa com bateria baixa.
+
+0.8.4 — no teste real, Leituras ficou em 0/1 com Traduções 0: a primeira leitura pode pegar
+a tela errada (QAM/configuração na frente) e depois o "sem mudança" trava o ciclo para
+sempre; e numa cena animada (água/árvores do menu) a área nunca "para de mudar", então a
+leitura nunca acontece. Correções, mantendo o baixo consumo: leitura forçada ao ligar o
+automático e ao sair da configuração, re-leitura periódica enquanto não houver boxes, e
+leitura mesmo assim se a área ficar "mudando" por muito tempo. Tradução continua só com
+palavras encontradas e com cache, então re-ler não gasta tokens."""
 import difflib
 import json
 import os
@@ -29,6 +37,8 @@ RETRY_S = 15.0
 REGION_REFRESH_S = 5.0
 MAX_BOXES = 12  # boxes traduzidas por região; acima disso é ruído de OCR, não legenda
 TERMINAL = re.compile(r"[.!?…][\"'”’)]?$")
+FORCE_REREAD_S = 20.0  # sem boxes, re-lê de tempos em tempos (a 1ª leitura pode ter pegado a tela errada)
+MAX_CHANGING_S = 8.0  # cena animada nunca estabiliza: depois disso lê mesmo assim
 
 
 def _rect(ln: Dict[str, Any]) -> Optional[List[float]]:
@@ -261,7 +271,8 @@ class Deps:
 
 def _new_state() -> Dict[str, Any]:
     return {"state": "", "idle": 0, "next_at": 0.0, "last_text": "", "last_translation": "", "last_error": "",
-            "last_items": [], "pending": [], "retry_at": 0.0, "ocr": 0, "translated": 0, "cached": 0,
+            "last_items": [], "pending": [], "retry_at": 0.0, "force": False, "last_read_at": None,
+            "changing_since": None, "ocr": 0, "translated": 0, "cached": 0,
             "no_text": 0, "same": 0, "errors": 0, "last_ms": 0}
 
 
@@ -288,6 +299,8 @@ class AutoRunner:
         self._calls: Deque[float] = deque()
         self._regs: List[Dict[str, Any]] = []
         self._regs_at = -1e9
+        self._force_all = False
+        self._force_done: set = set()
 
     # ------------------------------------------------------------ controle
     @property
@@ -300,6 +313,7 @@ class AutoRunner:
                 return False
             self.key, self.states, self.tot = key, {}, _new_totals()
             self.paused, self.error, self._regs_at = "", "", -1e9
+            self._force_all, self._force_done = True, set()  # 1ª leitura de cada região é forçada
             self.started_at = self.now()
             self.stop_ev.clear()
             self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -312,6 +326,20 @@ class AutoRunner:
         if t and t.is_alive() and t is not threading.current_thread():
             t.join(8)
         self.cache.save()
+
+    def force_read(self) -> None:
+        """Força a próxima leitura de todas as regiões (ao sair da configuração, ao salvar
+        regiões): republica as boxes mesmo se a cena não mudou."""
+        with self._lock:
+            self._force_all, self._force_done = True, set()
+            for st in self.states.values():
+                st["force"] = True
+                st["next_at"] = min(st["next_at"], self.now())
+
+    def refresh_regions(self) -> None:
+        """Regiões foram salvas: relê a lista já no próximo ciclo, sem esperar o refresh."""
+        with self._lock:
+            self._regs_at = -1e9
 
     def _st(self, rid: str) -> Dict[str, Any]:
         return self.states.setdefault(rid, _new_state())
@@ -365,13 +393,34 @@ class AutoRunner:
             st["last_error"] = str(cap.get("error", "gst_failed"))
             st["next_at"] = self.now() + max(base, 5)
             return
-        res = self.d.scan(cap["file"], f"{self.key}:{r['id']}", r.get("lang", "english"), cap.get("crop"))
+        now = self.now()
+        forced = bool(st["force"] or (self._force_all and r["id"] not in self._force_done))
+        # Sem boxes há muito tempo: a leitura anterior pode ter pegado a tela errada
+        # (QAM/configuração) e o "sem mudança" travaria o ciclo para sempre.
+        stale_empty = (not st["last_items"] and st["last_read_at"] is not None
+                       and now - st["last_read_at"] >= FORCE_REREAD_S)
+        if forced or stale_empty:
+            res = self._read_now(cap, r)
+        else:
+            res = self.d.scan(cap["file"], f"{self.key}:{r['id']}", r.get("lang", "english"), cap.get("crop"))
+            if res.get("ok") and res.get("state") == "changing":
+                if st["changing_since"] is None:
+                    st["changing_since"] = now
+                if now - st["changing_since"] >= MAX_CHANGING_S:
+                    # Cena animada nunca estabiliza: lê mesmo assim, senão Leituras fica em 0.
+                    res = self._read_now(cap, r)
+            elif res.get("ok"):
+                st["changing_since"] = None
         if not res.get("ok"):
             st["errors"] += 1
             self.tot["errors"] += 1
             st["last_error"] = str(res.get("error", "ocr_failed"))
             st["next_at"] = self.now() + max(base, 5)
             return
+        if forced:
+            st["force"] = False
+            self._force_done.add(r["id"])
+        self._force_done: set = set()
         state = res.get("state", "idle")
         st["state"], st["last_ms"] = state, int(res.get("ms", 0))
         if state == "changing":
@@ -381,9 +430,17 @@ class AutoRunner:
             self.tot["idle_cycles"] += 1
         else:
             st["idle"] = 0
+            st["changing_since"] = None
             self._lines(st, self._screen_lines(res.get("lines", []), cap, r), r)
         mult = 1 if st["idle"] < 3 else (2 if st["idle"] < 6 else 4)
         st["next_at"] = self.now() + base * mult
+
+    def _read_now(self, cap: Dict[str, Any], r: Dict[str, Any]) -> Dict[str, Any]:
+        """Leitura imediata (sem esperar a área estabilizar), no formato do scan."""
+        res = self.d.read(cap["file"], r.get("lang", "english"), cap.get("crop"))
+        if res.get("ok"):
+            res = {**res, "state": "read"}
+        return res
 
     @staticmethod
     def _screen_lines(lines: List[Dict[str, Any]], cap: Dict[str, Any], r: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -396,6 +453,7 @@ class AutoRunner:
     # ------------------------------------------------------------ texto -> tradução (por box)
     def _lines(self, st: Dict[str, Any], lines: List[Dict[str, Any]], r: Dict[str, Any]) -> Dict[str, Any]:
         boxes = plan_boxes(lines, str(r["id"]))
+        st["last_read_at"] = self.now()
         st["ocr"] += 1
         self.tot["ocr"] += 1
         if not boxes:  # sem palavras: nada vai para a tradução

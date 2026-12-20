@@ -7,10 +7,17 @@ composta na tela quando a UI do Steam está visível — ou seja, com o QAM/menu
 Foi exatamente o sintoma da 0.8.2 ("a imagem só apareceu quando aperto o QAM"): o helper
 não tinha subido e o plugin caiu na Fase A em silêncio.
 
-Desde a 0.8.3: a Fase B é sempre tentada (a configuração antiga de desligar o helper é
-ignorada), há novas tentativas com espera crescente enquanto o automático estiver ligado
-e o estado expõe `visible_without_qam` para a UI avisar quando estiver só na Fase A.
-Cada box traduzida é desenhada no seu próprio retângulo, rente à escrita."""
+Desde a 0.8.3: a Fase B é sempre tentada, há novas tentativas com espera crescente
+enquanto o automático estiver ligado e o estado expõe `visible_without_qam` para a UI
+avisar quando estiver só na Fase A. Cada box traduzida é desenhada no seu próprio
+retângulo, rente à escrita.
+
+0.8.4 — no teste real da 0.8.3 o helper deu só "(timeout)": o stderr era descartado e um
+crash antes do READY virava "timeout", escondendo a causa. Agora o stderr e o código de
+saída são capturados e o erro exposto é o motivo real (com a etapa em que travou, se for
+timeout de verdade). A exibição por cima do jogo também deixou de ser opcional: a
+configuração antiga desligada é migrada para ligada, sem botão na UI. E durante a
+configuração das áreas/guia as boxes são pausadas/limpas, para não ficarem sobre a prévia."""
 import glob
 import json
 import os
@@ -22,7 +29,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 HELPER = "overlay_x11.py"
-START_WAIT_S = 3.0
+START_WAIT_S = 8.0  # o helper sonda displays com prazo próprio (5 s); aqui sobra margem
 MAX_TEXT = 400
 RETRY_MIN_S = 5.0
 RETRY_MAX_S = 60.0
@@ -81,6 +88,7 @@ def helper_env(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     XDG_RUNTIME_DIR; sem isso o helper não acha o XWayland do Gamescope e a exibição
     cai na Fase A (só visível com o QAM aberto)."""
     env = dict(os.environ if base is None else base)
+    env.pop("WAYLAND_DISPLAY", None)  # o helper é X11 puro; Wayland herdado só confunde
     if not env.get("XDG_RUNTIME_DIR"):
         for cand in [f"/run/user/{os.getuid()}"] + sorted(glob.glob("/run/user/*")):
             if os.path.isdir(cand):
@@ -98,39 +106,117 @@ def helper_env(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     return env
 
 
+def choose_python() -> str:
+    """Python do helper: o do sistema, não o empacotado do Decky (que pode não enxergar
+    as libs X11 do sistema nem ter o mesmo ambiente)."""
+    if os.path.isfile("/usr/bin/python3") and os.access("/usr/bin/python3", os.X_OK):
+        return "/usr/bin/python3"
+    return shutil.which("python3") or "/usr/bin/python3"
+
+
 class Helper:
-    """Processo filho que desenha as boxes. Fala por linhas JSON no stdin; responde READY ou ERR <motivo>."""
+    """Processo filho que desenha as boxes. Fala por linhas JSON no stdin; durante a subida
+    emite "STAGE <etapa>" e depois READY ou ERR <motivo> no stdout.
+
+    O stderr é capturado (antes era DEVNULL): se o helper cair antes do READY, o erro
+    exposto é o motivo real — código de saída + última linha do stderr — e não um
+    "timeout" genérico. Timeout de verdade informa a etapa em que travou."""
 
     def __init__(self, script: str, python: str = "") -> None:
         self.script = script
-        self.python = python or shutil.which("python3") or "/usr/bin/python3"
+        self.python = python or choose_python()
         self.proc: Optional[subprocess.Popen] = None  # type: ignore[type-arg]
         self.error = ""
+        self.stage = ""
+        self._stderr_tail: List[str] = []
+        self._drain: Optional[threading.Thread] = None
         self._lock = threading.Lock()
 
     @property
     def running(self) -> bool:
         return bool(self.proc and self.proc.poll() is None)
 
+    def _drain_stderr(self, stream) -> None:  # type: ignore[no-untyped-def]
+        try:
+            for line in stream:
+                line = line.strip()
+                if line:
+                    self._stderr_tail = (self._stderr_tail + [line])[-8:]
+        except (OSError, ValueError):
+            pass
+
+    def _fail_reason(self, fallback: str) -> str:
+        tail = self._stderr_tail[-1][:180] if self._stderr_tail else ""
+        return f"{fallback}: {tail}" if tail else fallback
+
     def start(self) -> bool:
         with self._lock:
             if self.running:
                 return True
-            self.error = ""
+            self.error, self.stage, self._stderr_tail = "", "", []
             try:
-                self.proc = subprocess.Popen([self.python, self.script], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                             stderr=subprocess.DEVNULL, text=True, bufsize=1, env=helper_env())
-                out = self.proc.stdout
-                ready, _, _ = select.select([out], [], [], START_WAIT_S)
-                line = out.readline().strip() if ready and out else ""
+                self.proc = subprocess.Popen([self.python, "-I", self.script], stdin=subprocess.PIPE,
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                             text=True, bufsize=1, env=helper_env())
+                # stdout é lido cru (os.read): misturar select com readline bufferizado
+                # perde linhas que já estão no buffer do Python e o start dá timeout.
             except (OSError, ValueError) as e:
                 self.error, self.proc = f"spawn: {e}", None
                 return False
-            if line != "READY":
-                self.error = line[4:].strip() if line.startswith("ERR ") else "timeout"
-                self._kill()
-                return False
-            return True
+            self._drain = threading.Thread(target=self._drain_stderr, args=(self.proc.stderr,), daemon=True)
+            self._drain.start()
+            fd = self.proc.stdout.fileno() if self.proc.stdout else -1
+            deadline = time.monotonic() + START_WAIT_S
+            buf = b""
+            lines: List[str] = []
+            while True:
+                if not lines:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        self.error = self._fail_reason(f"timeout@{self.stage or 'start'}")
+                        self._kill()
+                        return False
+                    ready, _, _ = select.select([fd], [], [], min(left, 0.25))
+                    if not ready:
+                        if self.proc.poll() is not None:
+                            break  # morreu sem dizer nada: o motivo vem do stderr/exit code
+                        continue
+                    try:
+                        chunk = os.read(fd, 4096)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        break  # stdout fechou: crash ou saída antes do READY
+                    buf += chunk
+                    while b"\n" in buf:
+                        raw, buf = buf.split(b"\n", 1)
+                        lines.append(raw.decode("utf-8", "replace").strip())
+                    continue
+                line = lines.pop(0)
+                if not line:
+                    continue
+                if line == "READY":
+                    self.stage = "ready"
+                    return True
+                if line.startswith("STAGE "):
+                    self.stage = line[6:].strip()
+                    continue
+                if line.startswith("ERR "):
+                    self.error = self._fail_reason(line[4:].strip() or "err")
+                    self._kill()
+                    return False
+                self.stage = line[:60]  # linha inesperada: guarda como pista da etapa
+            rc = self.proc.poll()
+            if rc is None:
+                try:
+                    rc = self.proc.wait(1)
+                except subprocess.TimeoutExpired:
+                    rc = None
+            if self._drain:
+                self._drain.join(0.5)
+            self.error = self._fail_reason(f"exit {rc}" if rc is not None else f"timeout@{self.stage or 'start'}")
+            self._kill()
+            return False
 
     def send(self, items: List[Dict[str, Any]]) -> bool:
         with self._lock:
@@ -141,7 +227,7 @@ class Helper:
                 self.proc.stdin.flush()
                 return True
             except (OSError, ValueError):
-                self.error = "pipe"
+                self.error = self._fail_reason("pipe")
                 self._kill()
                 return False
 
@@ -177,6 +263,7 @@ class OverlayController:
         self.state = OverlayState()
         self.phase = "off"  # off | A | B
         self.auto = False
+        self._configuring = 0  # telas de configuração abertas (contador: guia -> editor)
         self._retry_at = 0.0
         self._retry_wait = RETRY_MIN_S
 
@@ -187,24 +274,50 @@ class OverlayController:
         except (OSError, ValueError):
             d = {}
         d = d if isinstance(d, dict) else {}
-        # "helper": a Fase A sozinha só aparece com o QAM aberto, então desligar o
-        # helper deixou de ser opção na 0.8.3 (configuração antiga é ignorada).
-        return {"enabled": d.get("enabled") is not False, "helper": True}
+        # 0.8.4: exibir por cima do jogo é o coração da estratégia e não é mais opcional.
+        # Configuração antiga desligada (enabled/helper false) é migrada para ligada —
+        # no teste da 0.8.3 ela estava desligada e nada aparecia sem o QAM.
+        return {"enabled": True, "helper": True}
 
-    def set_config(self, enabled: bool, helper: bool = True) -> Dict[str, bool]:
+    def set_config(self, enabled: bool = True, helper: bool = True) -> Dict[str, bool]:
+        """Compatibilidade com o front antigo: os argumentos são ignorados, a exibição
+        fica sempre ligada (ver config())."""
         os.makedirs(os.path.dirname(self.cfg_path), exist_ok=True)
         tmp = self.cfg_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"enabled": bool(enabled), "helper": True}, fh)
+            json.dump({"enabled": True, "helper": True}, fh)
         os.replace(tmp, self.cfg_path)
-        if self.auto:
-            if not enabled:
-                self.helper.stop()
-                self.phase = "off"
-            elif self.phase == "off":
-                self._try_helper()
+        if self.auto and self.phase == "off":
+            self._try_helper()
             self.push()
         return self.config()
+
+    @property
+    def configuring(self) -> bool:
+        return self._configuring > 0
+
+    def set_configuring(self, active: bool) -> bool:
+        """Pausa/limpa as boxes enquanto o usuário configura áreas/botões (editor/guia).
+
+        Contador porque o guia navega para o editor: uma tela sai e a outra entra, e a
+        exibição só retoma quando nenhuma tela de configuração estiver aberta. As boxes
+        guardadas não são desenhadas durante a pausa; ao sair, push() retoma."""
+        before = self._configuring
+        if active:
+            self._configuring += 1
+            if before == 0 and self.phase == "B":
+                self.helper.send([])  # limpa a janela do helper já
+        else:
+            self._configuring = max(0, self._configuring - 1)
+        if (before == 0) != (self._configuring == 0):
+            self.push()  # só nas transições entrar/sair da configuração
+        return self.configuring
+
+    def on_regions_saved(self, regions: List[Dict[str, Any]]) -> None:
+        """Regiões mudaram no editor: boxes antigas não valem mais para a nova geometria."""
+        self.state.set_regions(regions)
+        self.state.clear()
+        self.push()
 
     def _try_helper(self) -> bool:
         if self.helper.start():
@@ -217,7 +330,7 @@ class OverlayController:
         return False
 
     def _maybe_retry_helper(self) -> None:
-        if self.auto and self.phase == "A" and self.now() >= self._retry_at:
+        if self.auto and not self.configuring and self.phase == "A" and self.now() >= self._retry_at:
             self._try_helper()
 
     def on_auto_start(self, regions: List[Dict[str, Any]]) -> None:
@@ -225,10 +338,7 @@ class OverlayController:
         self.state.set_regions(regions)
         self.state.clear()
         self._retry_wait = RETRY_MIN_S
-        if not self.config()["enabled"]:
-            self.phase = "off"
-        else:
-            self._try_helper()
+        self._try_helper()  # exibição sempre ligada (0.8.4)
         self.push()
 
     def on_auto_stop(self) -> None:
@@ -253,12 +363,19 @@ class OverlayController:
             changed = self.state.clear(rid)
         else:
             return
+        if self.configuring:
+            return  # guarda o estado, mas nada é desenhado sobre a tela de configuração
         before = self.phase
         self._maybe_retry_helper()
         if changed or self.phase != before:
             self.push()
 
     def push(self) -> None:
+        if self.configuring:
+            if self.phase == "B":
+                self.helper.send([])
+            self.emit("overlay_state", self.view([]))
+            return
         self._maybe_retry_helper()
         items = self.state.items()
         if self.phase == "B" and not self.helper.send(items):
@@ -270,6 +387,9 @@ class OverlayController:
 
     def view(self, items: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         items = self.state.items() if items is None else items
-        return {"phase": self.phase, "auto": self.auto, "items": items if self.phase == "A" else [],
-                "visible_without_qam": self.phase == "B",
-                "helper_error": self.helper.error, **self.config()}
+        shown = items if self.phase == "A" and not self.configuring else []
+        return {"phase": self.phase, "auto": self.auto, "items": shown,
+                "visible_without_qam": self.phase == "B" and not self.configuring,
+                "configuring": self.configuring,
+                "helper_error": self.helper.error,
+                "helper_stage": getattr(self.helper, "stage", ""), **self.config()}
