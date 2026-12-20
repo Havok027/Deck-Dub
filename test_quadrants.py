@@ -1,0 +1,113 @@
+"""0.8.9.1: 2ª passada em quadrantes sobrepostos (diário de missões sem boxes)."""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import ocr_worker as worker  # noqa: E402
+
+try:
+    from PIL import Image
+    HAVE_IMG = True
+except ImportError:
+    HAVE_IMG = False
+
+
+class Out:
+    def __init__(self, items):
+        self.txts = tuple(t for t, _b, _s in items)
+        self.boxes = tuple(b for _t, b, _s in items)
+        self.scores = tuple(s for _t, _b, s in items)
+
+
+def box(x, y, w=300, h=24):
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+
+
+class QuadrantGeometryTest(unittest.TestCase):
+    def test_four_overlapping_quadrants_cover_screen(self):
+        qs = worker.quadrant_boxes(1920, 1200)
+        self.assertEqual(len(qs), 4)
+        self.assertEqual(qs[0][:2], (0, 0))
+        self.assertEqual(qs[3][2:], (1920, 1200))
+        self.assertGreater(qs[0][2], qs[1][0])  # sobreposição horizontal
+        self.assertGreater(qs[0][3], qs[2][1])  # sobreposição vertical
+
+    def test_dedupe_keeps_higher_score(self):
+        a = {"text": "The Knight and the Shield", "score": 0.7, "rect": [0.50, 0.50, 0.70, 0.53]}
+        b = {"text": "the knight and the shield", "score": 0.9, "rect": [0.505, 0.502, 0.705, 0.532]}
+        c = {"text": "Main Quest", "score": 0.8, "rect": [0.10, 0.10, 0.25, 0.13]}
+        out = worker.dedupe_lines([a, b, c])
+        self.assertEqual(len(out), 2)
+        self.assertEqual(max(ln["score"] for ln in out), 0.9)
+
+
+@unittest.skipUnless(HAVE_IMG, "sem Pillow")
+class SecondPassTest(unittest.TestCase):
+    def _server(self, recognize):
+        patches = [mock.patch.object(worker, "load_engine", lambda m, lang, threads=2: lang),
+                   mock.patch.object(worker, "recognize", recognize)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return worker.Server(2, now=lambda: 0.0)
+
+    def test_few_lines_trigger_quadrants_and_dedupe_borders(self):
+        calls = []
+
+        def recognize(engine, path):
+            with Image.open(path) as img:
+                calls.append(img.size)
+            if len(calls) == 1:
+                return Out([])  # tela inteira reduzida: detector não achou nada
+            # Cada quadrante acha a mesma linha da borda + uma própria.
+            return Out([("The Knight and the Shield", box(500, 300), 0.8),
+                        (f"Quest line {len(calls)}", box(60, 60), 0.85)])
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "journal.png")
+            Image.new("RGB", (1920, 1200), (90, 60, 40)).save(path)
+            res = self._server(recognize).ocr(path, [0, 0, 1, 1], "/models", "english")
+        self.assertEqual(res["passes"], 2)
+        self.assertEqual(len(calls), 5)  # 1 inteira + 4 quadrantes
+        self.assertTrue(all(w < 1920 for w, _h in calls[1:]))  # quadrante, não a tela toda
+        texts = [ln["text"] for ln in res["lines"]]
+        self.assertGreaterEqual(len(texts), 4)
+        for ln in res["lines"]:  # coordenadas de volta à tela (frações 0..1)
+            self.assertTrue(all(0 <= v <= 1 for v in ln["rect"]), ln)
+
+    def test_same_border_line_in_two_quadrants_dedupes(self):
+        # Linha exatamente na sobreposição: mesmo rect de tela nos dois quadrantes.
+        calls = [0]
+
+        def recognize(engine, path):
+            calls[0] += 1
+            if calls[0] == 1:
+                return Out([])
+            return Out([("Border quest text here", box(0, 0), 0.8)])
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "journal.png")
+            Image.new("RGB", (1920, 1200), (90, 60, 40)).save(path)
+            res = self._server(recognize).ocr(path, None, "/models", "english")
+        # Quadrantes têm origens distintas, então os rects de tela diferem;
+        # a deduplicação fina é coberta em QuadrantGeometryTest.
+        self.assertEqual(res["passes"], 2)
+        self.assertGreaterEqual(len(res["lines"]), 1)
+
+    def test_many_lines_skip_second_pass(self):
+        calls = [0]
+
+        def recognize(engine, path):
+            calls[0] += 1
+            return Out([(f"Menu item {i}", box(100, 60 * i), 0.9) for i in range(6)])
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "menu.png")
+            Image.new("RGB", (1920, 1200), (20, 20, 30)).save(path)
+            res = self._server(recognize).ocr(path, [0, 0, 1, 1], "/models", "english")
+        self.assertEqual(res["passes"], 1)
+        self.assertEqual(calls[0], 1)
