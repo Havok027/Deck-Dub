@@ -150,14 +150,14 @@ class Plugin:
                 return full
             Plugin._screen = (int(full.get("w", 0)), int(full.get("h", 0)))
             if crop is None or not Plugin._screen[0]:
-                return {"ok": True, "file": full["file"], "crop": crop}
+                return {"ok": True, "file": full["file"], "crop": crop, "rect_space": "screen"}
         res = capture_region(d, crop, Plugin._screen)
         if res.get("ok"):
             return res
         full = capture_frame(d)
         if full.get("ok"):
             Plugin._screen = (int(full.get("w", 0)) or Plugin._screen[0], int(full.get("h", 0)) or Plugin._screen[1])
-            return {"ok": True, "file": full["file"], "crop": crop}
+            return {"ok": True, "file": full["file"], "crop": crop, "rect_space": "screen"}
         return full
 
     def _auto_translate(self, text: str) -> Dict[str, Any]:
@@ -185,6 +185,9 @@ class Plugin:
             pass
 
     def _auto_emit(self, name: str, payload: Dict[str, Any]) -> None:
+        if name == "auto_translation":
+            decky.logger.info(f"auto: região {payload.get('region')} com {len(payload.get('items', []))} box(es) "
+                              f"traduzida(s) separadamente; overlay fase {self._overlay().phase}")
         try:
             self._overlay().on_event(name, payload)  # só texto, sem rede: não gasta tokens
         except Exception as e:  # noqa: BLE001
@@ -218,14 +221,19 @@ class Plugin:
         if self._ocr_mgr().status()["state"] != "ready":
             return {"ok": False, "error": "not_ready"}
         regs = self._regions().get(key)["regions"]
-        if not any(r["mode"] == "auto" and r["enabled"] for r in regs):
+        if not any(r["enabled"] for r in regs):  # 0.8.3: sem modo manual, toda região ativada é automática
             return {"ok": False, "error": "no_auto_regions"}
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
         started = self._auto_runner().start(str(key))
         if started:
             await asyncio.to_thread(self._overlay().on_auto_start, regs)
-            decky.logger.info(f"overlay fase {self._overlay().phase} {self._overlay().helper.error}".strip())
+            ovl = self._overlay()
+            decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
+            if ovl.phase == "A":
+                decky.logger.warning(
+                    "overlay na Fase A: a tradução só aparece com o QAM/menu aberto; "
+                    f"tentando a Fase B de novo em seguida (erro do helper: {ovl.helper.error or '?'})")
         decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
         return {"ok": True, "started": started}
 
@@ -242,7 +250,7 @@ class Plugin:
         return st
 
     async def translate_region_now(self, key: str, region_id: str) -> Dict[str, Any]:
-        """Leitura manual de uma área: foto, OCR e, só se achar palavras, tradução."""
+        """Leitura imediata de uma região (diagnóstico): foto, OCR e tradução box a box."""
         regs = self._regions().get(key)["regions"]
         r = next((x for x in regs if x["id"] == region_id), None)
         if r is None:
@@ -344,7 +352,8 @@ class Plugin:
         except (OSError, ValueError):
             d = {}
         d = d if isinstance(d, dict) else {}
-        return {"action": "auto" if d.get("action") == "auto" else "screen", "codes": clean_codes(d.get("codes"))}
+        # 0.8.3: o atalho só liga/desliga o automático (sem ação manual de tela).
+        return {"action": "auto", "codes": clean_codes(d.get("codes"))}
 
     def _input_save(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
         os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
@@ -368,7 +377,7 @@ class Plugin:
 
     async def set_input_action(self, action: str) -> Dict[str, Any]:
         cfg = self._input_cfg()
-        cfg["action"] = "auto" if action == "auto" else "screen"
+        cfg["action"] = "auto"
         return self._input_save(cfg)
 
     async def evdev_record(self) -> Dict[str, Any]:

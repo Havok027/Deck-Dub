@@ -136,7 +136,7 @@ def _dilate(mask, r):
     return out
 
 
-def detect_subtitles(path, max_regions=3):
+def detect_subtitles(path, max_regions=12):
     """Acha faixas de texto claro colado em pixels escuros (contorno ou fundo), numa imagem reduzida.
     Devolve retângulos [x, y, w, h] em frações da imagem, os mais prováveis primeiro."""
     import numpy as np
@@ -177,9 +177,9 @@ def detect_subtitles(path, max_regions=3):
         density = float(sub[:, x0:x1 + 1].sum()) / (bw * bh)
         if bw < 0.10 * Ws or bw / bh < 2.5 or not 0.03 <= density <= 0.6:
             continue
-        px = 0.02
+        px = 0.004
         fx0, fx1 = max(0.0, x0 / Ws - px), min(1.0, (x1 + 1) / Ws + px)
-        fy0, fy1 = max(0.0, (y0 - 0.5 * bh) / Hs), min(1.0, (y1 + 1 + 0.5 * bh) / Hs)
+        fy0, fy1 = max(0.0, (y0 - 0.15 * bh) / Hs), min(1.0, (y1 + 1 + 0.15 * bh) / Hs)
         found.append((int(sub.sum()), [round(fx0, 4), round(fy0, 4), round(fx1 - fx0, 4), round(fy1 - fy0, 4)]))
     found.sort(key=lambda t: -t[0])
     return [r for _, r in found[:max_regions]]
@@ -198,16 +198,22 @@ def _unit(a, b, aspect):
             min(ax1 - ax0, bx1 - bx0), min(ay1 - ay0, by1 - by0), max(ay1 - ay0, by1 - by0))
 
 
-def group_lines(lines, aspect=1.6, max_areas=6, min_score=0.5):
-    """Junta linhas de texto vizinhas (mesma linha ou empilhadas) em áreas.
-    Devolve [{"rect": [x, y, w, h], "lines": n, "chars": n}], as com mais texto primeiro."""
+def group_lines(lines, aspect=1.6, max_areas=12, min_score=0.5):
+    """Agrupa linhas em boxes rentes às escritas (0.8.3).
+
+    Só junta o que é claramente o mesmo bloco de legenda: fragmentos da mesma linha ou
+    linhas empilhadas com folga vertical pequena, sobreposição horizontal forte e sem
+    pontuação final na linha de cima. Botões de menu e legendas distintas da cena ficam
+    em boxes separadas (antes o menu inteiro virava uma área só e as traduções se uniam).
+    Devolve [{"rect": [x, y, w, h], "lines": n, "chars": n}] em ordem de leitura."""
+    import re as _re
     items = []
     for ln in lines:
         r = ln.get("rect") or []
-        txt = str(ln.get("text", ""))
+        txt = str(ln.get("text", "")).strip()
         if len(r) == 4 and float(ln.get("score", 0)) >= min_score and sum(c.isalnum() for c in txt) >= 2 \
                 and r[2] > r[0] and r[3] > r[1]:
-            items.append((r, sum(c.isalnum() for c in txt)))
+            items.append((r, txt))
     parent = list(range(len(items)))
 
     def find(i):
@@ -216,40 +222,46 @@ def group_lines(lines, aspect=1.6, max_areas=6, min_score=0.5):
             i = parent[i]
         return i
 
+    terminal = _re.compile(r"[.!?…][\"\'”’)]?$")
     for i in range(len(items)):
         for j in range(i + 1, len(items)):
-            a, b = items[i][0], items[j][0]
-            hgap, vgap, hov, vov, wmin, hmin, hmax = _unit(a, b, aspect)
-            ratio = hmax / max(hmin, 1e-6)
-            if ratio > 2.2:  # letras de tamanhos muito diferentes (logo x botão) não se juntam
+            (a, ta), (b, tb) = items[i], items[j]
+            ha, hb = a[3] - a[1], b[3] - b[1]
+            hmin, hmax = min(ha, hb), max(ha, hb)
+            if hmax / max(hmin, 1e-6) > 1.6:
                 continue
-            same_row = vov >= 0.5 * hmin and hgap <= 2.0 * hmax
-            stacked = vgap <= 0.9 * hmax and hov >= 0.3 * wmin
-            # botões de menu: textos alinhados (esquerda ou centro) e empilhados com folga maior
-            ca, cb = (a[0] + a[2]) / 2 * aspect, (b[0] + b[2]) / 2 * aspect
-            aligned = abs(a[0] - b[0]) * aspect <= 1.5 * hmax or abs(ca - cb) <= 1.5 * hmax
-            menu = ratio <= 1.6 and aligned and vgap <= 3.0 * hmax
-            if same_row or stacked or menu:
+            vov = min(a[3], b[3]) - max(a[1], b[1])
+            hov = min(a[2], b[2]) - max(a[0], b[0])
+            hgap = max(a[0], b[0]) - min(a[2], b[2])
+            same_row = vov >= 0.5 * hmin and hgap <= 1.2 * hmax
+            top, bottom = ((a, ta), (b, tb)) if a[1] <= b[1] else ((b, tb), (a, ta))
+            vgap = bottom[0][1] - top[0][3]
+            wmin = min(a[2] - a[0], b[2] - b[0])
+            stacked = 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not terminal.search(top[1])
+            if same_row or stacked:
                 parent[find(i)] = find(j)
     groups = {}
-    for i, (r, n) in enumerate(items):
-        groups.setdefault(find(i), []).append((r, n))
+    for i, (r, txt) in enumerate(items):
+        groups.setdefault(find(i), []).append((r, txt))
     out = []
     for members in groups.values():
         x0 = min(r[0] for r, _ in members)
         y0 = min(r[1] for r, _ in members)
         x1 = max(r[2] for r, _ in members)
         y1 = max(r[3] for r, _ in members)
-        avg_h = sum(r[3] - r[1] for r, _ in members) / len(members)
-        fx0, fx1 = max(0.0, x0 - 0.012), min(1.0, x1 + 0.012)
-        fy0, fy1 = max(0.0, y0 - 0.4 * avg_h), min(1.0, y1 + 0.4 * avg_h)
+        # Folga mínima: rente à escrita, só para a captura/OCR não cortar a letra.
+        pad_x, pad_y = 0.004, min(0.006, 0.15 * (y1 - y0))
+        fx0, fx1 = max(0.0, x0 - pad_x), min(1.0, x1 + pad_x)
+        fy0, fy1 = max(0.0, y0 - pad_y), min(1.0, y1 + pad_y)
         out.append({"rect": [round(fx0, 4), round(fy0, 4), round(fx1 - fx0, 4), round(fy1 - fy0, 4)],
-                    "lines": len(members), "chars": sum(n for _, n in members)})
-    out.sort(key=lambda g: -g["chars"])
-    return out[:max_areas]
+                    "lines": len(members), "chars": sum(sum(c.isalnum() for c in t) for _, t in members)})
+    if len(out) > max_areas:  # excesso é ruído: fica com as boxes com mais texto
+        out = sorted(out, key=lambda g: -g["chars"])[:max_areas]
+    out.sort(key=lambda g: (int(g["rect"][1] * 50), g["rect"][0]))
+    return out
 
 
-def find_text_areas(path, models, threads=2, max_areas=6):
+def find_text_areas(path, models, threads=2, max_areas=12):
     """Lê a tela inteira (reduzida a 1280 px de largura) e marca todos os lugares com texto.
     Se a leitura não achar nada, tenta a detecção pela cor."""
     from PIL import Image
@@ -437,7 +449,7 @@ def main(argv):
             emit({"ok": True, "rects": detect_subtitles(opt(argv, "--image")), "ms": int((time.time() - t0) * 1000)})
             return 0
         if cmd == "find":
-            rects, how = find_text_areas(opt(argv, "--image"), models, threads, int(opt(argv, "--max", default="6")))
+            rects, how = find_text_areas(opt(argv, "--image"), models, threads, int(opt(argv, "--max", default="12")))
             emit({"ok": True, "rects": rects, "how": how, "ms": int((time.time() - t0) * 1000)})
             return 0
         if cmd == "selftest":

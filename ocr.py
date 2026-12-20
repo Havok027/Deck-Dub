@@ -413,7 +413,7 @@ class OcrManager:
             return {"ok": False, "error": "no_capture"}
         # 0.7.1: acha todos os lugares com texto lendo a tela; sem o modelo de inglês, cai na detecção pela cor
         if self.models.installed(DEFAULT_FAMILY):
-            return self._worker(["find", "--image", image, "--models", self.models.dir, "--max", "6"], 120)
+            return self._worker(["find", "--image", image, "--models", self.models.dir, "--max", "12"], 120)
         return self._worker(["detect", "--image", image], 60)
 
     def detect_language(self, image: str, crop: Any = None) -> Dict[str, Any]:

@@ -5,6 +5,7 @@ Entrada (stdin): uma linha JSON por atualização: {"items":[{"rect":[x,y,w,h],"
 Saída (stdout): READY ou ERR <motivo>. Sai quando o stdin fecha."""
 import ctypes
 import ctypes.util
+import glob
 import json
 import os
 import select
@@ -63,15 +64,33 @@ class XFontStruct(ctypes.Structure):
 
 
 def open_display(x11):  # type: ignore[no-untyped-def]
-    names = [os.environ.get("DISPLAY", ""), ":0", ":1"]
-    auths = [os.environ.get("XAUTHORITY", ""), "/run/user/1000/gdm/Xauthority", "/home/deck/.Xauthority"]
-    for n in [n for n in names if n]:
+    # O backend do Decky pode subir sem DISPLAY/XAUTHORITY: descobre pelos sockets do
+    # XWayland do Gamescope e pelos arquivos de autorização usuais. Sem isso o helper
+    # não sobe e a tradução só aparece com o QAM aberto (Fase A).
+    names = [os.environ.get("DISPLAY", "")]
+    names += [":" + os.path.basename(s)[1:] for s in sorted(glob.glob("/tmp/.X11-unix/X*"))]
+    names += [":0", ":1", ":2"]
+    auths = [os.environ.get("XAUTHORITY", ""), "/run/user/1000/gdm/Xauthority",
+             os.path.expanduser("~/.Xauthority"), "/home/deck/.Xauthority"]
+    auths += sorted(glob.glob("/run/user/*/xauth_*"))
+    auths += sorted(glob.glob("/run/user/*/.mutter-Xwaylandauth.*"))
+    seen = set()
+    for n in names:
+        if not n or n in seen:
+            continue
+        seen.add(n)
         for a in auths:
             if a and os.path.exists(a):
                 os.environ["XAUTHORITY"] = a
+            elif a:
+                continue
             d = x11.XOpenDisplay(n.encode())
             if d:
                 return d
+        os.environ.pop("XAUTHORITY", None)
+        d = x11.XOpenDisplay(n.encode())
+        if d:
+            return d
     return None
 
 
@@ -100,7 +119,11 @@ def main() -> None:
     vi = XVisualInfo()
     if not x11.XMatchVisualInfo(dpy, screen, 32, 4, ctypes.byref(vi)):  # 4 = TrueColor
         fail("no_argb_visual", 3)
-    font = x11.XLoadQueryFont(dpy, b"fixed")
+    font = None
+    for pat in (b"-*-fixed-medium-r-*-*-20-*-*-*-*-*-*-*", b"-*-fixed-medium-r-*-*-16-*-*-*-*-*-*-*", b"fixed"):
+        font = x11.XLoadQueryFont(dpy, pat)
+        if font:
+            break
     if not font:
         fail("no_font", 3)
     cmap = x11.XCreateColormap(dpy, root, ctypes.c_void_p(vi.visual), 0)
@@ -117,7 +140,7 @@ def main() -> None:
     xfix.XFixesSetWindowShapeRegion(dpy, win, 2, 0, 0, region)  # 2 = ShapeInput vazio: clique passa direto
     gc = x11.XCreateGC(dpy, win, 0, None)
     x11.XSetFont(dpy, gc, font.contents.fid)
-    x11.XMapWindow(dpy, win)
+    x11.XMapRaised(dpy, win)
     x11.XFlush(dpy)
     print("READY", flush=True)
 

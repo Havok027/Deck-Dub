@@ -1,18 +1,17 @@
-"""Tradução da tela congelada (0.8.0): uma foto, leitura das áreas marcadas, tradução e a lista de
+"""Tradução da tela congelada: uma foto, leitura das regiões, tradução e a lista de
 caixas para o front desenhar a tradução por cima da imagem.
 
-Menus (várias linhas curtas) são traduzidos linha a linha, cada uma no lugar do texto original.
-Diálogos e legendas (frases) viram um bloco só por área."""
-import re
+Desde a 0.8.3 vale a mesma regra do automático: cada box (rente à escrita) é traduzida
+separadamente. Antes, tudo que não era menu curto virava um bloco só por área, o que
+unia legendas distintas numa tradução incorreta."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Tuple
 
-from auto import MIN_SCORE, has_words, norm_text
+from auto import plan_boxes
 
-MAX_AREAS = 6
-MAX_ITEMS = 24
-PUNCT_END = re.compile(r"[,.;:!?…]$")
+MAX_AREAS = 12
+MAX_ITEMS = 32
 
 
 class ScreenDeps:
@@ -23,45 +22,9 @@ class ScreenDeps:
         self.translate, self.cache, self.preview = translate, cache, preview
 
 
-def good_lines(lines: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    out = []
-    for ln in lines or []:
-        r = ln.get("rect") or []
-        if len(r) == 4 and float(ln.get("score", 0)) >= MIN_SCORE and has_words(str(ln.get("text", ""))):
-            out.append(ln)
-    out.sort(key=lambda ln: (int(float(ln["rect"][1]) * 50), float(ln["rect"][0])))
-    return out
-
-
-def is_menu(lines: List[Dict[str, Any]]) -> bool:
-    """Várias linhas curtas, sem pontuação de frase: botões de menu, não um diálogo."""
-    if len(lines) < 2:
-        return False
-    for ln in lines:
-        txt = str(ln.get("text", "")).strip()
-        if len(txt.split()) > 3 or len(txt) > 26 or PUNCT_END.search(txt):
-            return False
-    return True
-
-
-def _box(rects: List[List[float]], pad_x: float, pad_y: float) -> List[float]:
-    x0 = max(0.0, min(r[0] for r in rects) - pad_x)
-    y0 = max(0.0, min(r[1] for r in rects) - pad_y)
-    x1 = min(1.0, max(r[2] for r in rects) + pad_x)
-    y1 = min(1.0, max(r[3] for r in rects) + pad_y)
-    return [round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)]
-
-
 def plan_items(lines: List[Dict[str, Any]], area_id: str) -> List[Dict[str, Any]]:
-    """Decide o que traduzir de uma área: [{id, rect [x,y,w,h], original}]."""
-    good = good_lines(lines)
-    if not good:
-        return []
-    if is_menu(good):
-        return [{"id": f"{area_id}.{i}", "rect": _box([[float(v) for v in ln["rect"]]], 0.004, 0.004),
-                 "original": str(ln["text"]).strip()} for i, ln in enumerate(good)]
-    text = norm_text(good)
-    return [{"id": area_id, "rect": _box([[float(v) for v in ln["rect"]] for ln in good], 0.006, 0.006), "original": text}]
+    """Boxes de uma região: [{id, rect [x,y,w,h] rente ao texto, original}], uma tradução por box."""
+    return plan_boxes(lines, area_id)
 
 
 def translate_screen(d: ScreenDeps, now: Callable[[], float] = time.monotonic) -> Dict[str, Any]:

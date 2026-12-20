@@ -300,7 +300,8 @@ def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = de
             rc, _, err = run(cmd, CAPTURE_TIMEOUT)
             if rc == 0 and os.path.isfile(out) and os.path.getsize(out) > 200:
                 _TARGET["t"] = tgt
-                return {"ok": True, "file": out, "bytes": os.path.getsize(out), "ms": int((time.monotonic() - t0) * 1000)}
+                return {"ok": True, "file": out, "bytes": os.path.getsize(out), "rect_space": "crop",
+                        "ms": int((time.monotonic() - t0) * 1000)}
             last = f"{tgt}: {err.strip() or 'rc ' + str(rc)}"
         _TARGET.clear()
     return fail("timeout" if "tempo esgotado" in last else "gst_failed", last)

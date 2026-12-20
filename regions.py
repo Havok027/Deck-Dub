@@ -1,7 +1,8 @@
 """Regiões da tela onde o OCR atua, salvas por jogo, com limites de consumo.
 
-As coordenadas são frações (0 a 1) da tela. O custo estimado só conta regiões automáticas:
-custo = área (% da tela) x 2 / intervalo (s). Regiões manuais não gastam nada parado."""
+As coordenadas são frações (0 a 1) da tela. Desde a 0.8.3 não há modo manual: toda região
+salva é automática (perfis antigos com "manual" são migrados na leitura) e deve ficar rente
+ao texto. Custo estimado = área (% da tela) x 2 / intervalo (s)."""
 import json
 import os
 import re
@@ -10,12 +11,12 @@ from typing import Any, Dict, List, Tuple
 from ocr import DEFAULT_FAMILY, FAMILIES
 
 LIMITS: Dict[str, Any] = {
-    "max_regions": 6,
-    "max_auto": 3,
+    "max_regions": 12,
+    "max_auto": 12,
     "budget": 60,
     "min_interval": 1,
     "max_interval": 10,
-    "min_size": 0.02,
+    "min_size": 0.015,
     "fullscreen_area": 0.6,
     "pause_battery": 15,
 }
@@ -31,7 +32,7 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
 
 
 def cost(r: Dict[str, Any]) -> int:
-    if r["mode"] != "auto" or not r["enabled"]:
+    if not r["enabled"]:
         return 0
     return int(round(r["w"] * r["h"] * 100 * 2 / r["interval"]))
 
@@ -51,7 +52,7 @@ def clean_region(raw: Any, index: int) -> Dict[str, Any]:
         "name": str(raw.get("name", ""))[:40],
         "x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4),
         "lang": lang if lang in FAMILIES else DEFAULT_FAMILY,
-        "mode": "auto" if raw.get("mode") == "auto" else "manual",
+        "mode": "auto",  # 0.8.3: sem modo manual; perfil antigo é migrado
         "interval": int(_num(raw.get("interval"), LIMITS["min_interval"], LIMITS["max_interval"], 2)),
         "enabled": raw.get("enabled") is not False,
     }
@@ -71,17 +72,19 @@ def sanitize(regions: Any) -> Tuple[List[Dict[str, Any]], List[str]]:
         out = out[:LIMITS["max_regions"]]
         warnings.append("max_regions")
     for r in out:
-        if r["w"] * r["h"] >= LIMITS["fullscreen_area"] and r["mode"] == "auto":
-            r["mode"] = "manual"
-            warnings.append("fullscreen_manual")
-    autos = [r for r in out if r["mode"] == "auto" and r["enabled"]]
-    if len(autos) > LIMITS["max_auto"]:
-        for r in autos[LIMITS["max_auto"]:]:
-            r["mode"] = "manual"
-        warnings.append("auto_limit")
+        if r["w"] * r["h"] >= LIMITS["fullscreen_area"] and r["enabled"]:
+            # Tela cheia automática gastaria demais e juntaria textos distantes: desliga e avisa.
+            # O caminho certo é "Achar textos", que cria regiões rentes a cada escrita.
+            r["enabled"] = False
+            warnings.append("fullscreen_disabled")
+    # Sem modo manual para rebaixar: se o custo passar do teto, espaça a verificação
+    # das regiões mais caras (intervalo maior) até caber ou chegar ao intervalo máximo.
     while sum(cost(r) for r in out) > LIMITS["budget"]:
-        worst = max((r for r in out if cost(r) > 0), key=cost)
-        worst["mode"] = "manual"
+        cand = [r for r in out if cost(r) > 0 and r["interval"] < LIMITS["max_interval"]]
+        if not cand:
+            break
+        worst = max(cand, key=cost)
+        worst["interval"] += 1
         if "budget" not in warnings:
             warnings.append("budget")
     return out, sorted(set(warnings), key=warnings.index)

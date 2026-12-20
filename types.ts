@@ -1,0 +1,227 @@
+export const ROUTE = "/deck-dub/main";
+export const ROUTE_CAPTURE = "/deck-dub/capture";
+export const ROUTE_REGIONS = "/deck-dub/regions";
+export const ROUTE_GUIDE = "/deck-dub/guide";
+export const ROUTE_AUTO = "/deck-dub/auto";
+
+export interface Settings {
+  target_lang: string;
+  source_lang: string;
+  gemini_model: string;
+  fallback_google: boolean;
+  has_key: boolean;
+  key_last4: string;
+  has_or_key: boolean;
+  or_key_last4: string;
+}
+
+export interface Attempt {
+  service: string;
+  model: string;
+  error: string;
+  ms: number;
+}
+
+export interface TestResult {
+  ok: boolean;
+  text?: string;
+  service?: string;
+  model?: string;
+  ms: number;
+  error?: string;
+  detail?: string;
+  attempts?: Attempt[];
+}
+
+export interface CheckItem {
+  id: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface OcrFamily {
+  id: string;
+  label: string;
+  installed: boolean;
+  size_mb: number;
+}
+
+export interface OcrStatus {
+  state: "none" | "installing" | "ready" | "error";
+  step: string;
+  error: string;
+  log: string[];
+  python: string;
+  families: OcrFamily[];
+  download: { family: string; running: boolean; error: string };
+}
+
+export interface OcrLine {
+  text: string;
+  score: number;
+  box: number[][];
+  rect: number[];
+}
+
+export interface OcrResult {
+  ok: boolean;
+  lines?: OcrLine[];
+  ms?: number;
+  load_ms?: number;
+  error?: string;
+  detail?: string;
+}
+
+export interface CaptureInfo {
+  has: boolean;
+  ok?: boolean;
+  preview?: string | null;
+  w?: number;
+  h?: number;
+  ms?: number;
+  method?: string;
+  error?: string;
+  detail?: string;
+}
+
+export interface Region {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  lang: string;
+  mode: "auto"; // 0.8.3: sem modo manual
+  interval: number;
+  enabled: boolean;
+}
+
+export interface RegionProfile {
+  key: string;
+  name: string;
+  regions: Region[];
+  warnings: string[];
+  cost: { total: number; budget: number; per: Record<string, number> };
+  limits: Record<string, number>;
+}
+
+export interface LangScore {
+  family: string;
+  score: number;
+  lines: number;
+}
+
+export interface LangDetect {
+  ok: boolean;
+  best?: string;
+  scores?: LangScore[];
+  error?: string;
+  detail?: string;
+}
+
+export interface RectsResult {
+  ok: boolean;
+  rects?: number[][];
+  error?: string;
+  detail?: string;
+}
+
+export interface AutoBox {
+  id: string;
+  rect: number[];
+  original: string;
+  text: string;
+  cached: boolean;
+}
+
+export interface AutoRegionStatus {
+  id: string;
+  state: string;
+  idle: number;
+  next_in: number;
+  last_text: string;
+  last_translation: string;
+  items?: AutoBox[];
+  last_error: string;
+  pending: boolean;
+  ocr: number;
+  translated: number;
+  cached: number;
+  no_text: number;
+  last_ms: number;
+}
+
+export interface AutoStatus {
+  running: boolean;
+  paused: string;
+  key: string;
+  error: string;
+  totals: Record<string, number>;
+  regions: AutoRegionStatus[];
+  cache: number;
+  uptime: number;
+  battery: { pct: number; charging: boolean } | null;
+}
+
+export interface OnceResult {
+  ok: boolean;
+  found?: boolean;
+  text?: string;
+  translation?: string;
+  items?: AutoBox[];
+  cached?: boolean;
+  ms?: number;
+  error?: string;
+  detail?: string;
+}
+
+export const ROUTE_OVERLAY = "/deck-dub/screen";
+export const ROUTE_SHORTCUT = "/deck-dub/shortcut";
+
+export interface ScreenItem {
+  id: string;
+  rect: number[];
+  original: string;
+  text: string;
+  cached: boolean;
+}
+
+export interface ScreenResult {
+  ok: boolean;
+  error?: string;
+  detail?: string;
+  w?: number;
+  h?: number;
+  frame?: string | null;
+  frame_error?: string;
+  items?: ScreenItem[];
+  skipped?: number;
+  ms?: number;
+}
+
+export interface OverlayView {
+  phase: "off" | "A" | "B";
+  auto: boolean;
+  enabled: boolean;
+  helper: boolean;
+  helper_error: string;
+  visible_without_qam?: boolean;
+  items: { id: string; rect: number[]; text: string }[];
+}
+
+export interface InputCfg {
+  action: "auto";
+  codes: number[];
+  active?: boolean;
+  error?: string;
+}
+
+export interface MangoStatus {
+  found: boolean;
+  file?: string;
+  age?: number;
+  stats?: Record<string, number>;
+  command: string;
+  dir: string;
+}

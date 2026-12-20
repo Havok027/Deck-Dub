@@ -1,9 +1,15 @@
-"""Tradução automática das áreas de texto, pensada para gastar pouco.
+"""Tradução automática por região/box, pensada para gastar pouco.
 
-Ciclo de cada área automática: foto só do recorte -> o leitor compara com a anterior e só lê quando a
-área mudou e parou de mudar -> só se o OCR achar palavras o texto vai para a tradução (antes passa pelo
-cache) -> o resultado é publicado. Parado na mesma cena, o intervalo cresce (1x, 2x, 4x). Há limite de
-traduções por minuto e pausa com a bateria baixa."""
+Estratégia da 0.8.3 (pedida depois do teste da 0.8.2, em que as traduções saíam unidas):
+cada região é capturada/recortada separadamente, o OCR devolve as linhas com suas caixas,
+linhas só são agrupadas quando são claramente o mesmo bloco de legenda e CADA box é
+traduzida e exibida separadamente, rente à escrita. Nunca se junta o texto de boxes
+distintos numa tradução só.
+
+Ciclo de cada região: foto só do recorte -> o leitor compara com a anterior e só lê quando
+a área mudou e parou de mudar -> só se o OCR achar palavras as boxes vão para a tradução
+(antes passam pelo cache) -> o resultado é publicado box a box. Parado na mesma cena, o
+intervalo cresce (1x, 2x, 4x). Há limite de traduções por minuto e pausa com bateria baixa."""
 import difflib
 import json
 import os
@@ -11,18 +17,48 @@ import re
 import threading
 import time
 from collections import OrderedDict, deque
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 WORD_RE = re.compile(r"[^\W\d_]{2,}")  # pelo menos uma palavra de 2 letras (qualquer alfabeto)
 MIN_SCORE = 0.6
 SAME_RATIO = 0.95
-MAX_TR_PER_MIN = 10
+# 7 boxes numa cena (caso relatado) precisam caber com folga; o cache evita repetir gasto.
+MAX_TR_PER_MIN = 30
 RETRY_S = 15.0
 REGION_REFRESH_S = 5.0
+MAX_BOXES = 12  # boxes traduzidas por região; acima disso é ruído de OCR, não legenda
+TERMINAL = re.compile(r"[.!?…][\"'”’)]?$")
+
+
+def _rect(ln: Dict[str, Any]) -> Optional[List[float]]:
+    r = ln.get("rect") or []
+    if len(r) != 4:
+        return None
+    try:
+        x0, y0, x1, y1 = (float(v) for v in r)
+    except (TypeError, ValueError):
+        return None
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return [x0, y0, x1, y1]
+
+
+def good_lines(lines: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Linhas confiáveis, com caixa e com palavras, em ordem de leitura."""
+    out = []
+    for ln in lines or []:
+        txt = str(ln.get("text", "")).strip()
+        if txt and float(ln.get("score", 0)) >= MIN_SCORE and has_words(txt) and _rect(ln):
+            out.append({**ln, "text": txt, "rect": _rect(ln)})
+    out.sort(key=lambda ln: (int(ln["rect"][1] * 50), ln["rect"][0]))
+    return out
 
 
 def norm_text(lines: List[Dict[str, Any]]) -> str:
-    """Junta as linhas confiáveis na ordem de leitura (de cima para baixo, da esquerda para a direita)."""
+    """Texto de UM bloco (linhas já agrupadas), em ordem de leitura.
+
+    Não usar para juntar a região inteira: quem decide o que é um bloco é plan_boxes()."""
     items: List[Tuple[int, float, str]] = []
     for ln in lines or []:
         txt = str(ln.get("text", "")).strip()
@@ -41,6 +77,91 @@ def has_words(text: str) -> bool:
 def same_text(a: str, b: str) -> bool:
     a, b = a.casefold(), b.casefold()
     return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= SAME_RATIO
+
+
+def tight_rect(rects: List[List[float]]) -> List[float]:
+    """Retângulo [x, y, w, h] rente às escritas: só uma folga mínima para o fundo da box
+    não cortar a letra (antes a folga vertical era 0,4x a altura da linha)."""
+    x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+    x1, y1 = max(r[2] for r in rects), max(r[3] for r in rects)
+    pad_x = 0.004
+    pad_y = min(0.006, 0.15 * (y1 - y0))
+    x0, y0 = max(0.0, x0 - pad_x), max(0.0, y0 - pad_y)
+    x1, y1 = min(1.0, x1 + pad_x), min(1.0, y1 + pad_y)
+    return [round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)]
+
+
+def _same_block(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """True só se as duas linhas são claramente o mesmo bloco de legenda.
+
+    - Mesma linha (fragmentos lado a lado): sobreposição vertical forte e folga
+      horizontal de no máximo ~1 altura de letra.
+    - Empilhadas (legenda de 2 linhas): folga vertical pequena (<= 0,6x a altura da
+      linha), sobreposição horizontal forte e a linha de cima sem pontuação final
+      de frase. Botões de menu e legendas distintas têm folga maior e ficam separados
+      — era esse agrupamento frouxo que unia as traduções na 0.8.2."""
+    ax0, ay0, ax1, ay1 = a["rect"]
+    bx0, by0, bx1, by1 = b["rect"]
+    ha, hb = ay1 - ay0, by1 - by0
+    hmin, hmax = min(ha, hb), max(ha, hb)
+    if hmax / max(hmin, 1e-6) > 1.6:  # tamanhos de letra muito diferentes: blocos diferentes
+        return False
+    vov = min(ay1, by1) - max(ay0, by0)
+    hov = min(ax1, bx1) - max(ax0, bx0)
+    hgap = max(ax0, bx0) - min(ax1, bx1)
+    if vov >= 0.5 * hmin and hgap <= 1.2 * hmax:
+        return True
+    top, bottom = (a, b) if ay0 <= by0 else (b, a)
+    vgap = bottom["rect"][1] - top["rect"][3]
+    wmin = min(ax1 - ax0, bx1 - bx0)
+    if 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not TERMINAL.search(top["text"]):
+        return True
+    return False
+
+
+def plan_boxes(lines: List[Dict[str, Any]], prefix: str = "r") -> List[Dict[str, Any]]:
+    """Decide as boxes de uma região: [{id, rect [x,y,w,h] rente ao texto, original}].
+
+    Cada box é traduzida e exibida separadamente (mapeamento 1:1)."""
+    good = good_lines(lines)
+    parent = list(range(len(good)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(good)):
+        for j in range(i + 1, len(good)):
+            if _same_block(good[i], good[j]):
+                parent[find(i)] = find(j)
+    groups: Dict[int, List[Dict[str, Any]]] = {}
+    for i, ln in enumerate(good):
+        groups.setdefault(find(i), []).append(ln)
+    boxes = []
+    for members in groups.values():
+        members.sort(key=lambda ln: (int(ln["rect"][1] * 50), ln["rect"][0]))
+        boxes.append({"rect": tight_rect([ln["rect"] for ln in members]),
+                      "original": " ".join(ln["text"] for ln in members)})
+    boxes.sort(key=lambda b: (int(b["rect"][1] * 50), b["rect"][0]))
+    return [{"id": f"{prefix}.{i}", **b} for i, b in enumerate(boxes[:MAX_BOXES])]
+
+
+def to_screen_rects(lines: List[Dict[str, Any]], region: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Converte rects relativos ao recorte da região para frações da tela inteira.
+
+    A captura por região devolve só o recorte, então o OCR mede as caixas dentro dele;
+    sem esta conversão a box traduzida sairia no lugar errado (na 0.8.2 isso não
+    aparecia porque a exibição usava o retângulo da região inteira)."""
+    out = []
+    for ln in lines or []:
+        r = _rect(ln)
+        if r:
+            ln = {**ln, "rect": [region["x"] + r[0] * region["w"], region["y"] + r[1] * region["h"],
+                                 region["x"] + r[2] * region["w"], region["y"] + r[3] * region["h"]]}
+        out.append(ln)
+    return out
 
 
 class TranslationCache:
@@ -140,8 +261,8 @@ class Deps:
 
 def _new_state() -> Dict[str, Any]:
     return {"state": "", "idle": 0, "next_at": 0.0, "last_text": "", "last_translation": "", "last_error": "",
-            "pending": "", "retry_at": 0.0, "ocr": 0, "translated": 0, "cached": 0, "no_text": 0, "same": 0,
-            "errors": 0, "last_ms": 0}
+            "last_items": [], "pending": [], "retry_at": 0.0, "ocr": 0, "translated": 0, "cached": 0,
+            "no_text": 0, "same": 0, "errors": 0, "last_ms": 0}
 
 
 def _new_totals() -> Dict[str, int]:
@@ -157,6 +278,7 @@ class AutoRunner:
         self.wait: Callable[[float], Any] = self.stop_ev.wait
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.RLock()
+        self._calls_lock = threading.Lock()
         self.key = "default"
         self.states: Dict[str, Dict[str, Any]] = {}
         self.tot = _new_totals()
@@ -196,7 +318,8 @@ class AutoRunner:
 
     def _auto_regions(self) -> List[Dict[str, Any]]:
         if self.now() - self._regs_at >= REGION_REFRESH_S:
-            self._regs = [r for r in self.d.regions(self.key) if r.get("mode") == "auto" and r.get("enabled")]
+            # 0.8.3: sem modo manual — toda região ativada roda no automático.
+            self._regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
             self._regs_at = self.now()
         return self._regs
 
@@ -233,7 +356,7 @@ class AutoRunner:
         st, base = self._st(r["id"]), max(1, int(r.get("interval", 2)))
         self.tot["cycles"] += 1
         if st["pending"] and self.now() >= st["retry_at"]:
-            self._translate(st, st["pending"], r)
+            self._translate_boxes(st, list(st["pending"]), r, merge_prev=True)
         crop = [r["x"], r["y"], r["w"], r["h"]]
         cap = self.d.capture(crop)
         if not cap.get("ok"):
@@ -258,61 +381,123 @@ class AutoRunner:
             self.tot["idle_cycles"] += 1
         else:
             st["idle"] = 0
-            self._lines(st, res.get("lines", []), r)
+            self._lines(st, self._screen_lines(res.get("lines", []), cap, r), r)
         mult = 1 if st["idle"] < 3 else (2 if st["idle"] < 6 else 4)
         st["next_at"] = self.now() + base * mult
 
-    # ------------------------------------------------------------ texto -> tradução
+    @staticmethod
+    def _screen_lines(lines: List[Dict[str, Any]], cap: Dict[str, Any], r: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Rects do OCR em frações da tela: se a foto foi só o recorte da região
+        (rect_space='crop'), converte; se foi a tela inteira recortada no OCR, já estão certos."""
+        if cap.get("rect_space") == "crop":
+            return to_screen_rects(lines, r)
+        return lines
+
+    # ------------------------------------------------------------ texto -> tradução (por box)
     def _lines(self, st: Dict[str, Any], lines: List[Dict[str, Any]], r: Dict[str, Any]) -> Dict[str, Any]:
-        text = norm_text(lines)
+        boxes = plan_boxes(lines, str(r["id"]))
         st["ocr"] += 1
         self.tot["ocr"] += 1
-        if not has_words(text):  # sem palavras: nada vai para a tradução
+        if not boxes:  # sem palavras: nada vai para a tradução
             st["no_text"] += 1
             self.tot["no_text"] += 1
-            st["state"], st["last_text"], st["pending"] = "no_text", "", ""
+            st["state"], st["last_text"], st["last_translation"], st["last_items"], st["pending"] = \
+                "no_text", "", "", [], []
             self.d.emit("auto_clear", {"region": r["id"]})
-            return {"found": False}
-        if st["last_text"] and same_text(text, st["last_text"]):
+            return {"found": False, "items": []}
+        prev = st["last_items"]
+        if len(prev) == len(boxes) and all(same_text(b["original"], p["original"])
+                                           for b, p in zip(boxes, prev)) and not st["pending"]:
+            # Mesmas boxes (só ruído de OCR/posição): reaproveita as traduções, atualiza os rects.
             st["same"] += 1
             self.tot["same"] += 1
-            return {"found": True, "text": text, "translation": st["last_translation"], "same": True}
-        st["pending"] = ""
-        out = self._translate(st, text, r)
-        return {"found": True, "text": text, **out}
+            items = [{**b, "text": p["text"], "cached": True} for b, p in zip(boxes, prev)]
+            self._publish(st, items, r)
+            return {"found": True, "items": items, "same": True,
+                    "text": st["last_text"], "translation": st["last_translation"]}
+        return {"found": True, **self._translate_boxes(st, boxes, r)}
 
-    def _translate(self, st: Dict[str, Any], text: str, r: Dict[str, Any]) -> Dict[str, Any]:
-        st["last_text"] = text
-        cached = self.cache.get(text)
-        if cached is not None:
-            tr, from_cache = cached, True
+    def _translate_boxes(self, st: Dict[str, Any], boxes: List[Dict[str, Any]],
+                         r: Dict[str, Any], merge_prev: bool = False) -> Dict[str, Any]:
+        """Traduz cada box separadamente (cache e limite por box), em paralelo limitado,
+        preservando a ordem e o mapeamento 1:1 original -> tradução."""
+        results: List[Optional[Dict[str, Any]]] = [None] * len(boxes)
+        todo = []
+        for i, b in enumerate(boxes):
+            cached = self.cache.get(b["original"])
+            if cached is not None:
+                results[i] = {**b, "text": cached, "cached": True}
+                st["cached"] += 1
+                self.tot["cached"] += 1
+            else:
+                todo.append(i)
+        failed: List[Dict[str, Any]] = []
+        error = ""
+        if todo:
+            def one(i: int) -> Tuple[int, Dict[str, Any]]:
+                return i, self._translate_one(boxes[i]["original"])
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                for i, res in pool.map(one, todo):
+                    if res.get("ok"):
+                        results[i] = {**boxes[i], "text": res["text"], "cached": False}
+                        st["translated"] += 1
+                        self.tot["translated"] += 1
+                    else:
+                        failed.append(boxes[i])
+                        error = error or str(res.get("error", "unknown"))
+        items = [x for x in results if x is not None]
+        if failed:
+            st["pending"], st["retry_at"], st["last_error"] = failed, self.now() + RETRY_S, error
+            if error == "rate":
+                self.tot["rate_limited"] += len(failed)
+            else:
+                st["errors"] += len(failed)
+                self.tot["errors"] += len(failed)
         else:
+            st["pending"], st["last_error"] = [], ""
+        if items:
+            # Boxes que falharam mantêm a tradução anterior na tela (se houver) até o retry.
+            prev = {p["original"].casefold(): p for p in st["last_items"]}
+            shown = list(items)
+            for b in failed:
+                old = prev.get(b["original"].casefold())
+                if old:
+                    shown.append({**b, "text": old["text"], "cached": True})
+            if merge_prev:  # retry de boxes pendentes: as outras boxes continuam na tela
+                cur = {b["original"].casefold() for b in boxes}
+                shown += [p for p in st["last_items"] if p["original"].casefold() not in cur]
+            shown.sort(key=lambda b: (int(b["rect"][1] * 50), b["rect"][0]))
+            self._publish(st, shown, r)
+        return {"ok": not failed, "error": error, "items": items,
+                "text": st["last_text"], "translation": st["last_translation"]}
+
+    def _translate_one(self, text: str) -> Dict[str, Any]:
+        with self._calls_lock:
             t = self.now()
             while self._calls and t - self._calls[0] > 60:
                 self._calls.popleft()
             if len(self._calls) >= self.max_per_min:
-                st["pending"], st["retry_at"], st["last_error"] = text, t + RETRY_S, "rate"
-                self.tot["rate_limited"] += 1
                 return {"ok": False, "error": "rate"}
             self._calls.append(t)
-            res = self.d.translate(text)
-            if not res.get("ok"):
-                st["pending"], st["retry_at"] = text, t + RETRY_S
-                st["last_error"] = str(res.get("error", "unknown"))
-                st["errors"] += 1
-                self.tot["errors"] += 1
-                return {"ok": False, "error": st["last_error"]}
-            tr, from_cache = str(res.get("text", "")), False
-            self.cache.put(text, tr)
-        key = "cached" if from_cache else "translated"
-        st[key] += 1
-        self.tot[key] += 1
-        st["pending"], st["last_error"], st["last_translation"] = "", "", tr
-        self.d.emit("auto_translation", {"region": r["id"], "text": text, "translation": tr, "cached": from_cache})
-        return {"ok": True, "translation": tr, "cached": from_cache}
+        res = self.d.translate(text)
+        if not res.get("ok"):
+            return {"ok": False, "error": str(res.get("error", "unknown"))}
+        tr = str(res.get("text", ""))
+        self.cache.put(text, tr)
+        return {"ok": True, "text": tr}
+
+    def _publish(self, st: Dict[str, Any], items: List[Dict[str, Any]], r: Dict[str, Any]) -> None:
+        st["last_items"] = items
+        # Compatibilidade com a UI/estado antigos: uma box por linha, nunca unidas por espaço.
+        st["last_text"] = "\n".join(i["original"] for i in items)
+        st["last_translation"] = "\n".join(i["text"] for i in items)
+        self.d.emit("auto_translation", {"region": r["id"], "items": items,
+                                         "text": st["last_text"], "translation": st["last_translation"]})
 
     def once(self, key: str, r: Dict[str, Any]) -> Dict[str, Any]:
-        """Leitura manual de uma área: foto do recorte, leitura e (só se achar palavras) tradução."""
+        """Leitura imediata de uma região (diagnóstico/teste): foto do recorte, OCR e,
+        só se achar palavras, tradução box a box."""
         t0 = self.now()
         self.key = key
         st = self._st(r["id"])
@@ -322,8 +507,8 @@ class AutoRunner:
         res = self.d.read(cap["file"], r.get("lang", "english"), cap.get("crop"))
         if not res.get("ok"):
             return {"ok": False, "error": res.get("error", "ocr_failed"), "detail": res.get("detail", "")}
-        st["last_text"] = ""  # leitura pedida de propósito: traduz mesmo que seja igual à anterior
-        out = self._lines(st, res.get("lines", []), r)
+        st["last_items"], st["pending"] = [], []  # leitura pedida de propósito: traduz mesmo se igual
+        out = self._lines(st, self._screen_lines(res.get("lines", []), cap, r), r)
         return {"ok": True, "ms": int((self.now() - t0) * 1000), **out}
 
     # ------------------------------------------------------------ estado
@@ -334,6 +519,7 @@ class AutoRunner:
             regs.append({"id": rid, "state": st["state"], "idle": st["idle"],
                          "next_in": max(0.0, round(st["next_at"] - now, 1)) if self.running else 0.0,
                          "last_text": st["last_text"], "last_translation": st["last_translation"],
+                         "items": st["last_items"],
                          "last_error": st["last_error"], "pending": bool(st["pending"]), "ocr": st["ocr"],
                          "translated": st["translated"], "cached": st["cached"], "no_text": st["no_text"],
                          "last_ms": st["last_ms"]})

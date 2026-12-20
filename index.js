@@ -1,0 +1,2169 @@
+const manifest = {"name":"Deck-Dub"};
+const API_VERSION = 3;
+const internalAPIConnection = window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
+if (!internalAPIConnection) {
+    throw new Error('[@decky/api]: Failed to connect to the loader as as the loader API was not initialized. This is likely a bug in Decky Loader.');
+}
+let api;
+try {
+    api = internalAPIConnection.connect(API_VERSION, manifest.name);
+}
+catch {
+    api = internalAPIConnection.connect(1, manifest.name);
+    console.warn(`[@decky/api] Requested API version ${API_VERSION} but the running loader only supports version 1. Some features may not work.`);
+}
+if (api._version != API_VERSION) {
+    console.warn(`[@decky/api] Requested API version ${API_VERSION} but the running loader only supports version ${api._version}. Some features may not work.`);
+}
+const callable = api.callable;
+const addEventListener = api.addEventListener;
+const removeEventListener = api.removeEventListener;
+const routerHook = api.routerHook;
+const toaster = api.toaster;
+const definePlugin = (fn) => {
+    return (...args) => {
+        return fn(...args);
+    };
+};
+
+var DefaultContext = {
+  color: undefined,
+  size: undefined,
+  className: undefined,
+  style: undefined,
+  attr: undefined
+};
+var IconContext = SP_REACT.createContext && /*#__PURE__*/SP_REACT.createContext(DefaultContext);
+
+var _excluded = ["attr", "size", "title"];
+function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
+function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+function ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ownKeys(Object(t), true).forEach(function (r) { _defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
+function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: true, configurable: true, writable: true }) : e[r] = t, e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function Tree2Element(tree) {
+  return tree && tree.map((node, i) => /*#__PURE__*/SP_REACT.createElement(node.tag, _objectSpread({
+    key: i
+  }, node.attr), Tree2Element(node.child)));
+}
+function GenIcon(data) {
+  return props => /*#__PURE__*/SP_REACT.createElement(IconBase, _extends({
+    attr: _objectSpread({}, data.attr)
+  }, props), Tree2Element(data.child));
+}
+function IconBase(props) {
+  var elem = conf => {
+    var attr = props.attr,
+      size = props.size,
+      title = props.title,
+      svgProps = _objectWithoutProperties(props, _excluded);
+    var computedSize = size || conf.size || "1em";
+    var className;
+    if (conf.className) className = conf.className;
+    if (props.className) className = (className ? className + " " : "") + props.className;
+    return /*#__PURE__*/SP_REACT.createElement("svg", _extends({
+      stroke: "currentColor",
+      fill: "currentColor",
+      strokeWidth: "0"
+    }, conf.attr, attr, svgProps, {
+      className: className,
+      style: _objectSpread(_objectSpread({
+        color: props.color || conf.color
+      }, conf.style), props.style),
+      height: computedSize,
+      width: computedSize,
+      xmlns: "http://www.w3.org/2000/svg"
+    }), title && /*#__PURE__*/SP_REACT.createElement("title", null, title), props.children);
+  };
+  return IconContext !== undefined ? /*#__PURE__*/SP_REACT.createElement(IconContext.Consumer, null, conf => elem(conf)) : elem(DefaultContext);
+}
+
+// THIS FILE IS AUTO GENERATED
+function FaPlay (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 448 512"},"child":[{"tag":"path","attr":{"d":"M424.4 214.7L72.4 6.6C43.8-10.3 0 6.1 0 47.9V464c0 37.5 40.7 60.1 72.4 41.3l352-208c31.4-18.5 31.5-64.1 0-82.6z"},"child":[]}]})(props);
+}function FaMagic (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M224 96l16-32 32-16-32-16-16-32-16 32-32 16 32 16 16 32zM80 160l26.66-53.33L160 80l-53.34-26.67L80 0 53.34 53.33 0 80l53.34 26.67L80 160zm352 128l-26.66 53.33L352 368l53.34 26.67L432 448l26.66-53.33L512 368l-53.34-26.67L432 288zm70.62-193.77L417.77 9.38C411.53 3.12 403.34 0 395.15 0c-8.19 0-16.38 3.12-22.63 9.38L9.38 372.52c-12.5 12.5-12.5 32.76 0 45.25l84.85 84.85c6.25 6.25 14.44 9.37 22.62 9.37 8.19 0 16.38-3.12 22.63-9.37l363.14-363.15c12.5-12.48 12.5-32.75 0-45.24zM359.45 203.46l-50.91-50.91 86.6-86.6 50.91 50.91-86.6 86.6z"},"child":[]}]})(props);
+}function FaLanguage (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 640 512"},"child":[{"tag":"path","attr":{"d":"M152.1 236.2c-3.5-12.1-7.8-33.2-7.8-33.2h-.5s-4.3 21.1-7.8 33.2l-11.1 37.5H163zM616 96H336v320h280c13.3 0 24-10.7 24-24V120c0-13.3-10.7-24-24-24zm-24 120c0 6.6-5.4 12-12 12h-11.4c-6.9 23.6-21.7 47.4-42.7 69.9 8.4 6.4 17.1 12.5 26.1 18 5.5 3.4 7.3 10.5 4.1 16.2l-7.9 13.9c-3.4 5.9-10.9 7.8-16.7 4.3-12.6-7.8-24.5-16.1-35.4-24.9-10.9 8.7-22.7 17.1-35.4 24.9-5.8 3.5-13.3 1.6-16.7-4.3l-7.9-13.9c-3.2-5.6-1.4-12.8 4.2-16.2 9.3-5.7 18-11.7 26.1-18-7.9-8.4-14.9-17-21-25.7-4-5.7-2.2-13.6 3.7-17.1l6.5-3.9 7.3-4.3c5.4-3.2 12.4-1.7 16 3.4 5 7 10.8 14 17.4 20.9 13.5-14.2 23.8-28.9 30-43.2H412c-6.6 0-12-5.4-12-12v-16c0-6.6 5.4-12 12-12h64v-16c0-6.6 5.4-12 12-12h16c6.6 0 12 5.4 12 12v16h64c6.6 0 12 5.4 12 12zM0 120v272c0 13.3 10.7 24 24 24h280V96H24c-13.3 0-24 10.7-24 24zm58.9 216.1L116.4 167c1.7-4.9 6.2-8.1 11.4-8.1h32.5c5.1 0 9.7 3.3 11.4 8.1l57.5 169.1c2.6 7.8-3.1 15.9-11.4 15.9h-22.9a12 12 0 0 1-11.5-8.6l-9.4-31.9h-60.2l-9.1 31.8c-1.5 5.1-6.2 8.7-11.5 8.7H70.3c-8.2 0-14-8.1-11.4-15.9z"},"child":[]}]})(props);
+}function FaKeyboard (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 576 512"},"child":[{"tag":"path","attr":{"d":"M528 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h480c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48zM128 180v-40c0-6.627-5.373-12-12-12H76c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm-336 96v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm-336 96v-40c0-6.627-5.373-12-12-12H76c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12zm288 0v-40c0-6.627-5.373-12-12-12H172c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h232c6.627 0 12-5.373 12-12zm96 0v-40c0-6.627-5.373-12-12-12h-40c-6.627 0-12 5.373-12 12v40c0 6.627 5.373 12 12 12h40c6.627 0 12-5.373 12-12z"},"child":[]}]})(props);
+}function FaCrop (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M488 352h-40V109.25l59.31-59.31c6.25-6.25 6.25-16.38 0-22.63L484.69 4.69c-6.25-6.25-16.38-6.25-22.63 0L402.75 64H192v96h114.75L160 306.75V24c0-13.26-10.75-24-24-24H88C74.75 0 64 10.74 64 24v40H24C10.75 64 0 74.74 0 88v48c0 13.25 10.75 24 24 24h40v264c0 13.25 10.75 24 24 24h232v-96H205.25L352 205.25V488c0 13.25 10.75 24 24 24h48c13.25 0 24-10.75 24-24v-40h40c13.25 0 24-10.75 24-24v-48c0-13.26-10.75-24-24-24z"},"child":[]}]})(props);
+}function FaCamera (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M512 144v288c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V144c0-26.5 21.5-48 48-48h88l12.3-32.9c7-18.7 24.9-31.1 44.9-31.1h125.5c20 0 37.9 12.4 44.9 31.1L376 96h88c26.5 0 48 21.5 48 48zM376 288c0-66.2-53.8-120-120-120s-120 53.8-120 120 53.8 120 120 120 120-53.8 120-120zm-32 0c0 48.5-39.5 88-88 88s-88-39.5-88-88 39.5-88 88-88 88 39.5 88 88z"},"child":[]}]})(props);
+}
+
+callable("ping");
+const getSettings = callable("get_settings");
+const getModels = callable("get_models");
+const saveSettings = callable("set_settings");
+const translateText = callable("translate");
+const testTranslation = callable("test_translation");
+const diagnoseCapture = callable("diagnose_capture");
+const captureNow = callable("capture_now");
+const getLastCapture = callable("get_last_capture");
+const ocrStatus = callable("ocr_status");
+const ocrInstall = callable("ocr_install");
+const ocrRead = callable("ocr_read");
+const ocrDetectRegions = callable("ocr_detect_regions");
+const ocrDetectLang = callable("ocr_detect_lang");
+const ocrInstallFamily = callable("ocr_install_family");
+const getRegions = callable("get_regions");
+const saveRegions = callable("save_regions");
+const ocrRemove = callable("ocr_remove");
+const autoStart = callable("auto_start");
+const autoStop = callable("auto_stop");
+const autoStatus = callable("auto_status");
+callable("translate_region_now");
+callable("screen_translate");
+const getScreenResult = callable("get_screen_result");
+const getShortcut = callable("get_shortcut");
+const setShortcut = callable("set_shortcut");
+const getOverlay = callable("get_overlay");
+const setOverlay = callable("set_overlay");
+const mangoStatus = callable("mango_status");
+const getInputCfg = callable("get_input_cfg");
+callable("set_input_action");
+const evdevRecord = callable("evdev_record");
+const evdevClear = callable("evdev_clear");
+
+const PT = {
+    app: "Deck-Dub", open: "Abrir página", close: "Fechar", back: "Voltar", sign: "by Havok027",
+    lang_label: "Idioma de destino", lang_value: "Português (Brasil)",
+    sec_gemini: "Gemini (principal)", sec_or: "OpenRouter (cotas extras, opcional)", sec_google: "Último recurso",
+    howto: "1) Toque em Obter chave e entre com sua conta Google. 2) Crie a chave e toque em copiar. 3) Volte aqui e toque em Colar.",
+    howto_or: "Crie uma conta grátis, gere uma chave, copie e toque em Colar. Dá cota extra em modelos gratuitos.",
+    api_key: "Chave de API do Gemini", or_key: "Chave de API do OpenRouter", api_key_ph: "Cole a chave aqui",
+    key_saved: "Chave salva (…{hint}). Digite outra para trocar.", key_none: "Nenhuma chave salva.",
+    get_key: "Obter chave", paste: "Colar e salvar", remove_key: "Remover chave", key_removed: "Chave removida",
+    paste_fail: "Não consegui ler a área de transferência. Digite a chave no campo.",
+    paste_bad: "O texto copiado não parece uma chave.", pasted: "Chave salva",
+    model: "Modelo do Gemini", model_auto: "Automático (do mais inteligente ao mais leve)",
+    model_desc: "Se a cota de um modelo acabar, o próximo da lista assume sozinho.",
+    fallback: "Usar Google grátis se tudo falhar",
+    save: "Salvar", saved: "Configurações salvas", test: "Testar", testing: "Testando...",
+    test_ok: "Funcionou em {ms} ms ({service})", test_fail: "Falhou: {error}",
+    err_no_key: "informe uma chave", err_invalid_key: "chave inválida", err_quota: "limite de uso atingido em todos os modelos",
+    err_network: "sem conexão com a internet", err_timeout: "tempo esgotado", err_ssl: "falha no certificado de segurança", err_model: "modelo não encontrado",
+    err_bad_request: "pedido recusado pelo serviço", err_server: "serviço indisponível", err_empty: "resposta vazia",
+    err_empty_text: "texto vazio", err_key_format: "formato de chave inválido", err_unknown: "erro desconhecido",
+    ocr_lang: "Idioma do texto", rg_open: "Áreas de texto", rg_title: "Áreas de texto",
+    rg_game: "Jogo: {name}", rg_default: "Padrão (nenhum jogo aberto)", rg_region: "Área {n}",
+    rg_add: "Adicionar", rg_del: "Excluir", rg_detect_sub: "Detectar legenda", rg_test: "Testar área",
+    rg_detect_lang: "Detectar idioma", rg_save: "Salvar", rg_saved: "Áreas salvas", rg_none: "Nenhuma área. Toque em +.",
+    rg_need_capture: "Use \"Configurar este jogo\" no menu rápido para tirar a foto.", rg_need_ocr: "Use \"Configurar este jogo\" no menu rápido para instalar o leitor de texto.",
+    rg_x: "Posição horizontal (%)", rg_y: "Posição vertical (%)", rg_w: "Largura (%)", rg_h: "Altura (%)",
+    rg_lang: "Idioma do texto", rg_auto: "Automático", rg_interval: "Verificar a cada (s)", rg_enabled: "Ler esta área",
+    rg_cost: "Custo estimado: {total} de {budget}", rg_download: "Baixar modelo ({mb} MB)", rg_downloading: "Baixando modelo...",
+    rg_found: "{n} áreas de texto encontradas e marcadas", rg_found_none: "Nenhum texto encontrado. Deixe o texto aparecer na tela, tire outra foto e tente de novo.",
+    rg_lang_best: "Idioma detectado: {lang}", rg_lang_none: "Não consegui reconhecer o idioma nesta região.", rg_max: "Limite de regiões atingido.",
+    rg_lines: "{n} linhas em {ms} ms", rg_nolines: "Nenhum texto encontrado.", rg_move: "Mover", rg_size: "Tamanho", rg_step: "Passo: {n}%", rg_adv: "Avançado", rg_adv_hide: "Ocultar avançado", rg_unsaved: "Há alterações sem salvar.",
+    warn_max_regions: "Limite de regiões: as extras foram removidas.",
+    warn_budget: "Custo acima do teto: a verificação das regiões mais caras foi espaçada.",
+    err_lang_missing: "modelo deste idioma não instalado", err_few_langs: "instale ao menos 2 idiomas para detectar", err_models_failed: "falha ao baixar os modelos (veja o log)",
+    ocr_title: "Leitor de texto", ocr_st_none: "Não instalado", ocr_st_installing: "Instalando: {step}", ocr_st_ready: "Pronto para ler texto", ocr_st_error: "Erro: {error}",
+    ocr_install: "Instalar leitor de texto", ocr_read: "Ler texto da captura", ocr_remove: "Remover OCR",
+    ocr_hint: "A instalação baixa algumas centenas de MB e pode levar alguns minutos. Mantenha o aparelho ligado e conectado.",
+    ocr_lines: "{n} linhas em {ms} ms", ocr_nolines: "Nenhum texto encontrado.", ocr_reading: "Lendo...",
+    step_python: "verificando o Python", step_pip: "preparando o pip", step_packages: "baixando e instalando pacotes", step_opencv: "ajustando o OpenCV", step_models: "baixando modelos e testando",
+    err_no_python: "Python do sistema não encontrado", err_no_space: "pouco espaço em disco", err_pip_failed: "não consegui preparar o pip",
+    err_install_failed: "falha ao instalar os pacotes (veja o log)", err_selftest_failed: "instalou, mas o OCR não iniciou (veja o log)",
+    err_not_ready: "OCR não instalado", err_no_capture: "faça uma captura primeiro", err_ocr_failed: "falha ao ler o texto",
+    cap_open: "Teste de captura", cap_title: "Teste de captura", cap_5: "Capturar em 5 s", cap_10: "Capturar em 10 s", cap_refresh: "Atualizar",
+    cap_started: "Volte ao jogo. A foto sai em {s} s e um aviso aparece.", cap_busy: "Já existe uma captura em andamento.",
+    cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Nenhuma captura ainda.",
+    cap_ok: "Capturou {w}x{h} em {ms} ms ({method})", cap_fail: "Falhou: {error}", toast_ok: "Foto do jogo capturada", toast_fail: "Falha ao capturar a tela",
+    err_no_gst: "GStreamer não encontrado", err_no_node: "fluxo do Gamescope não encontrado (só existe no modo Jogo)", err_gst_failed: "não foi possível capturar o quadro",
+    guide_open: "Configurar este jogo",
+    guide_title: "Configurar este jogo",
+    adv_menu: "Avançado",
+    set_open: "Chaves e modelo",
+    g_step: "Passo {n} de 4 · {name}",
+    g_s1: "Preparar",
+    g_s2: "Foto da tela",
+    g_s3: "Textos",
+    g_next: "Avançar",
+    g_prev: "Voltar passo",
+    g_done: "Concluir",
+    g_s1_hint: "O leitor de texto roda só no aparelho. Instale uma vez.",
+    g_reader_ok: "Leitor de texto pronto",
+    g_reader_no: "Leitor de texto não instalado",
+    g_cap_ok: "Captura de tela pronta",
+    g_cap_no: "Captura de tela indisponível (só funciona no modo Jogo)",
+    g_s2_hint: "Abra o jogo com a legenda visível. Toque em Tirar foto, volte ao jogo e espere o aviso.",
+    g_shoot: "Tirar foto em 5 s",
+    g_refresh: "Atualizar foto",
+    g_no_photo: "Ainda sem foto.",
+    g_photo_ok: "Foto pronta.",
+    g_s3_hint: "Toque em Achar textos: cada escrita vira uma box rente ao texto, lida e traduzida separadamente no automático. Ajuste depois se precisar.",
+    g_suggest: "Achar textos na tela",
+    g_default_area: "Usar parte de baixo",
+    g_adjust: "Ajustar posição",
+    g_area_saved: "Área salva.",
+    g_area_none: "Nenhuma área marcada ainda.",
+    g_run: "Testar tudo",
+    g_running: "Testando...",
+    g_t_photo: "Foto",
+    g_t_read: "Texto lido",
+    g_t_tr: "Tradução",
+    g_t_ok: "Pronto! Este jogo está configurado.",
+    g_t_fail: "Algo falhou. Volte ao passo indicado e tente de novo.",
+    g_t_nolines: "nenhum texto encontrado na área (ajuste a posição)",
+    auto_open: "Tradução automática",
+    auto_title: "Tradução automática",
+    auto_on: "Ligar",
+    auto_off: "Desligar",
+    auto_running: "Ligada",
+    auto_stopped: "Desligada",
+    auto_paused_battery: "pausada: bateria baixa",
+    auto_stats: "Leituras: {ocr} · Traduções: {tr} · Do cache: {cache}",
+    auto_saved: "Chamadas evitadas: {n} (sem mudança, sem texto, repetidas ou do cache)",
+    auto_orig: "Original",
+    auto_tr: "Tradução",
+    auto_waiting: "aguardando",
+    auto_st_idle: "sem mudança",
+    auto_st_changing: "mudando",
+    auto_st_read: "lido",
+    auto_st_no_text: "sem texto",
+    auto_next: "próxima verificação em {s} s",
+    auto_found_none: "Nenhum texto encontrado. Nada foi enviado para tradução.",
+    auto_cached: "do cache",
+    auto_hint: "Cada região é capturada e cada box é traduzida separadamente, rente à escrita. O texto só vai para tradução quando o leitor encontra palavras.",
+    auto_battery: "Bateria {pct}%",
+    auto_none: "Nenhuma área marcada. Use \"Configurar este jogo\".",
+    g_open_auto: "Abrir tradução automática",
+    g_s5: "Testar",
+    g_s5_hint: "Um toque lê as boxes da área e traduz cada uma separadamente.",
+    err_no_auto_regions: "nenhuma região ativada (use Configurar este jogo)",
+    err_no_size: "tamanho da tela desconhecido",
+    err_rate: "limite de traduções por minuto",
+    rg_find: "Achar textos na tela",
+    rg_finding: "Procurando...",
+    rg_found_dup: "Os textos encontrados já estavam marcados.",
+    rg_grp_pos: "Posição e tamanho",
+    rg_grp_when: "Quando ler",
+    rg_grp_lang: "Idioma do texto",
+    rg_jump: "Salto das setas",
+    rg_j1: "Fino",
+    rg_j2: "Médio",
+    rg_j3: "Grande",
+    rg_jump_hint: "Cada toque nas setas muda {n}% da tela. Use Fino para ajustes pequenos.",
+    rg_when_auto: "Automático: lê sozinho quando o texto muda, box a box. Com a cena parada, a verificação se espaça sozinha.",
+    rg_interval_hint: "Menor reage mais rápido, mas gasta mais bateria.",
+    rg_lang_hint: "Idioma em que o texto do jogo está escrito.",
+    rg_found_replaced: "{n} áreas de texto encontradas. As anteriores foram substituídas.",
+    scr_btn: "Traduzir tela agora",
+    scr_last: "Ver última tradução",
+    scr_close_menu: "Feche o menu: a foto sai em {s} s",
+    scr_working: "Traduzindo a tela...",
+    scr_ready: "Tradução pronta: {n} textos. Toque para abrir.",
+    scr_empty: "Nenhum texto encontrado nas áreas marcadas.",
+    ovl_hide: "Ver original",
+    ovl_show: "Ver tradução",
+    ovl_close: "Fechar",
+    ovl_none: "Ainda não há tradução. Use \"Traduzir tela agora\" no menu rápido.",
+    ovl_nopic: "Não consegui mostrar a imagem da tela. Estas são as traduções:",
+    sc_open: "Atalho de botão",
+    sc_title: "Atalho de botão",
+    sc_hint: "Grave uma combinação de 2 ou 3 botões (por exemplo L3 + R3). Segurar a combinação durante o jogo liga/desliga a tradução automática.",
+    sc_api_ok: "O Steam envia os botões ao plugin.",
+    sc_unsupported: "Este aparelho não envia os botões ao plugin. Use o menu rápido.",
+    sc_none: "Nenhum atalho gravado.",
+    sc_current: "Atalho gravado: {n} botões.",
+    sc_live: "Botões agora: {m} (eventos: {n})",
+    sc_fired: "Atalho acionado {n}x.",
+    sc_record: "Gravar atalho",
+    sc_waiting: "Segure os botões e solte...",
+    sc_clear: "Limpar atalho",
+    sc_recording: "Segure a combinação e solte tudo.",
+    sc_timeout: "Tempo esgotado. Tente de novo.",
+    sc_saved: "Atalho salvo ({n} botões).",
+    sc_many: "Atalho salvo com {n} botões. Prefira 2 ou 3.",
+    sc_cleared: "Atalho removido.",
+    err_no_regions: "nenhuma área de texto marcada (use Configurar este jogo)",
+    err_busy: "já está traduzindo",
+    err_no_screen: "ainda não há tradução",
+    sc_act_auto: "O atalho liga/desliga a tradução automática.",
+    sc_turned_on: "Tradução automática ligada",
+    sc_turned_off: "Tradução automática desligada",
+    sc_alt_hint: "Se o Steam não entregar os botões, grave um atalho alternativo: o plugin lê direto do aparelho.",
+    sc_alt_record: "Gravar alternativo",
+    sc_alt_clear: "Limpar alternativo",
+    sc_alt_wait: "Aperte e solte os botões...",
+    sc_alt_saved: "Alternativo salvo ({n} botões).",
+    sc_alt_none: "Nenhum atalho alternativo.",
+    sc_alt_have: "Alternativo gravado: {n} botões.",
+    ovl_sec: "Tela por cima do jogo",
+    ovl_enable: "Mostrar tradução por cima do jogo",
+    ovl_phase_off: "Desligada",
+    ovl_phase_A: "Fase A (camada do Steam — só com o menu aberto)",
+    ovl_phase_B: "Fase B (camada do sistema — por cima do jogo)",
+    ovl_hint: "A tradução aparece por cima do jogo, sem abrir o menu rápido. Vale ao ligar a tradução automática.",
+    mg_sec: "MangoHud (sem gastar tokens)",
+    mg_check: "Verificar",
+    mg_found: "Log: {file} (há {s} s)",
+    mg_stats: "FPS {fps} · CPU {cpu}% · GPU {gpu}%",
+    mg_none: "Nenhum log recente do MangoHud. Nas opções de inicialização do jogo, use:",
+    mg_dir: "Crie a pasta antes com: mkdir -p /tmp/MangoHud",
+    auto_boxes: "{n} box(es)",
+    ovl_phase_a_warn: "Atenção: assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando a camada do sistema de novo ({e}).",
+    warn_fullscreen_disabled: "Região de tela cheia desativada: use Achar textos para criar boxes rentes às escritas.",
+};
+const EN = {
+    app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
+    lang_label: "Target language", lang_value: "Portuguese (Brazil)",
+    sec_gemini: "Gemini (main)", sec_or: "OpenRouter (extra quota, optional)", sec_google: "Last resort",
+    howto: "1) Tap Get key and sign in with your Google account. 2) Create the key and tap copy. 3) Come back and tap Paste.",
+    howto_or: "Create a free account, generate a key, copy it and tap Paste. Gives extra quota on free models.",
+    api_key: "Gemini API key", or_key: "OpenRouter API key", api_key_ph: "Paste the key here",
+    key_saved: "Key saved (…{hint}). Type another to replace it.", key_none: "No key saved.",
+    get_key: "Get key", paste: "Paste and save", remove_key: "Remove key", key_removed: "Key removed",
+    paste_fail: "Could not read the clipboard. Type the key in the field.",
+    paste_bad: "The copied text does not look like a key.", pasted: "Key saved",
+    model: "Gemini model", model_auto: "Automatic (smartest to lightest)",
+    model_desc: "If a model runs out of quota, the next one on the list takes over.",
+    fallback: "Use free Google if everything fails",
+    save: "Save", saved: "Settings saved", test: "Test", testing: "Testing...",
+    test_ok: "Worked in {ms} ms ({service})", test_fail: "Failed: {error}",
+    err_no_key: "enter a key", err_invalid_key: "invalid key", err_quota: "usage limit reached on all models",
+    err_network: "no internet connection", err_timeout: "timed out", err_ssl: "security certificate failure", err_model: "model not found",
+    err_bad_request: "request rejected by the service", err_server: "service unavailable", err_empty: "empty response",
+    err_empty_text: "empty text", err_key_format: "invalid key format", err_unknown: "unknown error",
+    ocr_lang: "Text language", rg_open: "Text areas", rg_title: "Text areas",
+    rg_game: "Game: {name}", rg_default: "Default (no game open)", rg_region: "Area {n}",
+    rg_add: "Add", rg_del: "Delete", rg_detect_sub: "Detect subtitle", rg_test: "Test area",
+    rg_detect_lang: "Detect language", rg_save: "Save", rg_saved: "Areas saved", rg_none: "No areas. Tap +.",
+    rg_need_capture: "Use \"Set up this game\" in the quick menu to take the picture.", rg_need_ocr: "Use \"Set up this game\" in the quick menu to install the text reader.",
+    rg_x: "Horizontal position (%)", rg_y: "Vertical position (%)", rg_w: "Width (%)", rg_h: "Height (%)",
+    rg_lang: "Text language", rg_auto: "Automatic", rg_interval: "Check every (s)", rg_enabled: "Read this area",
+    rg_cost: "Estimated cost: {total} of {budget}", rg_download: "Download model ({mb} MB)", rg_downloading: "Downloading model...",
+    rg_found: "{n} text areas found and marked", rg_found_none: "No text found. Let the text appear on screen, take another photo and try again.",
+    rg_lang_best: "Detected language: {lang}", rg_lang_none: "Could not recognize the language in this region.", rg_max: "Region limit reached.",
+    rg_lines: "{n} lines in {ms} ms", rg_nolines: "No text found.", rg_move: "Move", rg_size: "Size", rg_step: "Step: {n}%", rg_adv: "Advanced", rg_adv_hide: "Hide advanced", rg_unsaved: "There are unsaved changes.",
+    warn_max_regions: "Region limit: extra ones were removed.",
+    warn_budget: "Cost above the cap: checking of the costliest regions was spaced out.",
+    err_lang_missing: "model for this language is not installed", err_few_langs: "install at least 2 languages to detect", err_models_failed: "failed to download the models (see the log)",
+    ocr_title: "Text reader", ocr_st_none: "Not installed", ocr_st_installing: "Installing: {step}", ocr_st_ready: "Ready to read text", ocr_st_error: "Error: {error}",
+    ocr_install: "Install text reader", ocr_read: "Read text from capture", ocr_remove: "Remove OCR",
+    ocr_hint: "The install downloads a few hundred MB and may take several minutes. Keep the device on and connected.",
+    ocr_lines: "{n} lines in {ms} ms", ocr_nolines: "No text found.", ocr_reading: "Reading...",
+    step_python: "checking Python", step_pip: "preparing pip", step_packages: "downloading and installing packages", step_opencv: "adjusting OpenCV", step_models: "downloading models and testing",
+    err_no_python: "system Python not found", err_no_space: "low disk space", err_pip_failed: "could not prepare pip",
+    err_install_failed: "package install failed (see the log)", err_selftest_failed: "installed, but OCR did not start (see the log)",
+    err_not_ready: "OCR not installed", err_no_capture: "capture first", err_ocr_failed: "failed to read the text",
+    cap_open: "Capture test", cap_title: "Capture test", cap_5: "Capture in 5 s", cap_10: "Capture in 10 s", cap_refresh: "Refresh",
+    cap_started: "Go back to the game. The picture is taken in {s} s and a notice appears.", cap_busy: "A capture is already running.",
+    cap_diag: "Diagnostics", cap_last: "Last capture", cap_none: "No capture yet.",
+    cap_ok: "Captured {w}x{h} in {ms} ms ({method})", cap_fail: "Failed: {error}", toast_ok: "Game picture captured", toast_fail: "Screen capture failed",
+    err_no_gst: "GStreamer not found", err_no_node: "Gamescope stream not found (only exists in Game Mode)", err_gst_failed: "could not capture the frame",
+    guide_open: "Set up this game",
+    guide_title: "Set up this game",
+    adv_menu: "Advanced",
+    set_open: "Keys and model",
+    g_step: "Step {n} of 4 · {name}",
+    g_s1: "Prepare",
+    g_s2: "Screen photo",
+    g_s3: "Texts",
+    g_next: "Next",
+    g_prev: "Previous",
+    g_done: "Finish",
+    g_s1_hint: "The text reader runs only on the device. Install it once.",
+    g_reader_ok: "Text reader ready",
+    g_reader_no: "Text reader not installed",
+    g_cap_ok: "Screen capture ready",
+    g_cap_no: "Screen capture unavailable (only works in Game Mode)",
+    g_s2_hint: "Open the game with the subtitle visible. Tap Take photo, go back to the game and wait for the notice.",
+    g_shoot: "Take photo in 5 s",
+    g_refresh: "Refresh photo",
+    g_no_photo: "No photo yet.",
+    g_photo_ok: "Photo ready.",
+    g_s3_hint: "Tap Find text: each piece of writing becomes a box tight around the text, read and translated separately in automatic mode. Adjust afterwards if needed.",
+    g_suggest: "Find text on screen",
+    g_default_area: "Use bottom of screen",
+    g_adjust: "Adjust position",
+    g_area_saved: "Area saved.",
+    g_area_none: "No area marked yet.",
+    g_run: "Test everything",
+    g_running: "Testing...",
+    g_t_photo: "Photo",
+    g_t_read: "Text read",
+    g_t_tr: "Translation",
+    g_t_ok: "Done! This game is set up.",
+    g_t_fail: "Something failed. Go back to the indicated step and try again.",
+    g_t_nolines: "no text found in the area (adjust the position)",
+    auto_open: "Automatic translation",
+    auto_title: "Automatic translation",
+    auto_on: "Turn on",
+    auto_off: "Turn off",
+    auto_running: "On",
+    auto_stopped: "Off",
+    auto_paused_battery: "paused: low battery",
+    auto_stats: "Reads: {ocr} · Translations: {tr} · From cache: {cache}",
+    auto_saved: "Calls avoided: {n} (no change, no text, repeated or cached)",
+    auto_orig: "Original",
+    auto_tr: "Translation",
+    auto_waiting: "waiting",
+    auto_st_idle: "no change",
+    auto_st_changing: "changing",
+    auto_st_read: "read",
+    auto_st_no_text: "no text",
+    auto_next: "next check in {s} s",
+    auto_found_none: "No text found. Nothing was sent for translation.",
+    auto_cached: "from cache",
+    auto_hint: "Each region is captured and each box is translated separately, tight around the writing. Text is only sent for translation when the reader finds words.",
+    auto_battery: "Battery {pct}%",
+    auto_none: "No area marked. Use \"Set up this game\".",
+    g_open_auto: "Open automatic translation",
+    g_s5: "Test",
+    g_s5_hint: "One tap reads the area boxes and translates each one separately.",
+    err_no_auto_regions: "no enabled region (use Set up this game)",
+    err_no_size: "screen size unknown",
+    err_rate: "translations per minute limit",
+    rg_find: "Find text on screen",
+    rg_finding: "Searching...",
+    rg_found_dup: "The texts found were already marked.",
+    rg_grp_pos: "Position and size",
+    rg_grp_when: "When to read",
+    rg_grp_lang: "Text language",
+    rg_jump: "Arrow jump",
+    rg_j1: "Fine",
+    rg_j2: "Medium",
+    rg_j3: "Large",
+    rg_jump_hint: "Each arrow tap changes {n}% of the screen. Use Fine for small adjustments.",
+    rg_when_auto: "Automatic: reads by itself when the text changes, box by box. While the scene is still, checking spaces out by itself.",
+    rg_interval_hint: "Lower reacts faster but uses more battery.",
+    rg_lang_hint: "Language the game text is written in.",
+    rg_found_replaced: "{n} text areas found. The previous ones were replaced.",
+    scr_btn: "Translate screen now",
+    scr_last: "View last translation",
+    scr_close_menu: "Close the menu: the photo is taken in {s} s",
+    scr_working: "Translating the screen...",
+    scr_ready: "Translation ready: {n} texts. Tap to open.",
+    scr_empty: "No text found in the marked areas.",
+    ovl_hide: "Show original",
+    ovl_show: "Show translation",
+    ovl_close: "Close",
+    ovl_none: "No translation yet. Use \"Translate screen now\" in the quick menu.",
+    ovl_nopic: "Could not show the screen image. Here are the translations:",
+    sc_open: "Button shortcut",
+    sc_title: "Button shortcut",
+    sc_hint: "Record a combination of 2 or 3 buttons (for example L3 + R3). Holding it during the game toggles automatic translation.",
+    sc_api_ok: "Steam sends the buttons to the plugin.",
+    sc_unsupported: "This device does not send buttons to the plugin. Use the quick menu.",
+    sc_none: "No shortcut recorded.",
+    sc_current: "Recorded shortcut: {n} buttons.",
+    sc_live: "Buttons now: {m} (events: {n})",
+    sc_fired: "Shortcut triggered {n}x.",
+    sc_record: "Record shortcut",
+    sc_waiting: "Hold the buttons and release...",
+    sc_clear: "Clear shortcut",
+    sc_recording: "Hold the combination and release everything.",
+    sc_timeout: "Timed out. Try again.",
+    sc_saved: "Shortcut saved ({n} buttons).",
+    sc_many: "Shortcut saved with {n} buttons. Prefer 2 or 3.",
+    sc_cleared: "Shortcut removed.",
+    err_no_regions: "no text area marked (use Set up this game)",
+    err_busy: "already translating",
+    err_no_screen: "no translation yet",
+    sc_act_auto: "The shortcut toggles automatic translation.",
+    sc_turned_on: "Automatic translation on",
+    sc_turned_off: "Automatic translation off",
+    sc_alt_hint: "If Steam does not deliver the buttons, record an alternative shortcut: the plugin reads it straight from the device.",
+    sc_alt_record: "Record alternative",
+    sc_alt_clear: "Clear alternative",
+    sc_alt_wait: "Press and release the buttons...",
+    sc_alt_saved: "Alternative saved ({n} buttons).",
+    sc_alt_none: "No alternative shortcut.",
+    sc_alt_have: "Alternative recorded: {n} buttons.",
+    ovl_sec: "Overlay on the game",
+    ovl_enable: "Show translation over the game",
+    ovl_phase_off: "Off",
+    ovl_phase_A: "Phase A (Steam layer — only with the menu open)",
+    ovl_phase_B: "Phase B (system layer — over the game)",
+    ovl_hint: "The translation appears over the game, without opening the quick menu. Applies when automatic translation starts.",
+    mg_sec: "MangoHud (no tokens used)",
+    mg_check: "Check",
+    mg_found: "Log: {file} ({s} s ago)",
+    mg_stats: "FPS {fps} · CPU {cpu}% · GPU {gpu}%",
+    mg_none: "No recent MangoHud log. In the game's launch options, use:",
+    mg_dir: "Create the folder first with: mkdir -p /tmp/MangoHud",
+    auto_boxes: "{n} box(es)",
+    ovl_phase_a_warn: "Warning: like this the translation only appears with the quick menu (QAM) open. Retrying the system layer ({e}).",
+    warn_fullscreen_disabled: "Full-screen region disabled: use Find text to create boxes tight around the writing.",
+};
+const ES = {
+    app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
+    lang_label: "Idioma de destino", lang_value: "Portugués (Brasil)",
+    sec_gemini: "Gemini (principal)", sec_or: "OpenRouter (cuota extra, opcional)", sec_google: "Último recurso",
+    howto: "1) Toca Obtener clave e inicia sesión con tu cuenta Google. 2) Crea la clave y toca copiar. 3) Vuelve aquí y toca Pegar.",
+    howto_or: "Crea una cuenta gratis, genera una clave, cópiala y toca Pegar. Da cuota extra en modelos gratuitos.",
+    api_key: "Clave de API de Gemini", or_key: "Clave de API de OpenRouter", api_key_ph: "Pega la clave aquí",
+    key_saved: "Clave guardada (…{hint}). Escribe otra para cambiarla.", key_none: "Ninguna clave guardada.",
+    get_key: "Obtener clave", paste: "Pegar y guardar", remove_key: "Quitar clave", key_removed: "Clave quitada",
+    paste_fail: "No pude leer el portapapeles. Escribe la clave en el campo.",
+    paste_bad: "El texto copiado no parece una clave.", pasted: "Clave guardada",
+    model: "Modelo de Gemini", model_auto: "Automático (del más inteligente al más ligero)",
+    model_desc: "Si un modelo agota su cuota, el siguiente de la lista toma el relevo.",
+    fallback: "Usar Google gratis si todo falla",
+    save: "Guardar", saved: "Ajustes guardados", test: "Probar", testing: "Probando...",
+    test_ok: "Funcionó en {ms} ms ({service})", test_fail: "Falló: {error}",
+    err_no_key: "indica una clave", err_invalid_key: "clave inválida", err_quota: "límite de uso alcanzado en todos los modelos",
+    err_network: "sin conexión a internet", err_timeout: "tiempo agotado", err_ssl: "fallo del certificado de seguridad", err_model: "modelo no encontrado",
+    err_bad_request: "solicitud rechazada por el servicio", err_server: "servicio no disponible", err_empty: "respuesta vacía",
+    err_empty_text: "texto vacío", err_key_format: "formato de clave inválido", err_unknown: "error desconocido",
+    ocr_lang: "Idioma del texto", rg_open: "Áreas de texto", rg_title: "Áreas de texto",
+    rg_game: "Juego: {name}", rg_default: "Predeterminado (ningún juego abierto)", rg_region: "Área {n}",
+    rg_add: "Añadir", rg_del: "Eliminar", rg_detect_sub: "Detectar subtítulo", rg_test: "Probar área",
+    rg_detect_lang: "Detectar idioma", rg_save: "Guardar", rg_saved: "Áreas guardadas", rg_none: "Sin áreas. Toca +.",
+    rg_need_capture: "Usa \"Configurar este juego\" en el menú rápido para tomar la foto.", rg_need_ocr: "Usa \"Configurar este juego\" en el menú rápido para instalar el lector de texto.",
+    rg_x: "Posición horizontal (%)", rg_y: "Posición vertical (%)", rg_w: "Ancho (%)", rg_h: "Alto (%)",
+    rg_lang: "Idioma del texto", rg_auto: "Automático", rg_interval: "Revisar cada (s)", rg_enabled: "Leer esta área",
+    rg_cost: "Costo estimado: {total} de {budget}", rg_download: "Descargar modelo ({mb} MB)", rg_downloading: "Descargando modelo...",
+    rg_found: "{n} áreas de texto encontradas y marcadas", rg_found_none: "No se encontró texto. Deja que el texto aparezca en pantalla, toma otra foto e inténtalo de nuevo.",
+    rg_lang_best: "Idioma detectado: {lang}", rg_lang_none: "No pude reconocer el idioma en esta región.", rg_max: "Límite de regiones alcanzado.",
+    rg_lines: "{n} líneas en {ms} ms", rg_nolines: "No se encontró texto.", rg_move: "Mover", rg_size: "Tamaño", rg_step: "Paso: {n}%", rg_adv: "Avanzado", rg_adv_hide: "Ocultar avanzado", rg_unsaved: "Hay cambios sin guardar.",
+    warn_max_regions: "Límite de regiones: se quitaron las extras.",
+    warn_budget: "Costo por encima del tope: se espacó la revisión de las regiones más caras.",
+    err_lang_missing: "el modelo de este idioma no está instalado", err_few_langs: "instala al menos 2 idiomas para detectar", err_models_failed: "error al descargar los modelos (mira el registro)",
+    ocr_title: "Lector de texto", ocr_st_none: "No instalado", ocr_st_installing: "Instalando: {step}", ocr_st_ready: "Listo para leer texto", ocr_st_error: "Error: {error}",
+    ocr_install: "Instalar lector de texto", ocr_read: "Leer texto de la captura", ocr_remove: "Quitar OCR",
+    ocr_hint: "La instalación descarga unos cientos de MB y puede tardar varios minutos. Mantén el equipo encendido y conectado.",
+    ocr_lines: "{n} líneas en {ms} ms", ocr_nolines: "No se encontró texto.", ocr_reading: "Leyendo...",
+    step_python: "comprobando Python", step_pip: "preparando pip", step_packages: "descargando e instalando paquetes", step_opencv: "ajustando OpenCV", step_models: "descargando modelos y probando",
+    err_no_python: "Python del sistema no encontrado", err_no_space: "poco espacio en disco", err_pip_failed: "no pude preparar pip",
+    err_install_failed: "falló la instalación de paquetes (mira el registro)", err_selftest_failed: "instaló, pero el OCR no arrancó (mira el registro)",
+    err_not_ready: "OCR no instalado", err_no_capture: "haz una captura primero", err_ocr_failed: "error al leer el texto",
+    cap_open: "Prueba de captura", cap_title: "Prueba de captura", cap_5: "Capturar en 5 s", cap_10: "Capturar en 10 s", cap_refresh: "Actualizar",
+    cap_started: "Vuelve al juego. La foto se toma en {s} s y aparece un aviso.", cap_busy: "Ya hay una captura en curso.",
+    cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Aún no hay capturas.",
+    cap_ok: "Capturó {w}x{h} en {ms} ms ({method})", cap_fail: "Falló: {error}", toast_ok: "Foto del juego capturada", toast_fail: "Error al capturar la pantalla",
+    err_no_gst: "GStreamer no encontrado", err_no_node: "flujo de Gamescope no encontrado (solo existe en modo Juego)", err_gst_failed: "no se pudo capturar el fotograma",
+    guide_open: "Configurar este juego",
+    guide_title: "Configurar este juego",
+    adv_menu: "Avanzado",
+    set_open: "Claves y modelo",
+    g_step: "Paso {n} de 4 · {name}",
+    g_s1: "Preparar",
+    g_s2: "Foto de pantalla",
+    g_s3: "Textos",
+    g_next: "Siguiente",
+    g_prev: "Paso anterior",
+    g_done: "Terminar",
+    g_s1_hint: "El lector de texto funciona solo en el equipo. Instálalo una vez.",
+    g_reader_ok: "Lector de texto listo",
+    g_reader_no: "Lector de texto no instalado",
+    g_cap_ok: "Captura de pantalla lista",
+    g_cap_no: "Captura de pantalla no disponible (solo en modo Juego)",
+    g_s2_hint: "Abre el juego con el subtítulo visible. Toca Tomar foto, vuelve al juego y espera el aviso.",
+    g_shoot: "Tomar foto en 5 s",
+    g_refresh: "Actualizar foto",
+    g_no_photo: "Aún sin foto.",
+    g_photo_ok: "Foto lista.",
+    g_s3_hint: "Toca Buscar textos: cada texto se convierte en una caja ajustada a la escritura, leída y traducida por separado en automático. Ajústalas después si hace falta.",
+    g_suggest: "Buscar textos en pantalla",
+    g_default_area: "Usar parte inferior",
+    g_adjust: "Ajustar posición",
+    g_area_saved: "Área guardada.",
+    g_area_none: "Aún no hay área marcada.",
+    g_run: "Probar todo",
+    g_running: "Probando...",
+    g_t_photo: "Foto",
+    g_t_read: "Texto leído",
+    g_t_tr: "Traducción",
+    g_t_ok: "¡Listo! Este juego está configurado.",
+    g_t_fail: "Algo falló. Vuelve al paso indicado e inténtalo de nuevo.",
+    g_t_nolines: "no se encontró texto en el área (ajusta la posición)",
+    auto_open: "Traducción automática",
+    auto_title: "Traducción automática",
+    auto_on: "Activar",
+    auto_off: "Desactivar",
+    auto_running: "Activada",
+    auto_stopped: "Desactivada",
+    auto_paused_battery: "en pausa: batería baja",
+    auto_stats: "Lecturas: {ocr} · Traducciones: {tr} · Del caché: {cache}",
+    auto_saved: "Llamadas evitadas: {n} (sin cambio, sin texto, repetidas o del caché)",
+    auto_orig: "Original",
+    auto_tr: "Traducción",
+    auto_waiting: "esperando",
+    auto_st_idle: "sin cambio",
+    auto_st_changing: "cambiando",
+    auto_st_read: "leído",
+    auto_st_no_text: "sin texto",
+    auto_next: "próxima revisión en {s} s",
+    auto_found_none: "No se encontró texto. No se envió nada a traducir.",
+    auto_cached: "del caché",
+    auto_hint: "Cada región se captura y cada caja se traduce por separado, ajustada a la escritura. El texto solo se traduce cuando el lector encuentra palabras.",
+    auto_battery: "Batería {pct}%",
+    auto_none: "Ninguna área marcada. Usa \"Configurar este juego\".",
+    g_open_auto: "Abrir traducción automática",
+    g_s5: "Probar",
+    g_s5_hint: "Un toque lee las cajas del área y traduce cada una por separado.",
+    err_no_auto_regions: "ninguna región activada (usa Configurar este juego)",
+    err_no_size: "tamaño de pantalla desconocido",
+    err_rate: "límite de traducciones por minuto",
+    rg_find: "Buscar textos en pantalla",
+    rg_finding: "Buscando...",
+    rg_found_dup: "Los textos encontrados ya estaban marcados.",
+    rg_grp_pos: "Posición y tamaño",
+    rg_grp_when: "Cuándo leer",
+    rg_grp_lang: "Idioma del texto",
+    rg_jump: "Salto de las flechas",
+    rg_j1: "Fino",
+    rg_j2: "Medio",
+    rg_j3: "Grande",
+    rg_jump_hint: "Cada toque en las flechas cambia {n}% de la pantalla. Usa Fino para ajustes pequeños.",
+    rg_when_auto: "Automático: lee solo cuando cambia el texto, caja a caja. Con la escena quieta, la revisión se espacia sola.",
+    rg_interval_hint: "Menor reacciona más rápido, pero gasta más batería.",
+    rg_lang_hint: "Idioma en que está escrito el texto del juego.",
+    rg_found_replaced: "{n} áreas de texto encontradas. Las anteriores fueron reemplazadas.",
+    scr_btn: "Traducir pantalla ahora",
+    scr_last: "Ver última traducción",
+    scr_close_menu: "Cierra el menú: la foto sale en {s} s",
+    scr_working: "Traduciendo la pantalla...",
+    scr_ready: "Traducción lista: {n} textos. Toca para abrir.",
+    scr_empty: "No se encontró texto en las áreas marcadas.",
+    ovl_hide: "Ver original",
+    ovl_show: "Ver traducción",
+    ovl_close: "Cerrar",
+    ovl_none: "Aún no hay traducción. Usa \"Traducir pantalla ahora\" en el menú rápido.",
+    ovl_nopic: "No pude mostrar la imagen de la pantalla. Estas son las traducciones:",
+    sc_open: "Atajo de botón",
+    sc_title: "Atajo de botón",
+    sc_hint: "Graba una combinación de 2 o 3 botones (por ejemplo L3 + R3). Mantenerla durante el juego activa/desactiva la traducción automática.",
+    sc_api_ok: "Steam envía los botones al plugin.",
+    sc_unsupported: "Este dispositivo no envía los botones al plugin. Usa el menú rápido.",
+    sc_none: "Ningún atajo grabado.",
+    sc_current: "Atajo grabado: {n} botones.",
+    sc_live: "Botones ahora: {m} (eventos: {n})",
+    sc_fired: "Atajo activado {n}x.",
+    sc_record: "Grabar atajo",
+    sc_waiting: "Mantén los botones y suelta...",
+    sc_clear: "Borrar atajo",
+    sc_recording: "Mantén la combinación y suelta todo.",
+    sc_timeout: "Tiempo agotado. Inténtalo de nuevo.",
+    sc_saved: "Atajo guardado ({n} botones).",
+    sc_many: "Atajo guardado con {n} botones. Mejor 2 o 3.",
+    sc_cleared: "Atajo eliminado.",
+    err_no_regions: "ningún área de texto marcada (usa Configurar este juego)",
+    err_busy: "ya está traduciendo",
+    err_no_screen: "aún no hay traducción",
+    sc_act_auto: "El atajo activa/desactiva la traducción automática.",
+    sc_turned_on: "Traducción automática activada",
+    sc_turned_off: "Traducción automática desactivada",
+    sc_alt_hint: "Si Steam no entrega los botones, graba un atajo alternativo: el plugin lo lee directo del equipo.",
+    sc_alt_record: "Grabar alternativo",
+    sc_alt_clear: "Borrar alternativo",
+    sc_alt_wait: "Pulsa y suelta los botones...",
+    sc_alt_saved: "Alternativo guardado ({n} botones).",
+    sc_alt_none: "Ningún atajo alternativo.",
+    sc_alt_have: "Alternativo grabado: {n} botones.",
+    ovl_sec: "Capa sobre el juego",
+    ovl_enable: "Mostrar traducción sobre el juego",
+    ovl_phase_off: "Apagada",
+    ovl_phase_A: "Fase A (capa de Steam — solo con el menú abierto)",
+    ovl_phase_B: "Fase B (capa del sistema — sobre el juego)",
+    ovl_hint: "La traducción aparece sobre el juego, sin abrir el menú rápido. Se aplica al activar la traducción automática.",
+    mg_sec: "MangoHud (sin gastar tokens)",
+    mg_check: "Verificar",
+    mg_found: "Log: {file} (hace {s} s)",
+    mg_stats: "FPS {fps} · CPU {cpu}% · GPU {gpu}%",
+    mg_none: "Sin log reciente de MangoHud. En las opciones de inicio del juego, usa:",
+    mg_dir: "Crea antes la carpeta con: mkdir -p /tmp/MangoHud",
+    auto_boxes: "{n} caja(s)",
+    ovl_phase_a_warn: "Atención: así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando la capa del sistema ({e}).",
+    warn_fullscreen_disabled: "Región de pantalla completa desactivada: usa Buscar textos para crear cajas ajustadas a la escritura.",
+};
+const TABLES = { pt: PT, en: EN, es: ES };
+/** Idioma do cliente Steam; PT como padrão. Trocar por uma configuração salva, se houver. */
+const lang = () => {
+    const l = (navigator.language || "pt").slice(0, 2).toLowerCase();
+    return TABLES[l] ? l : "pt";
+};
+const t = (key, vars = {}) => {
+    let s = TABLES[lang()][key] ?? PT[key] ?? key;
+    for (const [k, v] of Object.entries(vars))
+        s = s.split(`{${k}}`).join(String(v));
+    return s;
+};
+/** Texto de um código de erro do backend. */
+const te = (code) => {
+    const key = `err_${code ?? "unknown"}`;
+    const s = t(key);
+    return s === key ? t("err_unknown") : s;
+};
+
+/** Assinatura no fim da tela. Só texto: sem animação, sem toque, sem foco.
+ *  className="px-sign-fixed" nas páginas; "px-sign" no fim do menu rápido. */
+function Signature({ className = "px-sign-fixed" }) {
+    return window.SP_REACT.createElement("div", { className: className }, t("sign"));
+}
+
+const CSS_ALL = `
+/* ---- variáveis e superfícies ---- */
+.px-glass-scope, .px-page, .px-modal, .px-qam {
+  --px-h: 44px; --px-r: 14px; --px-line: rgba(255,255,255,.12);
+  --px-s1: #1b1d24; --px-s2: #13151a; --px-foc: #4b6bff; }
+.px-qam { --px-h: 34px; }
+.px-panel { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
+  border-radius: 14px; padding: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05); }
+.px-title { font-size: 16px; font-weight: 700; margin-right: 8px; }
+.px-label { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; opacity: .8; margin-bottom: 6px; }
+.px-hint { padding: 6px 14px 12px; opacity: .7; font-size: 13px; }
+
+/* ---- layout ---- */
+.px-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.px-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.px-grid2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px; align-items: start; }
+.px-btnrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; align-items: stretch; }
+.px-btnrow.g2 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.px-btnrow.g3 { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.px-full { margin-top: 40px; height: calc(100vh - 80px); box-sizing: border-box; padding: 4px 16px; display: flex;
+  flex-direction: column; gap: 8px; overflow: hidden; background: #12141f; }
+.px-scroll { height: calc(100vh - 190px); overflow-y: auto; padding: 4px 16px 36px; box-sizing: border-box; }
+.px-edit { flex: 1; min-height: 0; display: flex; gap: 12px; padding-bottom: 18px; box-sizing: border-box; }
+.px-edit-l { flex: 0 0 58%; min-width: 0; }
+.px-edit-r { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 4px 8px 0; }
+.px-shot { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #000; }
+.px-shot img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.px-full .px-edit .px-own { height: var(--px-h) !important; min-height: var(--px-h) !important; padding: 0 8px !important; font-size: 14px !important; }
+.px-modal { width: 100%; box-sizing: border-box; padding: 4px 6px; display: flex; flex-direction: column; gap: 10px; }
+.px-modal-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+
+/* ---- botão padrão (GButton): fundo escuro, borda em degradê, altura fixa ---- */
+.px-own { transition: box-shadow 140ms ease, border-color 140ms ease, background-color 140ms ease; }
+.px-btnrow .px-own, .px-modal-actions .px-own, .px-qam .px-own, .px-modal .px-own:not(.px-opt) {
+  height: var(--px-h) !important; min-height: var(--px-h) !important; padding: 0 10px !important; margin: 0 !important;
+  box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: center !important;
+  gap: 6px; line-height: 1.1 !important; white-space: nowrap; overflow: hidden; width: auto !important; min-width: 0 !important;
+  border-radius: var(--px-r) !important; flex: none !important; }
+.px-qam .px-own { margin: 6px 0 !important; width: 100% !important; }
+.px-own svg { font-size: 13px; opacity: .85; flex: none; }
+.px-full .px-own { width: auto !important; min-width: 0 !important; height: auto !important; min-height: 30px; margin: 0 !important;
+  padding: 2px 12px !important; font-size: 12px !important; }
+.px-modal .px-own.px-opt { min-height: var(--px-h); height: auto; padding: 8px 14px; white-space: normal;
+  justify-content: flex-start; text-align: left; border-radius: var(--px-r); }
+.px-glow { background: linear-gradient(#171a33, #171a33) padding-box, linear-gradient(90deg, #4b6bff, #b45cff) border-box !important;
+  border: 2px solid transparent !important; border-radius: 14px !important; color: #fff !important;
+  box-shadow: 0 0 10px rgba(110,100,255,.22) !important; }
+.px-glow.px-on { background: linear-gradient(135deg, #2f3f98, #5f3aa8) padding-box, linear-gradient(90deg, #7f9bff, #d08cff) border-box !important; }
+.px-glow.gpfocus, .px-glow:focus-visible {
+  border-color: transparent !important; box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 14px 2px rgba(120,110,255,.55) !important; }
+
+/* ---- foco de cards e itens focáveis (D-pad) ---- */
+.px-focusable.gpfocus, .px-focusable:focus-visible, .px-panel.gpfocus {
+  border-color: var(--px-foc) !important; outline: none !important;
+  box-shadow: 0 0 0 2px var(--px-foc), 0 0 10px 1px rgba(75,107,255,.35), inset 0 0 0 1px rgba(255,255,255,.12) !important; }
+
+/* ---- vidro nos controles nativos do Steam (melhor esforço) ---- */
+.px-glass-scope .DialogButton:not(.px-own), .px-glass-scope .DialogDropDown {
+  border-radius: 16px !important; border: 1px solid rgba(255,255,255,.28) !important;
+  background: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,.05)) !important;
+  backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 2px 6px rgba(0,0,0,.35) !important; }
+.px-glass-scope [class*="gamepaddialog_Field_"], .px-glass-scope [class*="gamepaddialog_FieldChildren"] {
+  background: transparent !important; box-shadow: none !important; }
+
+/* ---- tradução sobre a tela congelada ---- */
+.px-ovl { position: fixed; inset: 0; z-index: 5; background: #000; }
+.px-ovl-msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: #fff; font-size: 16px; padding: 0 24px; }
+.px-ovl-bar { position: fixed; right: 16px; bottom: 14px; display: flex; gap: 8px; z-index: 20; }
+.px-ovl-bar .px-own { width: auto !important; height: 38px !important; min-height: 38px !important; padding: 0 16px !important;
+  font-size: 14px !important; margin: 0 !important; }
+
+/* ---- assinatura: só texto, sem animação e sem foco ---- */
+.px-sign { text-align: center; opacity: .35; font-size: 11px; letter-spacing: 1px; padding: 14px 0 4px; pointer-events: none; }
+.px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;
+  letter-spacing: 1px; pointer-events: none; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) { .px-own { transition: none; } }
+`;
+
+/** Botão padrão: vidro discreto e neutro. */
+const BTN = {
+    width: "auto", minWidth: 0, padding: "8px 16px", borderRadius: 16, fontWeight: 600, fontSize: 14,
+    border: "1px solid rgba(255,255,255,.18)",
+    background: "linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.03))",
+    boxShadow: "0 2px 6px rgba(0,0,0,.35)",
+    color: "#fff",
+};
+/** Botão selecionado/ativo: vidro mais claro, sem brilho. */
+const BTN_ON = {
+    ...BTN,
+    border: "1px solid rgba(255,255,255,.5)",
+    background: "linear-gradient(135deg, rgba(255,255,255,.26), rgba(255,255,255,.10))",
+    boxShadow: "0 2px 8px rgba(0,0,0,.4)",
+};
+
+/** Botão padrão (vidro + foco luminoso). Use no lugar do ButtonItem, que não recebe o estilo de foco. */
+function GButton({ children, onClick, disabled, on, autoFocus, style, label, wide, icon }) {
+    return (window.SP_REACT.createElement(DFL.DialogButton, { className: `px-own px-glow${wide ? " px-opt" : ""}${on ? " px-on" : ""}`, ...(autoFocus ? { autoFocus: true } : {}), disabled: disabled, "aria-label": label, style: { ...(on ? BTN_ON : BTN), opacity: disabled ? 0.5 : 1, ...style }, onClick: onClick },
+        icon,
+        children));
+}
+
+const ROW$5 = { "flow-children": "horizontal" };
+const LABELS = {
+    gst: "gst-launch-1.0", pipewiresrc: "pipewiresrc", videoconvert: "videoconvert", pngenc: "pngenc (PNG)",
+    jpegenc: "jpegenc (JPEG)", videoscale: "videoscale", videocrop: "videocrop", decodebin: "decodebin", socket: "PipeWire (socket)",
+    pwdump: "pw-dump", node: "Gamescope (fluxo)", gamescope: "Gamescope (processo)",
+};
+function CapturePage() {
+    const [checks, setChecks] = SP_REACT.useState([]);
+    const [info, setInfo] = SP_REACT.useState({ has: false });
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [ocr, setOcr] = SP_REACT.useState({ state: "none", step: "", error: "", log: [], python: "", families: [], download: { family: "", running: false, error: "" } });
+    const [reading, setReading] = SP_REACT.useState(false);
+    const [ocrLang, setOcrLang] = SP_REACT.useState("english");
+    const [ocrRes, setOcrRes] = SP_REACT.useState(null);
+    const pollOcr = async () => {
+        try {
+            setOcr(await ocrStatus());
+        }
+        catch {
+            /* mantém o último estado */
+        }
+    };
+    SP_REACT.useEffect(() => {
+        void pollOcr();
+    }, []);
+    // Enquanto instala, atualiza o status e o log a cada 2 s.
+    SP_REACT.useEffect(() => {
+        if (ocr.state !== "installing")
+            return;
+        const id = setInterval(() => void pollOcr(), 2000);
+        return () => clearInterval(id);
+    }, [ocr.state]);
+    const onInstall = async () => {
+        setOcrRes(null);
+        try {
+            await ocrInstall();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        await pollOcr();
+    };
+    const onRemove = async () => {
+        setOcrRes(null);
+        try {
+            await ocrRemove();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        await pollOcr();
+    };
+    const onRead = async () => {
+        setReading(true);
+        setOcrRes(null);
+        try {
+            setOcrRes(await ocrRead(ocrLang, null));
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setReading(false);
+        }
+    };
+    const ocrStateText = ocr.state === "installing"
+        ? t("ocr_st_installing", { step: t(`step_${ocr.step || "python"}`) })
+        : ocr.state === "ready"
+            ? t("ocr_st_ready")
+            : ocr.state === "error"
+                ? t("ocr_st_error", { error: te(ocr.error) })
+                : t("ocr_st_none");
+    const refresh = async () => {
+        setBusy(true);
+        try {
+            const [c, i] = await Promise.all([diagnoseCapture(), getLastCapture()]);
+            setChecks(c);
+            setInfo(i);
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    SP_REACT.useEffect(() => {
+        void refresh();
+    }, []);
+    const start = async (s) => {
+        setMsg("");
+        try {
+            const r = await captureNow(s);
+            setMsg(r.started ? t("cap_started", { s }) : t("cap_busy"));
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+    };
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("cap_title"))),
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$5 },
+            window.SP_REACT.createElement(GButton, { on: true, onClick: () => start(5) }, t("cap_5")),
+            window.SP_REACT.createElement(GButton, { onClick: () => start(10) }, t("cap_10")),
+            window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void refresh() }, t("cap_refresh")),
+            window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
+        window.SP_REACT.createElement("div", { className: "px-scroll" },
+            msg && window.SP_REACT.createElement("div", { className: "px-hint" }, msg),
+            window.SP_REACT.createElement("div", { className: "px-panel px-col" },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("cap_last")),
+                !info.has && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("cap_none")),
+                info.has && info.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", null, t("cap_ok", { w: info.w ?? 0, h: info.h ?? 0, ms: info.ms ?? 0, method: info.method ?? "" })),
+                    info.preview ? (window.SP_REACT.createElement("img", { src: info.preview, alt: "", style: { maxWidth: "100%", maxHeight: 240, borderRadius: 8 } })) : null)),
+                info.has && !info.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", null, t("cap_fail", { error: te(info.error) })),
+                    info.detail ? window.SP_REACT.createElement("div", { style: { opacity: 0.7 } }, info.detail) : null))),
+            window.SP_REACT.createElement("div", { className: "px-panel px-col", style: { marginTop: 10 } },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("ocr_title")),
+                window.SP_REACT.createElement("div", null, ocrStateText),
+                ocr.state !== "ready" && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ocr_hint")),
+                ocr.state === "ready" && ocr.families.filter((f) => f.installed).length > 1 && (window.SP_REACT.createElement(DFL.DropdownItem, { label: t("ocr_lang"), rgOptions: ocr.families.filter((f) => f.installed).map((f) => ({ data: f.id, label: f.label })), selectedOption: ocrLang, onChange: (o) => setOcrLang(o.data) })),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$5 },
+                    ocr.state !== "ready" && (window.SP_REACT.createElement(GButton, { disabled: ocr.state === "installing", onClick: () => void onInstall() }, t("ocr_install"))),
+                    ocr.state === "ready" && (window.SP_REACT.createElement(GButton, { on: true, disabled: reading || !info.ok, onClick: () => void onRead() }, reading ? t("ocr_reading") : t("ocr_read"))),
+                    ocr.state !== "installing" && ocr.state !== "none" && (window.SP_REACT.createElement(GButton, { onClick: () => void onRemove() }, t("ocr_remove")))),
+                ocr.state !== "ready" && ocr.log.length > 0 && (window.SP_REACT.createElement("div", { style: { fontFamily: "monospace", fontSize: 11, opacity: 0.75, wordBreak: "break-all" } }, ocr.log.map((l, i) => (window.SP_REACT.createElement("div", { key: i }, l))))),
+                ocrRes && ocrRes.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", null, t("ocr_lines", { n: ocrRes.lines?.length ?? 0, ms: ocrRes.ms ?? 0 })),
+                    (ocrRes.lines ?? []).slice(0, 25).map((l, i) => (window.SP_REACT.createElement("div", { key: i },
+                        l.text,
+                        " ",
+                        window.SP_REACT.createElement("span", { style: { opacity: 0.5 } },
+                            Math.round(l.score * 100),
+                            "%")))),
+                    (ocrRes.lines ?? []).length === 0 && window.SP_REACT.createElement("div", null, t("ocr_nolines")))),
+                ocrRes && !ocrRes.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", null, t("cap_fail", { error: te(ocrRes.error) })),
+                    ocrRes.detail ? window.SP_REACT.createElement("div", { style: { opacity: 0.7 } }, ocrRes.detail) : null))),
+            window.SP_REACT.createElement("div", { className: "px-panel px-col", style: { marginTop: 10 } },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("cap_diag")),
+                checks.map((c) => (window.SP_REACT.createElement("div", { key: c.id, style: { opacity: c.ok ? 1 : 0.85 } },
+                    c.ok ? "✓" : "✗",
+                    " ",
+                    LABELS[c.id] ?? c.id,
+                    c.detail ? window.SP_REACT.createElement("span", { style: { opacity: 0.6 } },
+                        " ",
+                        c.detail) : null))))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+const ROW$4 = { "flow-children": "horizontal" };
+function AutoPage() {
+    const app = DFL.Router?.MainRunningApp;
+    const key = app?.appid ? String(app.appid) : "default";
+    const gameName = app?.display_name ?? "";
+    const [st, setSt] = SP_REACT.useState(null);
+    const [regions, setRegions] = SP_REACT.useState([]);
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [ovl, setOvl] = SP_REACT.useState(null);
+    const [mg, setMg] = SP_REACT.useState(null);
+    const checkMango = () => mangoStatus().then(setMg).catch(() => undefined);
+    const toggleOvl = (enabled) => setOverlay(enabled, true).then(setOvl).catch(() => undefined);
+    const refresh = () => autoStatus().then(setSt).catch(() => undefined);
+    SP_REACT.useEffect(() => {
+        void refresh();
+        getRegions(key).then((p) => setRegions(p.regions)).catch(() => undefined);
+        getOverlay().then(setOvl).catch(() => undefined);
+        void checkMango();
+        const id = setInterval(() => void refresh(), 1500);
+        return () => clearInterval(id);
+    }, []);
+    const running = !!st?.running;
+    const toggle = async () => {
+        setBusy(true);
+        setMsg("");
+        try {
+            if (running) {
+                await autoStop();
+            }
+            else {
+                const r = await autoStart(key, gameName);
+                if (!r.ok)
+                    setMsg(te(r.error));
+            }
+            await refresh();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const tot = st?.totals ?? {};
+    const avoided = (tot.idle_cycles ?? 0) + (tot.no_text ?? 0) + (tot.same ?? 0) + (tot.cached ?? 0);
+    const stateLabel = (s) => (s ? t(`auto_st_${s}`) : t("auto_waiting"));
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("auto_title")),
+            window.SP_REACT.createElement("span", { className: "px-hint", style: { padding: 0 } }, gameName ? t("rg_game", { name: gameName }) : t("rg_default"))),
+        window.SP_REACT.createElement("div", { className: "px-scroll" },
+            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
+                window.SP_REACT.createElement(GButton, { on: !running, disabled: busy, onClick: () => void toggle() }, running ? t("auto_off") : t("auto_on")),
+                window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
+            window.SP_REACT.createElement("div", { className: "px-label" },
+                running ? t("auto_running") : t("auto_stopped"),
+                st?.paused === "battery" ? ` · ${t("auto_paused_battery")}` : "",
+                st?.battery ? ` · ${t("auto_battery", { pct: st.battery.pct })}` : ""),
+            msg && window.SP_REACT.createElement("div", null, msg),
+            window.SP_REACT.createElement("div", null, t("auto_stats", { ocr: tot.ocr ?? 0, tr: tot.translated ?? 0, cache: tot.cached ?? 0 })),
+            window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("auto_saved", { n: avoided })),
+            regions.length === 0 && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("auto_none")),
+            regions.map((r, i) => {
+                const rs = st?.regions.find((x) => x.id === r.id);
+                const items = rs?.items ?? [];
+                return (window.SP_REACT.createElement("div", { key: r.id, style: { marginTop: 10 } },
+                    window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 2 } },
+                        t("rg_region", { n: i + 1 }),
+                        running && rs ? ` · ${stateLabel(rs.state)} · ${t("auto_next", { s: Math.round(rs.next_in) })}` : "",
+                        items.length > 0 ? ` · ${t("auto_boxes", { n: items.length })}` : ""),
+                    items.map((it) => (window.SP_REACT.createElement("div", { key: it.id },
+                        window.SP_REACT.createElement("div", { style: { opacity: 0.65 } },
+                            window.SP_REACT.createElement("b", null,
+                                t("auto_orig"),
+                                ":"),
+                            " ",
+                            it.original),
+                        window.SP_REACT.createElement("div", null,
+                            window.SP_REACT.createElement("b", null,
+                                t("auto_tr"),
+                                ":"),
+                            " ",
+                            it.text,
+                            it.cached ? ` (${t("auto_cached")})` : "")))),
+                    rs?.last_error ? window.SP_REACT.createElement("div", null, te(rs.last_error)) : null));
+            }),
+            window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("ovl_sec")),
+            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
+                window.SP_REACT.createElement(GButton, { on: !!ovl?.enabled, onClick: () => void toggleOvl(!ovl?.enabled) }, t("ovl_enable"))),
+            window.SP_REACT.createElement("div", null, t(`ovl_phase_${ovl?.phase ?? "off"}`)),
+            ovl?.enabled && ovl.phase === "A" ? window.SP_REACT.createElement("div", null, t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })) : null,
+            window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ovl_hint")),
+            window.SP_REACT.createElement("div", { className: "px-label", style: { marginTop: 14 } }, t("mg_sec")),
+            mg?.found ? (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                window.SP_REACT.createElement("div", null, t("mg_found", { file: mg.file ?? "", s: mg.age ?? 0 })),
+                mg.stats && Object.keys(mg.stats).length > 0 && (window.SP_REACT.createElement("div", null, t("mg_stats", { fps: mg.stats.fps ?? "–", cpu: mg.stats.cpu_load ?? "–", gpu: mg.stats.gpu_load ?? "–" }))))) : (mg && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("mg_none")),
+                window.SP_REACT.createElement("div", { style: { fontFamily: "monospace", fontSize: 12, wordBreak: "break-all" } }, mg.command),
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("mg_dir"))))),
+            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
+                window.SP_REACT.createElement(GButton, { onClick: () => void checkMango() }, t("mg_check"))),
+            window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0, marginTop: 10 } }, t("auto_hint"))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+/** Fração da menor caixa que está coberta pela outra (0 a 1). */
+const overlapRatio = (a, b) => {
+    const w = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]);
+    const h = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]);
+    if (w <= 0 || h <= 0)
+        return 0;
+    return (w * h) / Math.min(a[2] * a[3], b[2] * b[3]);
+};
+/** Dos textos achados, escolhe os que ainda não estão marcados e cabem no limite de áreas. */
+const newFinds = (existing, rects, max) => {
+    const out = [];
+    for (const q of rects) {
+        if (existing.length + out.length >= max)
+            break;
+        const known = existing.some((r) => overlapRatio([r.x, r.y, r.w, r.h], q) > 0.6);
+        if (!known && !out.some((o) => overlapRatio(o, q) > 0.6))
+            out.push(q);
+    }
+    return out;
+};
+/** Regiões novas a partir dos textos achados: uma box rente a cada escrita, sempre no automático.
+ *  Substitui as anteriores (sem duplicar) e herda idioma/intervalo da primeira. */
+const fromFinds = (old, rects, max) => {
+    const base = old[0];
+    const stamp = Date.now().toString(36);
+    return newFinds([], rects, max).map((q, i) => ({
+        id: `r${stamp}${i}`, name: "", x: q[0], y: q[1], w: q[2], h: q[3],
+        lang: base?.lang ?? "english", mode: "auto", interval: base?.interval ?? 2, enabled: true,
+    }));
+};
+
+const ROUTE = "/deck-dub/main";
+const ROUTE_CAPTURE = "/deck-dub/capture";
+const ROUTE_REGIONS = "/deck-dub/regions";
+const ROUTE_GUIDE = "/deck-dub/guide";
+const ROUTE_AUTO = "/deck-dub/auto";
+const ROUTE_OVERLAY = "/deck-dub/screen";
+const ROUTE_SHORTCUT = "/deck-dub/shortcut";
+
+const ROW$3 = { "flow-children": "horizontal" };
+const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s5"]; // 0.8.3: sem passo de modo (só automático)
+// Guarda o passo ao ir para o ajuste de posição e voltar.
+let lastStep = 0;
+let seq$1 = 0;
+const newRegion = (over = {}) => ({
+    id: `r${Date.now().toString(36)}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
+    lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
+});
+function GuidePage() {
+    const app = DFL.Router?.MainRunningApp;
+    const key = app?.appid ? String(app.appid) : "default";
+    const gameName = app?.display_name ?? "";
+    const [step, setStepState] = SP_REACT.useState(lastStep);
+    const [ocr, setOcr] = SP_REACT.useState(null);
+    const [capOk, setCapOk] = SP_REACT.useState(null);
+    const [cap, setCap] = SP_REACT.useState({ has: false });
+    const [regions, setRegions] = SP_REACT.useState([]);
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [checks, setChecks] = SP_REACT.useState(null);
+    const setStep = (n) => {
+        lastStep = n;
+        setStepState(n);
+        setMsg("");
+    };
+    const refreshOcr = () => ocrStatus().then(setOcr).catch(() => undefined);
+    const refreshCap = () => getLastCapture().then(setCap).catch(() => undefined);
+    SP_REACT.useEffect(() => {
+        let alive = true;
+        void refreshOcr();
+        void refreshCap();
+        diagnoseCapture()
+            .then((c) => { if (alive)
+            setCapOk(c.length > 0 && c.every((x) => x.ok)); })
+            .catch(() => { if (alive)
+            setCapOk(false); });
+        getRegions(key)
+            .then((p) => { if (alive)
+            setRegions(p.regions); })
+            .catch(() => undefined);
+        // O backend avisa quando a foto fica pronta.
+        const onDone = () => { void refreshCap(); setMsg(""); };
+        addEventListener("capture_done", onDone);
+        return () => {
+            alive = false;
+            removeEventListener("capture_done", onDone);
+        };
+    }, []);
+    const installing = ocr?.state === "installing";
+    SP_REACT.useEffect(() => {
+        if (!installing)
+            return;
+        const id = setInterval(() => void refreshOcr(), 2000);
+        return () => clearInterval(id);
+    }, [installing]);
+    const run = async (job) => {
+        setBusy(true);
+        setMsg("");
+        try {
+            await job();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const ready = ocr?.state === "ready";
+    const photoOk = !!cap.ok && !!cap.preview;
+    const onInstall = () => run(async () => {
+        await ocrInstall();
+        await refreshOcr();
+    });
+    const onShoot = async () => {
+        setMsg("");
+        try {
+            const r = await captureNow(5);
+            setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+    };
+    const persist = async (rs) => {
+        const p = await saveRegions(key, gameName, rs);
+        setRegions(p.regions);
+        setMsg(p.warnings.length ? p.warnings.map((w) => t(`warn_${w}`)).join(" ") : t("g_area_saved"));
+    };
+    const onDefaultArea = () => run(async () => {
+        if (regions.length >= 12) {
+            setMsg(t("rg_max"));
+            return;
+        }
+        await persist([...regions, newRegion({ id: `r${Date.now().toString(36)}${seq$1++}` })]);
+    });
+    // Acha todos os lugares com texto e marca como áreas (as que já existem ficam). O usuário ajusta depois.
+    const onFind = () => run(async () => {
+        const res = await ocrDetectRegions();
+        if (!res.ok) {
+            setMsg(te(res.error));
+            return;
+        }
+        const rects = res.rects ?? [];
+        if (rects.length === 0) {
+            setMsg(t("rg_found_none"));
+            return;
+        }
+        const list = fromFinds(regions, rects, 12);
+        await persist(list);
+        setMsg(t(regions.length > 0 ? "rg_found_replaced" : "rg_found", { n: list.length }));
+    });
+    const onTestAll = () => run(async () => {
+        const out = [];
+        setChecks(null);
+        const fresh = await getLastCapture();
+        setCap(fresh);
+        out.push({ id: "photo", ok: !!fresh.ok, text: fresh.ok ? `${fresh.w}x${fresh.h}` : te(fresh.error ?? "no_capture") });
+        const r = regions.find((x) => x.enabled) ?? regions[0];
+        if (fresh.ok && r) {
+            const res = await ocrRead(r.lang, [r.x, r.y, r.w, r.h]);
+            const lines = (res.lines ?? []).map((l) => l.text.trim()).filter(Boolean);
+            if (!res.ok) {
+                out.push({ id: "read", ok: false, text: te(res.error) });
+            }
+            else if (lines.length === 0) {
+                out.push({ id: "read", ok: false, text: t("g_t_nolines") });
+            }
+            else {
+                // Cada linha/box separada, como no automático: nada de juntar os textos.
+                out.push({ id: "read", ok: true, text: lines.join(" | ") });
+                const trs = await Promise.all(lines.slice(0, 7).map((ln) => translateText(ln)));
+                const ok = trs.every((tr) => tr.ok);
+                out.push({ id: "tr", ok, text: ok ? trs.map((tr) => tr.text ?? "").join(" | ") : te(trs.find((tr) => !tr.ok)?.error) });
+            }
+        }
+        setChecks(out);
+    });
+    const labelOf = (id) => (id === "photo" ? t("g_t_photo") : id === "read" ? t("g_t_read") : t("g_t_tr"));
+    const allOk = !!checks && checks.length === 3 && checks.every((c) => c.ok);
+    const canNext = step === 0 ? ready && capOk === true
+        : step === 1 ? photoOk
+            : step === 2 ? regions.length > 0
+                : false;
+    const first = regions[0];
+    const boxes = step >= 2 ? regions : [];
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("guide_title")),
+            window.SP_REACT.createElement("span", { className: "px-hint", style: { padding: 0 } }, gameName ? t("rg_game", { name: gameName }) : t("rg_default"))),
+        window.SP_REACT.createElement("div", { className: "px-edit" },
+            window.SP_REACT.createElement("div", { className: "px-edit-l" }, cap.preview ? (window.SP_REACT.createElement("div", { className: "px-shot" },
+                window.SP_REACT.createElement("img", { src: cap.preview, alt: "" }),
+                boxes.map((r, i) => (window.SP_REACT.createElement("div", { key: r.id, style: {
+                        position: "absolute", left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
+                        boxSizing: "border-box", fontSize: 13, fontWeight: 700, lineHeight: 1, padding: 2,
+                        border: "2px solid #ffffff", background: "rgba(124,92,255,.3)",
+                    } }, i + 1))))) : (window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_no_photo")))),
+            window.SP_REACT.createElement("div", { className: "px-edit-r" },
+                window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 0 } }, t("g_step", { n: step + 1, name: t(STEP_KEYS[step]) })),
+                step === 0 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s1_hint")),
+                    window.SP_REACT.createElement("div", null,
+                        ready ? "✓" : "✗",
+                        " ",
+                        ready ? t("g_reader_ok") : installing ? t("ocr_st_installing", { step: t(`step_${ocr?.step || "python"}`) }) : t("g_reader_no")),
+                    window.SP_REACT.createElement("div", null,
+                        capOk === null ? "…" : capOk ? "✓" : "✗",
+                        " ",
+                        capOk === false ? t("g_cap_no") : t("g_cap_ok")),
+                    ocr?.state === "error" && window.SP_REACT.createElement("div", null, t("ocr_st_error", { error: te(ocr.error) })),
+                    !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { on: true, disabled: busy || installing, onClick: () => void onInstall() }, t("ocr_install")))),
+                    !ready && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ocr_hint")))),
+                step === 1 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s2_hint")),
+                    window.SP_REACT.createElement("div", null, photoOk ? `✓ ${t("g_photo_ok")}` : t("g_no_photo")),
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { on: true, disabled: busy, onClick: () => void onShoot() }, t("g_shoot")),
+                        window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void refreshCap() }, t("g_refresh"))))),
+                step === 2 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s3_hint")),
+                    window.SP_REACT.createElement("div", null, regions.length > 0 ? `✓ ${t("g_area_saved")}` : t("g_area_none")),
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { on: true, disabled: busy || !ready || !photoOk, onClick: () => void onFind() }, t("g_suggest")),
+                        window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void onDefaultArea() }, t("g_default_area"))),
+                    regions.length > 0 && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_REGIONS) }, t("g_adjust")))))),
+                step === 3 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s5_hint")),
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { on: true, disabled: busy || !first, onClick: () => void onTestAll() }, busy ? t("g_running") : t("g_run"))),
+                    checks && checks.map((c) => (window.SP_REACT.createElement("div", { key: c.id },
+                        c.ok ? "✓" : "✗",
+                        " ",
+                        window.SP_REACT.createElement("b", null,
+                            labelOf(c.id),
+                            ":"),
+                        " ",
+                        c.text))),
+                    checks && window.SP_REACT.createElement("div", null, allOk ? t("g_t_ok") : t("g_t_fail")),
+                    allOk && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                        window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_AUTO) }, t("g_open_auto")))))),
+                msg && window.SP_REACT.createElement("div", null, msg),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => (step === 0 ? DFL.Navigation.NavigateBack() : setStep(step - 1)) }, step === 0 ? t("back") : t("g_prev")),
+                    step < 3 ? (window.SP_REACT.createElement(GButton, { on: canNext, disabled: busy || !canNext, onClick: () => setStep(step + 1) }, t("g_next"))) : (window.SP_REACT.createElement(GButton, { on: allOk, onClick: () => DFL.Navigation.NavigateBack() }, t("g_done")))))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+const GEMINI_KEYS_URL = "https://aistudio.google.com/apikey";
+const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
+const ROW$2 = { "flow-children": "horizontal" };
+const openUrl = (url) => {
+    const nav = DFL.Navigation;
+    if (nav && typeof nav.NavigateToExternalWeb === "function")
+        nav.NavigateToExternalWeb(url);
+    else
+        window.open(url, "_blank");
+};
+function MainPage() {
+    const [cfg, setCfg] = SP_REACT.useState(null);
+    const [models, setModels] = SP_REACT.useState([]);
+    const [model, setModel] = SP_REACT.useState("auto");
+    const [fallback, setFallback] = SP_REACT.useState(true);
+    const [keyInput, setKeyInput] = SP_REACT.useState("");
+    const [orInput, setOrInput] = SP_REACT.useState("");
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [result, setResult] = SP_REACT.useState(null);
+    const apply = (s) => {
+        setCfg(s);
+        setModel(s.gemini_model);
+        setFallback(s.fallback_google);
+    };
+    SP_REACT.useEffect(() => {
+        let alive = true;
+        getSettings()
+            .then((s) => { if (alive)
+            apply(s); })
+            .catch(() => { if (alive)
+            setMsg(te("unknown")); });
+        getModels()
+            .then((m) => { if (alive)
+            setModels(m); })
+            .catch(() => undefined);
+        return () => { alive = false; };
+    }, []);
+    /** Grava o que está na tela. Devolve false se uma chave digitada foi recusada. */
+    const persist = async () => {
+        const patch = { gemini_model: model, fallback_google: fallback };
+        const typed = keyInput.trim();
+        const typedOr = orInput.trim();
+        if (typed)
+            patch.api_key = typed;
+        if (typedOr)
+            patch.openrouter_key = typedOr;
+        const s = await saveSettings(patch);
+        apply(s);
+        if ((typed && s.key_last4 !== typed.slice(-4)) || (typedOr && s.or_key_last4 !== typedOr.slice(-4))) {
+            setMsg(te("key_format"));
+            return false;
+        }
+        setKeyInput("");
+        setOrInput("");
+        return true;
+    };
+    const run = async (job) => {
+        setBusy(true);
+        setMsg("");
+        setResult(null);
+        try {
+            await job();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const onSave = () => run(async () => { if (await persist())
+        setMsg(t("saved")); });
+    const onTest = () => run(async () => { if (await persist())
+        setResult(await testTranslation()); });
+    const onRemove = (field) => run(async () => {
+        apply(await saveSettings({ [field]: "" }));
+        setMsg(t("key_removed"));
+    });
+    /** Lê a chave copiada no navegador do Steam e já salva. */
+    const onPaste = (field) => run(async () => {
+        let txt = "";
+        try {
+            txt = (await navigator.clipboard.readText()).trim();
+        }
+        catch {
+            setMsg(t("paste_fail"));
+            return;
+        }
+        if (!/^[\x21-\x7e]{16,256}$/.test(txt)) {
+            setMsg(t("paste_bad"));
+            return;
+        }
+        apply(await saveSettings({ [field]: txt }));
+        setMsg(t("pasted"));
+    });
+    const off = !cfg || busy;
+    const modelOptions = [{ data: "auto", label: t("model_auto") }, ...models.map((m) => ({ data: m, label: m }))];
+    if (model !== "auto" && !models.includes(model))
+        modelOptions.push({ data: model, label: model });
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("app")),
+            window.SP_REACT.createElement("span", { className: "px-hint", style: { padding: 0 } },
+                t("lang_label"),
+                ": ",
+                t("lang_value"))),
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+            window.SP_REACT.createElement(GButton, { on: true, disabled: off, onClick: onSave }, t("save")),
+            window.SP_REACT.createElement(GButton, { disabled: off, onClick: onTest }, busy ? t("testing") : t("test")),
+            window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
+        window.SP_REACT.createElement("div", { className: "px-scroll" },
+            window.SP_REACT.createElement("div", { className: "px-panel px-col" },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("sec_gemini")),
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("howto")),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+                    window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => openUrl(GEMINI_KEYS_URL) }, t("get_key")),
+                    window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onPaste("api_key") }, t("paste")),
+                    cfg?.has_key && window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onRemove("api_key") }, t("remove_key"))),
+                window.SP_REACT.createElement(DFL.TextField, { label: t("api_key"), description: cfg?.has_key ? t("key_saved", { hint: cfg.key_last4 }) : t("key_none"), placeholder: t("api_key_ph"), value: keyInput, ...{ bIsPassword: true }, onChange: (e) => setKeyInput(e.target.value) }),
+                window.SP_REACT.createElement(DFL.DropdownItem, { label: t("model"), description: t("model_desc"), rgOptions: modelOptions, selectedOption: model, onChange: (o) => setModel(o.data) })),
+            window.SP_REACT.createElement("div", { className: "px-panel px-col", style: { marginTop: 10 } },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("sec_or")),
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("howto_or")),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+                    window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => openUrl(OPENROUTER_KEYS_URL) }, t("get_key")),
+                    window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onPaste("openrouter_key") }, t("paste")),
+                    cfg?.has_or_key && window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onRemove("openrouter_key") }, t("remove_key"))),
+                window.SP_REACT.createElement(DFL.TextField, { label: t("or_key"), description: cfg?.has_or_key ? t("key_saved", { hint: cfg.or_key_last4 }) : t("key_none"), placeholder: t("api_key_ph"), value: orInput, ...{ bIsPassword: true }, onChange: (e) => setOrInput(e.target.value) })),
+            window.SP_REACT.createElement("div", { className: "px-panel px-col", style: { marginTop: 10 } },
+                window.SP_REACT.createElement("div", { className: "px-label" }, t("sec_google")),
+                window.SP_REACT.createElement(DFL.ToggleField, { label: t("fallback"), checked: fallback, onChange: (v) => setFallback(v) })),
+            (msg || result) && (window.SP_REACT.createElement("div", { className: "px-hint" },
+                msg,
+                result && result.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    t("test_ok", { ms: result.ms, service: `${result.service ?? ""} · ${result.model ?? ""}` }),
+                    window.SP_REACT.createElement("br", null),
+                    window.SP_REACT.createElement("b", null, result.text))),
+                result && result.attempts && result.attempts.length > 0 && (!result.ok || result.attempts.length > 1) && (window.SP_REACT.createElement("div", { style: { opacity: 0.7 } }, result.attempts.map((a, i) => (window.SP_REACT.createElement("div", { key: i },
+                    a.model,
+                    ": ",
+                    a.error ? te(a.error) : "OK",
+                    " (",
+                    a.ms,
+                    " ms)"))))),
+                result && !result.ok && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    t("test_fail", { error: te(result.error) }),
+                    result.detail ? window.SP_REACT.createElement("div", { style: { opacity: 0.7 } }, result.detail) : null))))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+/** Maior tamanho de letra (px) em que o texto cabe na caixa (estimativa: letra ~0,55 da altura). */
+const fit = (text, w, h) => {
+    for (let s = Math.min(34, Math.floor(h * 0.9)); s >= 9; s--) {
+        const perLine = Math.max(1, Math.floor(w / (s * 0.58)));
+        if (Math.ceil(text.length / perLine) * s * 1.2 <= h)
+            return s;
+    }
+    return 9;
+};
+function OverlayPage() {
+    const [res, setRes] = SP_REACT.useState(null);
+    const [show, setShow] = SP_REACT.useState(true);
+    SP_REACT.useEffect(() => {
+        const load = () => getScreenResult().then(setRes).catch(() => setRes({ ok: false, error: "unknown" }));
+        void load();
+        addEventListener("screen_done", load);
+        return () => removeEventListener("screen_done", load);
+    }, []);
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const w = res?.w || 16;
+    const h = res?.h || 10;
+    const scale = Math.min(vw / w, vh / h);
+    const bw = Math.round(w * scale);
+    const bh = Math.round(h * scale);
+    const items = res?.items ?? [];
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        res?.ok && res.frame ? (window.SP_REACT.createElement("div", { style: { position: "absolute", left: Math.round((vw - bw) / 2), top: Math.round((vh - bh) / 2), width: bw, height: bh } },
+            window.SP_REACT.createElement("img", { src: res.frame, alt: "", style: { position: "absolute", inset: 0, width: "100%", height: "100%" } }),
+            show && items.map((it) => {
+                const [x, y, rw, rh] = it.rect;
+                const pw = rw * bw;
+                const ph = rh * bh;
+                return (window.SP_REACT.createElement("div", { key: it.id, style: {
+                        position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${rw * 100}%`, height: `${rh * 100}%`,
+                        boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
+                        textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.92)", color: "#fff", fontWeight: 700,
+                        border: "1px solid rgba(180,140,255,.7)", borderRadius: 3, lineHeight: 1.2, pointerEvents: "none",
+                        fontSize: fit(it.text, pw - 6, ph - 2),
+                    } }, it.text));
+            }))) : res?.ok ? (window.SP_REACT.createElement("div", { style: { position: "absolute", inset: 0, overflowY: "auto", padding: "28px 24px 70px", color: "#fff" } },
+            window.SP_REACT.createElement("div", { style: { fontSize: 16, marginBottom: 12, textAlign: "center" } }, t("ovl_nopic")),
+            items.map((it) => (window.SP_REACT.createElement("div", { key: it.id, style: { margin: "0 auto 10px", maxWidth: 900, fontSize: 20, lineHeight: 1.3 } },
+                window.SP_REACT.createElement("div", { style: { opacity: 0.55, fontSize: 13 } }, it.original),
+                window.SP_REACT.createElement("div", { style: { fontWeight: 700 } }, it.text)))))) : (window.SP_REACT.createElement("div", { className: "px-ovl-msg" }, res === null ? "…" : res.error === "no_screen" ? t("ovl_none") : te(res.error))),
+        res?.ok && items.length === 0 && window.SP_REACT.createElement("div", { className: "px-ovl-msg", style: { top: "auto", bottom: 70 } }, t("scr_empty")),
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-ovl-bar", ...{ "flow-children": "horizontal" } },
+            window.SP_REACT.createElement(GButton, { on: true, autoFocus: true, onClick: () => setShow((v) => !v) }, show ? t("ovl_hide") : t("ovl_show")),
+            window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("ovl_close")))));
+}
+
+/** Overlay Fase A: desenha a tradução sobre as áreas do regions.json. Só aparece com a tradução automática
+ *  ligada e quando o helper (Fase B) não está ativo. Sem polling: atualiza pelo evento overlay_state. */
+function OverlayLayer() {
+    const [v, setV] = SP_REACT.useState(null);
+    SP_REACT.useEffect(() => {
+        const on = (...args) => {
+            try {
+                setV(JSON.parse(String(args[0])));
+            }
+            catch {
+                /* ignora */
+            }
+        };
+        addEventListener("overlay_state", on);
+        getOverlay().then(setV).catch(() => undefined);
+        return () => removeEventListener("overlay_state", on);
+    }, []);
+    if (!v || v.phase !== "A" || v.items.length === 0)
+        return null;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    return (window.SP_REACT.createElement("div", { style: { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 } }, v.items.map((it) => {
+        const [x, y, w, h] = it.rect;
+        return (window.SP_REACT.createElement("div", { key: it.id, style: {
+                position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+                boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
+                textAlign: "center", padding: "1px 3px", background: "rgba(14,16,30,.9)", color: "#fff", fontWeight: 700,
+                borderRadius: 3, lineHeight: 1.2, fontSize: fit(it.text, w * vw - 6, h * vh - 2),
+            } }, it.text));
+    })));
+}
+
+const ROW$1 = { "flow-children": "horizontal" };
+// Salto das setas: quanto cada toque move ou muda o tamanho, em % da tela.
+const JUMPS = [[1, "rg_j1"], [2, "rg_j2"], [5, "rg_j3"]];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Mesma conta do backend (regions.py): área (% da tela) x 2 / intervalo; região desativada não custa.
+const costOf = (r) => (r.enabled ? Math.round((r.w * r.h * 100 * 2) / r.interval) : 0);
+let seq = 0;
+function RegionsPage() {
+    const app = DFL.Router?.MainRunningApp;
+    const key = app?.appid ? String(app.appid) : "default";
+    const gameName = app?.display_name ?? "";
+    const [profile, setProfile] = SP_REACT.useState(null);
+    const [regions, setRegions] = SP_REACT.useState([]);
+    const [sel, setSel] = SP_REACT.useState("");
+    const [dirty, setDirty] = SP_REACT.useState(false);
+    const [cap, setCap] = SP_REACT.useState({ has: false });
+    const [ocr, setOcr] = SP_REACT.useState(null);
+    const [busy, setBusy] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [lines, setLines] = SP_REACT.useState(null);
+    const [scores, setScores] = SP_REACT.useState(null);
+    const [step, setStep] = SP_REACT.useState(2);
+    const apply = (p) => {
+        setProfile(p);
+        setRegions(p.regions);
+        setSel((cur) => (p.regions.some((r) => r.id === cur) ? cur : (p.regions[0]?.id ?? "")));
+        setDirty(false);
+    };
+    SP_REACT.useEffect(() => {
+        let alive = true;
+        Promise.all([getRegions(key), getLastCapture(), ocrStatus()])
+            .then(([p, c, o]) => {
+            if (!alive)
+                return;
+            apply(p);
+            setCap(c);
+            setOcr(o);
+        })
+            .catch(() => {
+            if (alive)
+                setMsg(te("unknown"));
+        });
+        return () => {
+            alive = false;
+        };
+    }, []);
+    // Enquanto baixa um modelo, atualiza o estado a cada 2 s.
+    const downloading = ocr?.download.running ?? false;
+    SP_REACT.useEffect(() => {
+        if (!downloading)
+            return;
+        const id = setInterval(() => {
+            ocrStatus().then(setOcr).catch(() => undefined);
+        }, 2000);
+        return () => clearInterval(id);
+    }, [downloading]);
+    const cur = regions.find((r) => r.id === sel);
+    const maxRegions = profile?.limits.max_regions ?? 6;
+    const budget = profile?.limits.budget ?? 60;
+    const total = regions.reduce((s, r) => s + costOf(r), 0);
+    const ready = ocr?.state === "ready";
+    const fam = ocr?.families.find((f) => f.id === cur?.lang);
+    const needModel = !!cur && !!fam && !fam.installed;
+    const labelOf = (f) => ocr?.families.find((x) => x.id === f)?.label ?? f;
+    const langOptions = (ocr?.families ?? []).length
+        ? (ocr?.families ?? []).map((f) => ({ data: f.id, label: f.installed ? f.label : `${f.label} · ${f.size_mb} MB` }))
+        : [{ data: "english", label: "English" }];
+    const pick = (id) => {
+        setSel(id);
+        setLines(null);
+        setScores(null);
+        setMsg("");
+    };
+    const round3 = (v) => Math.round(v * 1000) / 1000;
+    // Mover e redimensionar agem só na região selecionada.
+    const move = (dx, dy) => {
+        if (!cur)
+            return;
+        patch(cur.id, { x: round3(clamp(cur.x + dx, 0, 1 - cur.w)), y: round3(clamp(cur.y + dy, 0, 1 - cur.h)) });
+    };
+    const resize = (dw, dh) => {
+        if (!cur)
+            return;
+        patch(cur.id, { w: round3(clamp(cur.w + dw, 0.02, 1 - cur.x)), h: round3(clamp(cur.h + dh, 0.02, 1 - cur.y)) });
+    };
+    const d = step / 100;
+    const patch = (id, ch) => {
+        setRegions((rs) => rs.map((r) => (r.id === id ? { ...r, ...ch } : r)));
+        setDirty(true);
+    };
+    const newRegion = (over) => ({
+        id: `r${Date.now().toString(36)}${seq++}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
+        lang: "english", mode: "auto", interval: 2, enabled: true, ...over,
+    });
+    const add = (over = {}) => {
+        if (regions.length >= maxRegions) {
+            setMsg(t("rg_max"));
+            return;
+        }
+        const r = newRegion(over);
+        setRegions((rs) => [...rs, r]);
+        setSel(r.id);
+        setDirty(true);
+        setMsg("");
+    };
+    const del = () => {
+        if (!cur)
+            return;
+        const rest = regions.filter((r) => r.id !== cur.id);
+        setRegions(rest);
+        setSel(rest[0]?.id ?? "");
+        setDirty(true);
+    };
+    const run = async (job) => {
+        setBusy(true);
+        setMsg("");
+        try {
+            await job();
+        }
+        catch {
+            setMsg(te("unknown"));
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+    const onSave = () => run(async () => {
+        const p = await saveRegions(key, gameName, regions);
+        apply(p);
+        setMsg(p.warnings.length ? p.warnings.map((w) => t(`warn_${w}`)).join(" ") : t("rg_saved"));
+    });
+    // Acha todos os lugares com texto; os que já estão marcados ficam como estão.
+    const onFind = () => run(async () => {
+        setLines(null);
+        setScores(null);
+        const res = await ocrDetectRegions();
+        if (!res.ok) {
+            setMsg(te(res.error) + (res.detail ? `: ${res.detail}` : ""));
+            return;
+        }
+        const rects = res.rects ?? [];
+        if (rects.length === 0) {
+            setMsg(t("rg_found_none"));
+            return;
+        }
+        // Igual ao guia: substitui as áreas anteriores pelas achadas e já salva.
+        const list = fromFinds(regions, rects, maxRegions);
+        const p = await saveRegions(key, gameName, list);
+        const had = regions.length > 0;
+        apply(p);
+        setMsg(t(had ? "rg_found_replaced" : "rg_found", { n: p.regions.length }));
+    });
+    const onTest = () => run(async () => {
+        if (!cur)
+            return;
+        setLines(null);
+        setScores(null);
+        const res = await ocrRead(cur.lang, [cur.x, cur.y, cur.w, cur.h]);
+        if (!res.ok) {
+            setMsg(te(res.error) + (res.detail ? `: ${res.detail}` : ""));
+            return;
+        }
+        setLines(res.lines ?? []);
+        setMsg(t("rg_lines", { n: res.lines?.length ?? 0, ms: res.ms ?? 0 }));
+    });
+    const onDetectLang = () => run(async () => {
+        if (!cur)
+            return;
+        setLines(null);
+        setScores(null);
+        const res = await ocrDetectLang([cur.x, cur.y, cur.w, cur.h]);
+        if (!res.ok) {
+            setMsg(te(res.error) + (res.detail ? `: ${res.detail}` : ""));
+            return;
+        }
+        setScores(res.scores ?? []);
+        if (res.best) {
+            patch(cur.id, { lang: res.best });
+            setMsg(t("rg_lang_best", { lang: labelOf(res.best) }));
+        }
+        else {
+            setMsg(t("rg_lang_none"));
+        }
+    });
+    const onDownload = () => run(async () => {
+        if (!cur)
+            return;
+        await ocrInstallFamily(cur.lang);
+        setOcr(await ocrStatus());
+    });
+    const over = total > budget;
+    const canOcr = !busy && ready && !!cap.ok;
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("rg_title")),
+            window.SP_REACT.createElement("span", { className: "px-hint", style: { padding: 0 } }, gameName ? t("rg_game", { name: gameName }) : t("rg_default"))),
+        window.SP_REACT.createElement("div", { className: "px-edit" },
+            window.SP_REACT.createElement("div", { className: "px-edit-l" }, cap.preview ? (window.SP_REACT.createElement("div", { className: "px-shot" },
+                window.SP_REACT.createElement("img", { src: cap.preview, alt: "" }),
+                regions.map((r, i) => (window.SP_REACT.createElement("div", { key: r.id, onClick: () => pick(r.id), style: {
+                        position: "absolute", left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`,
+                        boxSizing: "border-box", fontSize: 13, fontWeight: 700, lineHeight: 1, padding: 2,
+                        border: `2px solid ${r.id === sel ? "#ffffff" : "#7c5cff"}`,
+                        background: r.id === sel ? "rgba(124,92,255,.35)" : "rgba(124,92,255,.14)",
+                        opacity: r.enabled ? 1 : 0.4,
+                    } }, i + 1))))) : (window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_need_capture")))),
+            window.SP_REACT.createElement("div", { className: "px-edit-r" },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                    regions.map((r, i) => (window.SP_REACT.createElement(GButton, { key: r.id, on: r.id === sel, disabled: busy, onClick: () => pick(r.id) }, i + 1))),
+                    regions.length < maxRegions && window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => add() }, "+")),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                    window.SP_REACT.createElement(GButton, { on: regions.length === 0, disabled: !canOcr, onClick: onFind }, busy ? t("rg_finding") : t("rg_find"))),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                    window.SP_REACT.createElement(GButton, { on: dirty, disabled: busy || !profile, onClick: onSave }, t("rg_save")),
+                    window.SP_REACT.createElement(GButton, { disabled: busy || !cur, onClick: del }, t("rg_del")),
+                    window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
+                regions.length === 0 && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_none")),
+                !ready && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_need_ocr")),
+                dirty && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_unsaved")),
+                msg && window.SP_REACT.createElement("div", null, msg),
+                cur && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                    window.SP_REACT.createElement("div", { className: "px-panel px-col" },
+                        window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 0 } },
+                            t("rg_region", { n: regions.indexOf(cur) + 1 }),
+                            " \u00B7 ",
+                            t("rg_grp_pos")),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_move")),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                            window.SP_REACT.createElement(GButton, { onClick: () => move(-d, 0) }, "\u25C0"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => move(0, -d) }, "\u25B2"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => move(0, d) }, "\u25BC"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => move(d, 0) }, "\u25B6")),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_size")),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                            window.SP_REACT.createElement(GButton, { onClick: () => resize(-d, 0) }, "\u2194 \u2212"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => resize(d, 0) }, "\u2194 +"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => resize(0, -d) }, "\u2195 \u2212"),
+                            window.SP_REACT.createElement(GButton, { onClick: () => resize(0, d) }, "\u2195 +")),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_jump")),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 }, JUMPS.map(([n, k]) => (window.SP_REACT.createElement(GButton, { key: n, on: step === n, onClick: () => setStep(n) }, t(k))))),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_jump_hint", { n: step })),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                            window.SP_REACT.createElement(GButton, { on: true, disabled: !canOcr || needModel, onClick: onTest }, t("rg_test"))),
+                        lines && lines.length === 0 && window.SP_REACT.createElement("div", null, t("rg_nolines")),
+                        lines && lines.slice(0, 6).map((l, i) => (window.SP_REACT.createElement("div", { key: i },
+                            l.text,
+                            " ",
+                            window.SP_REACT.createElement("span", { style: { opacity: 0.5 } },
+                                Math.round(l.score * 100),
+                                "%"))))),
+                    window.SP_REACT.createElement("div", { className: "px-panel px-col" },
+                        window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 0 } }, t("rg_grp_when")),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_when_auto")),
+                        window.SP_REACT.createElement(DFL.SliderField, { label: t("rg_interval"), value: cur.interval, min: 1, max: 10, step: 1, showValue: true, onChange: (v) => patch(cur.id, { interval: v }) }),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_interval_hint")),
+                        window.SP_REACT.createElement(DFL.ToggleField, { label: t("rg_enabled"), checked: cur.enabled, onChange: (v) => patch(cur.id, { enabled: v }) }),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0, color: over ? "#e5484d" : undefined } }, t("rg_cost", { total, budget })),
+                        window.SP_REACT.createElement("div", { style: { height: 6, borderRadius: 3, background: "rgba(255,255,255,.12)" } },
+                            window.SP_REACT.createElement("div", { style: { width: `${Math.min(100, (total / budget) * 100)}%`, height: "100%", borderRadius: 3, background: over ? "#e5484d" : "#7c5cff" } }))),
+                    window.SP_REACT.createElement("div", { className: "px-panel px-col" },
+                        window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 0 } }, t("rg_grp_lang")),
+                        window.SP_REACT.createElement(DFL.DropdownItem, { label: t("rg_lang"), rgOptions: langOptions, selectedOption: cur.lang, onChange: (o) => patch(cur.id, { lang: o.data }) }),
+                        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_lang_hint")),
+                        needModel && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                            window.SP_REACT.createElement(GButton, { disabled: busy || downloading || !ready, onClick: onDownload }, downloading ? t("rg_downloading") : t("rg_download", { mb: fam?.size_mb ?? 0 })))),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                            window.SP_REACT.createElement(GButton, { disabled: !canOcr, onClick: onDetectLang }, t("rg_detect_lang"))),
+                        scores && scores.map((sc) => (window.SP_REACT.createElement("div", { key: sc.family, style: { opacity: 0.8 } },
+                            labelOf(sc.family),
+                            ": ",
+                            Math.round(sc.score),
+                            " (",
+                            sc.lines,
+                            ")")))))))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+const ZERO = { lo: 0n, hi: 0n };
+let combo = ZERO;
+let trigger = null;
+let unreg = null;
+let held = false;
+let lastFire = 0;
+const watchers = new Set();
+const big = (v) => {
+    try {
+        if (typeof v === "bigint")
+            return v;
+        if (typeof v === "string")
+            return BigInt(v);
+        return BigInt(Math.trunc(Number(v ?? 0)) || 0);
+    }
+    catch {
+        return 0n;
+    }
+};
+const steamInput = () => window.SteamClient?.Input;
+const supported = () => typeof steamInput()?.RegisterForControllerStateChanges === "function";
+const hasCombo = () => combo.lo !== 0n || combo.hi !== 0n;
+const bitCount = (m) => {
+    let n = 0;
+    for (let v = m.lo; v > 0n; v >>= 1n)
+        if (v & 1n)
+            n++;
+    for (let v = m.hi; v > 0n; v >>= 1n)
+        if (v & 1n)
+            n++;
+    return n;
+};
+const maskText = (m) => `${m.hi.toString(16)}:${m.lo.toString(16)}`;
+const setCombo = (lo, hi) => {
+    combo = { lo: big(lo), hi: big(hi) };
+    held = false;
+};
+const getCombo = () => combo;
+const watch = (cb) => {
+    watchers.add(cb);
+    return () => watchers.delete(cb);
+};
+/** Único ponto de disparo (Steam e /dev/input): debounce de 3 s, nunca derruba o plugin. */
+const fire = () => {
+    const now = Date.now();
+    if (now - lastFire <= 3000)
+        return false;
+    lastFire = now;
+    try {
+        trigger?.();
+    }
+    catch {
+        /* o atalho nunca derruba o plugin */
+    }
+    return true;
+};
+const handle = (changes) => {
+    const list = Array.isArray(changes) ? changes : [changes];
+    for (const c of list) {
+        if (!c)
+            continue;
+        const m = { lo: big(c.ulButtons ?? c.buttons), hi: big(c.ulUpperButtons ?? c.ulButtonsUpper) };
+        const match = hasCombo() && (m.lo & combo.lo) === combo.lo && (m.hi & combo.hi) === combo.hi;
+        let fired = false;
+        if (match && !held) {
+            held = true;
+            fired = fire();
+        }
+        else if (!match) {
+            held = false;
+        }
+        watchers.forEach((w) => w(m, fired));
+    }
+};
+/** Liga a escuta (uma vez). Devolve false se o aparelho não oferece a API. */
+const startInput = (onTrigger) => {
+    trigger = onTrigger;
+    if (unreg)
+        return true;
+    if (!supported())
+        return false;
+    try {
+        const r = steamInput().RegisterForControllerStateChanges(handle);
+        unreg = typeof r === "function" ? r : () => r?.unregister?.();
+        return true;
+    }
+    catch {
+        return false;
+    }
+};
+const stopInput = () => {
+    try {
+        unreg?.();
+    }
+    catch {
+        /* ignora */
+    }
+    unreg = null;
+    trigger = null;
+    watchers.clear();
+};
+
+const ROW = { "flow-children": "horizontal" };
+function ShortcutPage() {
+    const [live, setLive] = SP_REACT.useState("0:0");
+    const [events, setEvents] = SP_REACT.useState(0);
+    const [fired, setFired] = SP_REACT.useState(0);
+    const [rec, setRec] = SP_REACT.useState(false);
+    const [msg, setMsg] = SP_REACT.useState("");
+    const [alt, setAlt] = SP_REACT.useState(0);
+    const [altRec, setAltRec] = SP_REACT.useState(false);
+    const [bits, setBits] = SP_REACT.useState(bitCount(getCombo()));
+    const recRef = SP_REACT.useRef({ on: false, pressed: false, lo: 0n, hi: 0n });
+    const timer = SP_REACT.useRef(null);
+    const stopRec = () => {
+        recRef.current.on = false;
+        clearTimeout(timer.current);
+        setRec(false);
+    };
+    const save = async (lo, hi) => {
+        try {
+            const r = await setShortcut(lo.toString(), hi.toString());
+            setCombo(r.lo, r.hi);
+            const n = bitCount(getCombo());
+            setBits(n);
+            setMsg(n === 0 ? t("sc_cleared") : n > 4 ? t("sc_many", { n }) : t("sc_saved", { n }));
+        }
+        catch {
+            setMsg(t("err_unknown"));
+        }
+    };
+    SP_REACT.useEffect(() => {
+        getInputCfg().then((c) => setAlt(c.codes.length)).catch(() => undefined);
+        getShortcut().then((s) => { setCombo(s.lo, s.hi); setBits(bitCount(getCombo())); }).catch(() => undefined);
+        const off = watch((m, f) => {
+            setLive(maskText(m));
+            setEvents((n) => n + 1);
+            if (f)
+                setFired((n) => n + 1);
+            const r = recRef.current;
+            if (!r.on)
+                return;
+            if (m.lo !== 0n || m.hi !== 0n) {
+                r.pressed = true;
+                r.lo |= m.lo;
+                r.hi |= m.hi;
+            }
+            else if (r.pressed) {
+                const { lo, hi } = r;
+                stopRec();
+                void save(lo, hi);
+            }
+        });
+        return () => {
+            off();
+            clearTimeout(timer.current);
+            recRef.current.on = false;
+        };
+    }, []);
+    const startRec = () => {
+        recRef.current = { on: true, pressed: false, lo: 0n, hi: 0n };
+        setRec(true);
+        setMsg(t("sc_recording"));
+        timer.current = setTimeout(() => {
+            stopRec();
+            setMsg(t("sc_timeout"));
+        }, 10000);
+    };
+    const recAlt = async () => {
+        setAltRec(true);
+        setMsg(t("sc_alt_wait"));
+        try {
+            const r = await evdevRecord();
+            if (r.ok) {
+                setAlt(r.codes?.length ?? 0);
+                setMsg(t("sc_alt_saved", { n: r.codes?.length ?? 0 }));
+            }
+            else {
+                setMsg(te(r.error));
+            }
+        }
+        catch {
+            setMsg(t("err_unknown"));
+        }
+        finally {
+            setAltRec(false);
+        }
+    };
+    const clrAlt = async () => {
+        await evdevClear().catch(() => undefined);
+        setAlt(0);
+        setMsg(t("sc_cleared"));
+    };
+    const ok = supported();
+    return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement("div", { className: "px-row" },
+            window.SP_REACT.createElement("b", { className: "px-title" }, t("sc_title"))),
+        window.SP_REACT.createElement("div", { className: "px-scroll", style: { height: "auto", flex: 1, padding: 0 } },
+            window.SP_REACT.createElement("div", { className: "px-col" },
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_hint")),
+                window.SP_REACT.createElement("div", null,
+                    ok ? "✓" : "✗",
+                    " ",
+                    ok ? t("sc_api_ok") : t("sc_unsupported")),
+                window.SP_REACT.createElement("div", null, hasCombo() ? t("sc_current", { n: bits }) : t("sc_none")),
+                ok && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_live", { m: live, n: events })),
+                fired > 0 && window.SP_REACT.createElement("div", null, t("sc_fired", { n: fired })),
+                msg && window.SP_REACT.createElement("div", null, msg),
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_act_auto")),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
+                    window.SP_REACT.createElement(GButton, { on: !rec, disabled: !ok || rec, onClick: startRec }, rec ? t("sc_waiting") : t("sc_record")),
+                    window.SP_REACT.createElement(GButton, { disabled: !ok || !hasCombo(), onClick: () => void save(0n, 0n) }, t("sc_clear")),
+                    window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_alt_hint")),
+                window.SP_REACT.createElement("div", null, alt > 0 ? t("sc_alt_have", { n: alt }) : t("sc_alt_none")),
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
+                    window.SP_REACT.createElement(GButton, { on: !altRec, disabled: altRec, onClick: () => void recAlt() }, altRec ? t("sc_alt_wait") : t("sc_alt_record")),
+                    window.SP_REACT.createElement(GButton, { disabled: altRec || alt === 0, onClick: () => void clrAlt() }, t("sc_alt_clear"))))),
+        window.SP_REACT.createElement(Signature, null)));
+}
+
+/** Menu rápido simplificado (0.8.3): configurar o jogo e ligar o automático.
+ *  Sem modo manual e sem tradução avulsa de tela: cada região/box é lida,
+ *  traduzida e exibida separadamente, por cima do jogo. */
+function QamPanel() {
+    const [on, setOn] = SP_REACT.useState(false);
+    SP_REACT.useEffect(() => {
+        const poll = () => autoStatus().then((s) => setOn(!!s.running)).catch(() => undefined);
+        void poll();
+        const id = setInterval(poll, 3000);
+        return () => clearInterval(id);
+    }, []);
+    return (window.SP_REACT.createElement("div", { className: "px-glass-scope px-qam" },
+        window.SP_REACT.createElement("style", null, CSS_ALL),
+        window.SP_REACT.createElement(DFL.PanelSection, null,
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { on: true, icon: window.SP_REACT.createElement(FaMagic, null), onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaPlay, null), onClick: () => DFL.Navigation.Navigate(ROUTE_AUTO) }, `${t("auto_open")}: ${on ? t("auto_running") : t("auto_stopped")}`))),
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("adv_menu") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaLanguage, null), onClick: () => DFL.Navigation.Navigate(ROUTE) }, t("set_open"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaCrop, null), onClick: () => DFL.Navigation.Navigate(ROUTE_REGIONS) }, t("rg_open"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaKeyboard, null), onClick: () => DFL.Navigation.Navigate(ROUTE_SHORTCUT) }, t("sc_open"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaCamera, null), onClick: () => DFL.Navigation.Navigate(ROUTE_CAPTURE) }, t("cap_open")))),
+        window.SP_REACT.createElement(Signature, { className: "px-sign" })));
+}
+
+const say$1 = (body) => toaster.toast({ title: t("app"), body });
+/** Compatibilidade: desde a 0.8.3 o atalho só liga/desliga a tradução automática. */
+const setAction = (_a) => undefined;
+/** Ação do atalho: ligar/desligar a tradução automática por regiões/boxes. */
+async function runAction() {
+    try {
+        const app = DFL.Router?.MainRunningApp;
+        const st = await autoStatus();
+        if (st.running) {
+            await autoStop();
+            say$1(t("sc_turned_off"));
+        }
+        else {
+            const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
+            say$1(r.ok ? t("sc_turned_on") : te(r.error));
+        }
+    }
+    catch {
+        say$1(te("unknown"));
+    }
+}
+
+const say = (body, onClick) => toaster.toast({ title: t("app"), body, onClick });
+const toastError = (code) => say(te(code));
+const toastReady = (n, open) => say(n > 0 ? t("scr_ready", { n }) : t("scr_empty"), n > 0 ? open : undefined);
+
+var index = definePlugin(() => {
+    routerHook.addRoute(ROUTE, () => window.SP_REACT.createElement(MainPage, null), { exact: true });
+    routerHook.addRoute(ROUTE_CAPTURE, () => window.SP_REACT.createElement(CapturePage, null), { exact: true });
+    routerHook.addRoute(ROUTE_REGIONS, () => window.SP_REACT.createElement(RegionsPage, null), { exact: true });
+    routerHook.addRoute(ROUTE_GUIDE, () => window.SP_REACT.createElement(GuidePage, null), { exact: true });
+    routerHook.addRoute(ROUTE_AUTO, () => window.SP_REACT.createElement(AutoPage, null), { exact: true });
+    routerHook.addRoute(ROUTE_OVERLAY, () => window.SP_REACT.createElement(OverlayPage, null), { exact: true });
+    routerHook.addRoute(ROUTE_SHORTCUT, () => window.SP_REACT.createElement(ShortcutPage, null), { exact: true });
+    // Aviso por cima do jogo quando a captura termina (o backend emite "capture_done").
+    const onCapture = (...args) => {
+        const ok = Boolean(args[0]);
+        toaster.toast({ title: t("app"), body: ok ? t("toast_ok") : t("toast_fail") });
+    };
+    addEventListener("capture_done", onCapture);
+    // Tradução da tela congelada: avisa por cima do jogo e tenta abrir a tela com a tradução.
+    const openOverlay = () => DFL.Navigation.Navigate(ROUTE_OVERLAY);
+    const onScreen = (...args) => {
+        if (Boolean(args[0])) {
+            toastReady(Number(args[1] ?? 0), openOverlay);
+            if (Number(args[1] ?? 0) > 0)
+                openOverlay();
+        }
+        else {
+            toastError(String(args[2] || "unknown"));
+        }
+    };
+    addEventListener("screen_done", onScreen);
+    // Atalho de botão (opcional; só funciona se o Steam entregar os botões ao plugin).
+    getShortcut().then((s) => setCombo(s.lo, s.hi)).catch(() => undefined);
+    getInputCfg().then((c) => setAction()).catch(() => undefined);
+    startInput(() => void runAction());
+    // Plano B: o backend lê o /dev/input e avisa; passa pelo mesmo debounce do atalho do Steam.
+    const onKey = () => { fire(); };
+    addEventListener("shortcut_fired", onKey);
+    // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
+    routerHook.addGlobalComponent("DeckDubOverlay", () => window.SP_REACT.createElement(OverlayLayer, null));
+    return {
+        name: "Deck-Dub",
+        titleView: window.SP_REACT.createElement("div", { className: DFL.staticClasses.Title }, t("app")),
+        content: window.SP_REACT.createElement(QamPanel, null),
+        icon: window.SP_REACT.createElement(FaLanguage, null),
+        onDismount() {
+            removeEventListener("capture_done", onCapture);
+            removeEventListener("screen_done", onScreen);
+            removeEventListener("shortcut_fired", onKey);
+            routerHook.removeGlobalComponent("DeckDubOverlay");
+            stopInput();
+            routerHook.removeRoute(ROUTE_OVERLAY);
+            routerHook.removeRoute(ROUTE_SHORTCUT);
+            routerHook.removeRoute(ROUTE);
+            routerHook.removeRoute(ROUTE_CAPTURE);
+            routerHook.removeRoute(ROUTE_REGIONS);
+            routerHook.removeRoute(ROUTE_GUIDE);
+            routerHook.removeRoute(ROUTE_AUTO);
+        },
+    };
+});
+
+export { index as default };
+//# sourceMappingURL=index.js.map
