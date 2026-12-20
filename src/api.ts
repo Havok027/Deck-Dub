@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import type { CaptureInfo, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
+import type { AutoStatus, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
 
 export const ping = callable<[], { ok: boolean; version: string }>("ping");
 export const getSettings = callable<[], Settings>("get_settings");
@@ -19,3 +19,7 @@ export const ocrInstallFamily = callable<[family: string], { started: boolean }>
 export const getRegions = callable<[key: string], RegionProfile>("get_regions");
 export const saveRegions = callable<[key: string, name: string, regions: Region[]], RegionProfile>("save_regions");
 export const ocrRemove = callable<[], { removed: boolean }>("ocr_remove");
+export const autoStart = callable<[key: string, name: string], { ok: boolean; started?: boolean; error?: string }>("auto_start");
+export const autoStop = callable<[], { ok: boolean }>("auto_stop");
+export const autoStatus = callable<[], AutoStatus>("auto_status");
+export const translateRegionNow = callable<[key: string, regionId: string], OnceResult>("translate_region_now");

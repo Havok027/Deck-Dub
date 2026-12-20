@@ -2,6 +2,7 @@ export const ROUTE = "/deck-dub/main";
 export const ROUTE_CAPTURE = "/deck-dub/capture";
 export const ROUTE_REGIONS = "/deck-dub/regions";
 export const ROUTE_GUIDE = "/deck-dub/guide";
+export const ROUTE_AUTO = "/deck-dub/auto";
 
 export interface Settings {
   target_lang: string;
@@ -122,6 +123,45 @@ export interface LangDetect {
 export interface RectsResult {
   ok: boolean;
   rects?: number[][];
+  error?: string;
+  detail?: string;
+}
+
+export interface AutoRegionStatus {
+  id: string;
+  state: string;
+  idle: number;
+  next_in: number;
+  last_text: string;
+  last_translation: string;
+  last_error: string;
+  pending: boolean;
+  ocr: number;
+  translated: number;
+  cached: number;
+  no_text: number;
+  last_ms: number;
+}
+
+export interface AutoStatus {
+  running: boolean;
+  paused: string;
+  key: string;
+  error: string;
+  totals: Record<string, number>;
+  regions: AutoRegionStatus[];
+  cache: number;
+  uptime: number;
+  battery: { pct: number; charging: boolean } | null;
+}
+
+export interface OnceResult {
+  ok: boolean;
+  found?: boolean;
+  text?: string;
+  translation?: string;
+  cached?: boolean;
+  ms?: number;
   error?: string;
   detail?: string;
 }

@@ -5,12 +5,12 @@ import { captureNow, diagnoseCapture, getLastCapture, getRegions, ocrDetectRegio
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import type { CaptureInfo, OcrStatus, Region } from "./types";
-import { ROUTE_REGIONS } from "./types";
+import type { CaptureInfo, OcrStatus, Region, RegionProfile } from "./types";
+import { ROUTE_AUTO, ROUTE_REGIONS } from "./types";
 import { GButton } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
-const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s4"];
+const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s4", "g_s5"];
 // Guarda o passo ao ir para o ajuste de posição e voltar.
 let lastStep = 0;
 
@@ -35,6 +35,7 @@ export default function GuidePage() {
   const [capOk, setCapOk] = useState<boolean | null>(null);
   const [cap, setCap] = useState<CaptureInfo>({ has: false });
   const [regions, setRegions] = useState<Region[]>([]);
+  const [cost, setCost] = useState<RegionProfile["cost"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [checks, setChecks] = useState<Check[] | null>(null);
@@ -56,7 +57,7 @@ export default function GuidePage() {
       .then((c) => { if (alive) setCapOk(c.length > 0 && c.every((x) => x.ok)); })
       .catch(() => { if (alive) setCapOk(false); });
     getRegions(key)
-      .then((p) => { if (alive) setRegions(p.regions); })
+      .then((p) => { if (alive) { setRegions(p.regions); setCost(p.cost); } })
       .catch(() => undefined);
     // O backend avisa quando a foto fica pronta.
     const onDone = () => { void refreshCap(); setMsg(""); };
@@ -107,8 +108,14 @@ export default function GuidePage() {
   const persist = async (rs: Region[]) => {
     const p = await saveRegions(key, gameName, rs);
     setRegions(p.regions);
+    setCost(p.cost);
     setMsg(p.warnings.length ? p.warnings.map((w) => t(`warn_${w}`)).join(" ") : t("g_area_saved"));
   };
+
+  const setMode = (mode: "manual" | "auto") => run(async () => {
+    await persist(regions.map((r, i) => (i === 0 ? { ...r, mode, interval: r.interval || 2 } : r)));
+    setMsg(t("g_mode_saved"));
+  });
 
   const onDefaultArea = () => run(async () => { await persist([newRegion()]); });
 
@@ -155,11 +162,11 @@ export default function GuidePage() {
   const canNext =
     step === 0 ? ready && capOk === true
       : step === 1 ? photoOk
-        : step === 2 ? regions.length > 0
+        : step === 2 || step === 3 ? regions.length > 0
           : false;
 
   const first = regions[0];
-  const boxes = step === 2 || step === 3 ? regions : [];
+  const boxes = step >= 2 ? regions : [];
 
   return (
     <Focusable className="px-full px-glass-scope" onCancel={() => Navigation.NavigateBack()}>
@@ -239,12 +246,28 @@ export default function GuidePage() {
             <>
               <div className="px-hint" style={{ padding: 0 }}>{t("g_s4_hint")}</div>
               <Focusable className="px-btnrow" {...ROW}>
+                <GButton on={first?.mode !== "auto"} disabled={busy || !first} onClick={() => void setMode("manual")}>{t("rg_manual")}</GButton>
+                <GButton on={first?.mode === "auto"} disabled={busy || !first} onClick={() => void setMode("auto")}>{t("rg_auto")}</GButton>
+              </Focusable>
+              {cost && <div className="px-hint" style={{ padding: 0 }}>{t("rg_cost", { total: cost.total, budget: cost.budget })}</div>}
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <div className="px-hint" style={{ padding: 0 }}>{t("g_s5_hint")}</div>
+              <Focusable className="px-btnrow" {...ROW}>
                 <GButton on disabled={busy || !first} onClick={() => void onTestAll()}>{busy ? t("g_running") : t("g_run")}</GButton>
               </Focusable>
               {checks && checks.map((c) => (
                 <div key={c.id}>{c.ok ? "✓" : "✗"} <b>{labelOf(c.id)}:</b> {c.text}</div>
               ))}
               {checks && <div>{allOk ? t("g_t_ok") : t("g_t_fail")}</div>}
+              {allOk && (
+                <Focusable className="px-btnrow" {...ROW}>
+                  <GButton disabled={busy} onClick={() => Navigation.Navigate(ROUTE_AUTO)}>{t("g_open_auto")}</GButton>
+                </Focusable>
+              )}
             </>
           )}
 
@@ -254,7 +277,7 @@ export default function GuidePage() {
             <GButton disabled={busy} onClick={() => (step === 0 ? Navigation.NavigateBack() : setStep(step - 1))}>
               {step === 0 ? t("back") : t("g_prev")}
             </GButton>
-            {step < 3 ? (
+            {step < 4 ? (
               <GButton on={canNext} disabled={busy || !canNext} onClick={() => setStep(step + 1)}>{t("g_next")}</GButton>
             ) : (
               <GButton on={allOk} onClick={() => Navigation.NavigateBack()}>{t("g_done")}</GButton>

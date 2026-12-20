@@ -11,7 +11,7 @@ const ROW = { "flow-children": "horizontal" } as any;
 
 const LABELS: Record<string, string> = {
   gst: "gst-launch-1.0", pipewiresrc: "pipewiresrc", videoconvert: "videoconvert", pngenc: "pngenc (PNG)",
-  jpegenc: "jpegenc (JPEG)", videoscale: "videoscale", decodebin: "decodebin", socket: "PipeWire (socket)",
+  jpegenc: "jpegenc (JPEG)", videoscale: "videoscale", videocrop: "videocrop", decodebin: "decodebin", socket: "PipeWire (socket)",
   pwdump: "pw-dump", node: "Gamescope (fluxo)", gamescope: "Gamescope (processo)",
 };
 
