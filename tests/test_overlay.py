@@ -406,6 +406,46 @@ class X11HelperPureTest(unittest.TestCase):
                 fn = getattr(xft, name)
                 self.assertIsNotNone(fn.argtypes, name)  # restype None = void, válido
 
+    def test_limiter_paragraph_wraps_near_original_width(self):
+        # 0.8.9.2: parágrafo do diário (~1/3 da tela) quebra em várias linhas
+        # perto da largura original, não numa linha atravessando a tela.
+        rect = [0.55, 0.30, 0.33, 0.16]
+        text = ("Ele nao parece estar voltando para a cidade, mas sim partido em "
+                "uma missao perigosa para encontrar a origem do perigo.")
+        width_of = lambda t: len(t) * 16  # noqa: E731
+        max_w = overlay_x11.max_text_width(rect, 1920, 18, text, 1200, 30)
+        self.assertAlmostEqual(max_w, 0.33 * 1920 * 1.15, delta=2)
+        lines = overlay_x11.wrap(text, max_w, width_of)
+        self.assertGreaterEqual(len(lines), 3)
+        self.assertTrue(all(width_of(ln) <= max_w for ln in lines))
+        bx, by, bw, bh = overlay_x11.box_rect(rect, 1920, 1200, 18,
+                                              max(width_of(ln) for ln in lines),
+                                              len(lines) * 30, True, max_w + 36)
+        self.assertLessEqual(bw, max_w + 36)
+        self.assertLess(bx + bw, 1920 * 0.95)  # não invade a coluna vizinha
+        # Âncora superior esquerda: começa no rect original, cresce p/ baixo.
+        self.assertAlmostEqual(bx, 0.55 * 1920 - 18, delta=2)
+        self.assertAlmostEqual(by, 0.30 * 1200 - 9, delta=2)
+
+    def test_limiter_label_gets_more_slack_and_screen_cap(self):
+        # Rótulo curto: 1,45x a largura original (tradução mais longa cabe).
+        rect = [0.30, 0.25, 0.10, 0.03]
+        max_w = overlay_x11.max_text_width(rect, 1920, 18, "MISSAO PRINCIPAL", 1200, 30)
+        self.assertAlmostEqual(max_w, 0.10 * 1920 * 1.45, delta=2)
+        # Teto de 92% da tela mesmo com rect largo.
+        wide = overlay_x11.max_text_width([0.02, 0.8, 0.96, 0.04], 1920, 18,
+                                          "Legenda bem larga da tela inteira", 1200, 30)
+        self.assertLessEqual(wide + 36, 1920 * 0.92 + 1)
+        # Uma linha continua centrada no rect.
+        bx, by, bw, bh = overlay_x11.box_rect(rect, 1920, 1200, 18, 200, 30,
+                                              False, max_w + 36)
+        self.assertAlmostEqual(bx + bw / 2, (0.30 + 0.05) * 1920, delta=2)
+
+    def test_wrap_breaks_overlong_word(self):
+        lines = overlay_x11.wrap("a" * 30, 10, len)
+        self.assertTrue(all(len(ln) <= 10 for ln in lines))
+        self.assertEqual("".join(lines), "a" * 30)
+
     def test_box_rect_grows_and_clamps(self):
         # Texto maior que o rect: caixa cresce com a margem, sem sair da tela.
         bx, by, bw, bh = overlay_x11.box_rect([0.9, 0.9, 0.08, 0.04], 1920, 1200, 18, 300, 30)

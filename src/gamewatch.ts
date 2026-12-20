@@ -1,7 +1,7 @@
 import { Router } from "@decky/ui";
 
 /**
- * Desativar ao sair do jogo (0.8.9, pedido do Mauro).
+ * Desativar ao sair do jogo (0.8.9).
  *
  * Dois sinais, o que existir neste SteamOS:
  * 1. SteamClient.GameSessions.RegisterForAppLifetimeNotifications — evento

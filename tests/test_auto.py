@@ -528,3 +528,44 @@ class JournalTest(unittest.TestCase):
         lines = [BOX(f"Quest entry number {i} here", 0.1, 0.02 + i * 0.045, 0.5, 0.045 + i * 0.045)
                  for i in range(16)]
         self.assertEqual(len(auto.plan_boxes(lines, "auto-full")), 16)
+
+
+class DedupeAndStaleTest(unittest.TestCase):
+    def test_overlapping_boxes_dedupe_before_cap(self):
+        # 0.8.9.2: mesma escrita lida duas vezes (rects quase iguais) vira uma
+        # box só, a de maior score; box distinta encostada continua.
+        lines = [BOX("The Knight and the Shield", 0.55, 0.30, 0.80, 0.34, score=0.70),
+                 BOX("The Knight and the Shield", 0.555, 0.302, 0.805, 0.342, score=0.92),
+                 BOX("Main Quest", 0.30, 0.25, 0.42, 0.29, score=0.90)]
+        boxes = auto.plan_boxes(lines, "r")
+        self.assertEqual([b["original"] for b in boxes],
+                         ["Main Quest", "The Knight and the Shield"])
+        self.assertNotIn("_score", boxes[0])
+
+    def test_same_text_contained_in_paragraph_dedupes(self):
+        boxes = auto.dedupe_boxes([
+            {"rect": [0.55, 0.30, 0.33, 0.16], "original": "Long paragraph text here", "_score": 0.8},
+            {"rect": [0.56, 0.31, 0.30, 0.05], "original": "Long paragraph text here", "_score": 0.9},
+            {"rect": [0.10, 0.30, 0.20, 0.04], "original": "Other label", "_score": 0.9},
+        ])
+        self.assertEqual(len(boxes), 2)
+
+    def test_sustained_change_clears_stale_boxes_once(self):
+        # Diálogo novo: cena mudando por vários ciclos limpa a box antiga uma
+        # vez, sem piscar no primeiro ciclo de animação normal.
+        f = Fake()
+        r = f.runner()
+        f.scan_answers = [read(L("Quest objective here"))]
+        r.cycle(REGION)
+        self.assertEqual(len(r.states["r1"]["last_items"]), 1)
+        f.scan_answers = [{"ok": True, "state": "changing"}] * 4
+        r.cycle(REGION)  # 1º ciclo mudando: ainda não limpa (anti-flicker)
+        self.assertEqual(len(r.states["r1"]["last_items"]), 1)
+        f.t += 3
+        r.cycle(REGION)  # mudança sustentada: limpa
+        self.assertEqual(r.states["r1"]["last_items"], [])
+        clears = [e for e in f.emitted if e[0] == "auto_clear"]
+        self.assertEqual(len(clears), 1)
+        f.t += 2
+        r.cycle(REGION)  # continua mudando: não emite de novo
+        self.assertEqual(len([e for e in f.emitted if e[0] == "auto_clear"]), 1)

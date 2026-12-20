@@ -27,7 +27,7 @@ export default function QamPanel() {
   const [on, setOn] = useState(false);
   // Estado intermediário (0.8.9.1): LIGANDO…/DESLIGANDO… com o botão travado
   // até o backend confirmar; sem isso parecia que o toque não pegava e o
-  // Mauro apertava 3x.
+  // apertava várias vezes.
   const [transition, setTransition] = useState<"" | "starting" | "stopping">("");
   const [version, setVersion] = useState("");
   const [dlBusy, setDlBusy] = useState(false);

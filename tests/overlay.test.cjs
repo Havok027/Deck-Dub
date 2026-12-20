@@ -145,3 +145,13 @@ test("0.8.9.1: Ligando…/Desligando… travado até confirmar", () => {
   assert.ok(src("styles.ts").includes(".px-pill-wait"));
   assert.ok(src("types.ts").includes("transition?"));
 });
+
+test("0.8.9.2: limitador de largura e quebra nas boxes React", () => {
+  const s = src("OverlayLayer.tsx");
+  assert.ok(s.includes("PARA_WIDTH_FACTOR = 1.15")); // parágrafo perto da largura original
+  assert.ok(s.includes("LABEL_WIDTH_FACTOR = 1.45")); // rótulo curto com folga
+  assert.ok(s.includes("vw * 0.92")); // teto de 92% da tela
+  assert.ok(s.includes("multiline")); // âncora superior esquerda em várias linhas
+  assert.ok(s.includes('textAlign: multiline ? "left" : "center"'));
+  assert.ok(!s.includes("estTextW + 2 * margin));")); // não cresce p/ caber numa linha
+});

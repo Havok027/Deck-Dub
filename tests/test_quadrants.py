@@ -111,3 +111,45 @@ class SecondPassTest(unittest.TestCase):
             res = self._server(recognize).ocr(path, [0, 0, 1, 1], "/models", "english")
         self.assertEqual(res["passes"], 1)
         self.assertEqual(calls[0], 1)
+
+
+@unittest.skipUnless(HAVE_IMG, "sem Pillow")
+class TranslucentEnhanceTest(unittest.TestCase):
+    def test_enhance_separates_white_text_on_light_field(self):
+        # Campo translúcido: branco sobre cinza claro — o reforço precisa
+        # abrir a distância entre letra e fundo.
+        from PIL import ImageDraw
+        img = Image.new("RGB", (400, 120), (205, 200, 190))
+        ImageDraw.Draw(img).text((20, 40), "As you were, knightling.", fill=(245, 245, 245))
+        out = worker.enhance_for_ocr(img)
+        lo = min(min(px) for px in out.getdata())
+        hi = max(max(px) for px in out.getdata())
+        self.assertGreater(hi - lo, 120)  # antes: ~55 de faixa total
+
+    def test_second_pass_quadrants_are_enhanced(self):
+        # A 2ª passada lê quadrantes reforçados, não a mesma imagem recortada.
+        seen = []
+
+        def recognize(engine, path):
+            with Image.open(path) as img:
+                px = list(img.convert("RGB").getdata())
+            seen.append(max(max(p) for p in px) - min(min(p) for p in px))
+            if len(seen) == 1:
+                return Out([])  # leitura comum não achou o translúcido
+            return Out([("As you were knightling", box(100, 100), 0.85)])
+
+        patches = [mock.patch.object(worker, "load_engine", lambda m, lang, threads=2: lang),
+                   mock.patch.object(worker, "recognize", recognize)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        from PIL import ImageDraw
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "dialog.png")
+            img = Image.new("RGB", (1920, 1200), (205, 200, 190))
+            ImageDraw.Draw(img).text((700, 600), "As you were, knightling.", fill=(245, 245, 245))
+            img.save(path)
+            res = worker.Server(2, now=lambda: 0.0).ocr(path, [0, 0, 1, 1], "/models", "english")
+        self.assertEqual(res["passes"], 2)
+        self.assertTrue(any("knightling" in ln["text"] for ln in res["lines"]))
+        self.assertGreater(max(seen[1:]), 150, seen)  # quadrante com a letra reforçado
