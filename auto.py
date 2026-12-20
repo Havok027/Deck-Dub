@@ -303,7 +303,7 @@ class Deps:
 def _new_state() -> Dict[str, Any]:
     return {"state": "", "idle": 0, "next_at": 0.0, "last_text": "", "last_translation": "", "last_error": "",
             "last_items": [], "pending": [], "retry_at": 0.0, "force": False, "last_read_at": None,
-            "changing_since": None, "ocr": 0, "translated": 0, "cached": 0,
+            "changing_since": None, "fail_streak": 0, "ocr": 0, "translated": 0, "cached": 0,
             "no_text": 0, "same": 0, "errors": 0, "last_ms": 0}
 
 
@@ -319,6 +319,7 @@ class AutoRunner:
         self.stop_ev = threading.Event()
         self.wait: Callable[[float], Any] = self.stop_ev.wait
         self._thread: Optional[threading.Thread] = None
+        self._gen = 0  # geração do laço: thread velha destacada não emite mais (0.8.8)
         self._lock = threading.RLock()
         self._calls_lock = threading.Lock()
         self.key = "default"
@@ -347,17 +348,38 @@ class AutoRunner:
             self.paused, self.error, self._regs_at = "", "", -1e9
             self._force_all, self._force_done = True, set()  # 1ª leitura de cada região é forçada
             self.started_at = self.now()
-            self.stop_ev.clear()
-            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._gen += 1
+            self.stop_ev = threading.Event()  # evento novo: laço velho destacado segue parado
+            self.wait = self.stop_ev.wait
+            self._thread = threading.Thread(target=self._loop, args=(self._gen, self.stop_ev), daemon=True)
             self._thread.start()
             return True
 
-    def stop(self) -> None:
+    def stop(self, wait_s: float = 1.2) -> bool:
+        """Para sem travar quem chamou (0.8.8: o join era de 8 s e o botão
+        desligar parecia congelado). Se o ciclo estiver preso numa captura/OCR,
+        a thread é destacada (daemon, geração velha não emite) e o estado já
+        conta como parado; ela morre sozinha ao sair da chamada."""
         self.stop_ev.set()
         t = self._thread
+        stopped = True
         if t and t.is_alive() and t is not threading.current_thread():
-            t.join(8)
-        self.cache.save()
+            t.join(max(0.0, wait_s))
+            stopped = not t.is_alive()
+        if stopped:
+            self._thread = None
+        else:
+            self._gen += 1  # invalida emissões do laço preso
+            self._thread = None
+        try:
+            self.cache.save()
+        except Exception:  # noqa: BLE001
+            pass
+        return stopped
+
+    def _emit(self, gen: int, name: str, payload: Dict[str, Any]) -> None:
+        if gen < 0 or (gen == self._gen and not self.stop_ev.is_set()):
+            self.d.emit(name, payload)
 
     def force_read(self) -> None:
         """Força a próxima leitura de todas as regiões (ao sair da configuração, ao salvar
@@ -409,24 +431,27 @@ class AutoRunner:
         return self._regs
 
     # ------------------------------------------------------------ laço
-    def _loop(self) -> None:
-        while not self.stop_ev.is_set():
+    def _loop(self, gen: int = 0, ev: Optional[threading.Event] = None) -> None:
+        ev = ev or self.stop_ev
+        while not ev.is_set():
             try:
-                self.tick()
+                self.tick(gen, ev)
             except Exception as e:  # noqa: BLE001
-                self.error = repr(e)[:200]
-                self.tot["errors"] += 1
-                self.wait(3)
+                if gen == self._gen:
+                    self.error = repr(e)[:200]
+                    self.tot["errors"] += 1
+                ev.wait(3)
 
-    def tick(self) -> None:
+    def tick(self, gen: int = -1, ev: Optional[threading.Event] = None) -> None:
+        ev = ev or self.stop_ev
         if self.suspended:
             self.paused = "ui"
-            self.wait(0.5)
+            ev.wait(0.5)
             return
         batt = self.d.battery()
         if batt and batt[0] <= self.pause_pct and not batt[1]:
             self.paused = "battery"
-            self.wait(5)
+            ev.wait(5)
             return
         self.paused = ""
         regs = self._auto_regions()
@@ -434,14 +459,14 @@ class AutoRunner:
         due = [r for r in regs if self._st(r["id"])["next_at"] <= now]
         if not due:
             soonest = min((self._st(r["id"])["next_at"] for r in regs), default=now + 2) - now
-            self.wait(max(0.2, min(soonest, 1.0)))
+            ev.wait(max(0.2, min(soonest, 1.0)))
             return
         for r in due:
-            if self.stop_ev.is_set():
+            if ev.is_set():
                 return
-            self.cycle(r)
+            self.cycle(r, gen)
 
-    def cycle(self, r: Dict[str, Any]) -> None:
+    def cycle(self, r: Dict[str, Any], gen: int = -1) -> None:
         st = self._st(r["id"])
         try:
             base = max(0.5, float(r.get("interval", 2)))
@@ -449,14 +474,14 @@ class AutoRunner:
             base = 2.0
         self.tot["cycles"] += 1
         if st["pending"] and self.now() >= st["retry_at"]:
-            self._translate_boxes(st, list(st["pending"]), r, merge_prev=True)
+            self._translate_boxes(st, list(st["pending"]), r, merge_prev=True, gen=gen)
         crop = [r["x"], r["y"], r["w"], r["h"]]
         cap = self.d.capture(crop)
         if not cap.get("ok"):
             st["errors"] += 1
             self.tot["errors"] += 1
             st["last_error"] = str(cap.get("error", "gst_failed"))
-            st["next_at"] = self.now() + max(base, 5)
+            st["next_at"] = self.now() + self._fail_wait(st, base)
             return
         now = self.now()
         forced = bool(st["force"] or (self._force_all and r["id"] not in self._force_done))
@@ -482,9 +507,10 @@ class AutoRunner:
             st["last_error"] = str(res.get("error", "ocr_failed"))
             # Modelo do idioma não baixado / OCR não pronto: espera longa, sem
             # loop de captura nem download automático (o painel oferece baixar).
-            wait = 30 if st["last_error"] in ("lang_missing", "not_ready") else max(base, 5)
+            wait = 30 if st["last_error"] in ("lang_missing", "not_ready") else self._fail_wait(st, base)
             st["next_at"] = self.now() + wait
             return
+        st["fail_streak"] = 0
         if forced:
             st["force"] = False
             self._force_done.add(r["id"])
@@ -499,9 +525,17 @@ class AutoRunner:
         else:
             st["idle"] = 0
             st["changing_since"] = None
-            self._lines(st, self._screen_lines(res.get("lines", []), cap, r), r)
+            self._lines(st, self._screen_lines(res.get("lines", []), cap, r), r, gen)
         mult = 1 if st["idle"] < 3 else (2 if st["idle"] < 6 else 4)
         st["next_at"] = self.now() + base * mult
+
+    @staticmethod
+    def _fail_wait(st: Dict[str, Any], base: float) -> float:
+        """Circuit-breaker (0.8.8): falha repetida de captura/OCR espaça as
+        tentativas 5→10→20→40→80→120 s em vez de martelar gst/OCR sem parar
+        (caminho provável do congelamento do aparelho na 0.8.7)."""
+        st["fail_streak"] = int(st.get("fail_streak", 0)) + 1
+        return min(120.0, max(base, 5.0) * (2 ** min(5, st["fail_streak"] - 1)))
 
     def _read_now(self, cap: Dict[str, Any], r: Dict[str, Any]) -> Dict[str, Any]:
         """Leitura imediata (sem esperar a área estabilizar), no formato do scan."""
@@ -519,7 +553,7 @@ class AutoRunner:
         return lines
 
     # ------------------------------------------------------------ texto -> tradução (por box)
-    def _lines(self, st: Dict[str, Any], lines: List[Dict[str, Any]], r: Dict[str, Any]) -> Dict[str, Any]:
+    def _lines(self, st: Dict[str, Any], lines: List[Dict[str, Any]], r: Dict[str, Any], gen: int = -1) -> Dict[str, Any]:
         boxes = plan_boxes(lines, str(r["id"]))
         st["last_read_at"] = self.now()
         st["ocr"] += 1
@@ -529,7 +563,7 @@ class AutoRunner:
             self.tot["no_text"] += 1
             st["state"], st["last_text"], st["last_translation"], st["last_items"], st["pending"] = \
                 "no_text", "", "", [], []
-            self.d.emit("auto_clear", {"region": r["id"]})
+            self._emit(gen, "auto_clear", {"region": r["id"]})
             return {"found": False, "items": []}
         prev = st["last_items"]
         if len(prev) == len(boxes) and all(same_text(b["original"], p["original"])
@@ -538,13 +572,13 @@ class AutoRunner:
             st["same"] += 1
             self.tot["same"] += 1
             items = [{**b, "text": p["text"], "cached": True} for b, p in zip(boxes, prev)]
-            self._publish(st, items, r)
+            self._publish(st, items, r, gen)
             return {"found": True, "items": items, "same": True,
                     "text": st["last_text"], "translation": st["last_translation"]}
-        return {"found": True, **self._translate_boxes(st, boxes, r)}
+        return {"found": True, **self._translate_boxes(st, boxes, r, gen=gen)}
 
     def _translate_boxes(self, st: Dict[str, Any], boxes: List[Dict[str, Any]],
-                         r: Dict[str, Any], merge_prev: bool = False) -> Dict[str, Any]:
+                         r: Dict[str, Any], merge_prev: bool = False, gen: int = -1) -> Dict[str, Any]:
         """Traduz cada box separadamente (cache e limite por box), em paralelo limitado,
         preservando a ordem e o mapeamento 1:1 original -> tradução."""
         results: List[Optional[Dict[str, Any]]] = [None] * len(boxes)
@@ -594,7 +628,7 @@ class AutoRunner:
                 cur = {b["original"].casefold() for b in boxes}
                 shown += [p for p in st["last_items"] if p["original"].casefold() not in cur]
             shown.sort(key=lambda b: (int(b["rect"][1] * 50), b["rect"][0]))
-            self._publish(st, shown, r)
+            self._publish(st, shown, r, gen)
         return {"ok": not failed, "error": error, "items": items,
                 "text": st["last_text"], "translation": st["last_translation"]}
 
@@ -613,13 +647,13 @@ class AutoRunner:
         self.cache.put(text, tr)
         return {"ok": True, "text": tr}
 
-    def _publish(self, st: Dict[str, Any], items: List[Dict[str, Any]], r: Dict[str, Any]) -> None:
+    def _publish(self, st: Dict[str, Any], items: List[Dict[str, Any]], r: Dict[str, Any], gen: int = -1) -> None:
         st["last_items"] = items
         # Compatibilidade com a UI/estado antigos: uma box por linha, nunca unidas por espaço.
         st["last_text"] = "\n".join(i["original"] for i in items)
         st["last_translation"] = "\n".join(i["text"] for i in items)
-        self.d.emit("auto_translation", {"region": r["id"], "items": items,
-                                         "text": st["last_text"], "translation": st["last_translation"]})
+        self._emit(gen, "auto_translation", {"region": r["id"], "items": items,
+                                             "text": st["last_text"], "translation": st["last_translation"]})
 
     def once(self, key: str, r: Dict[str, Any]) -> Dict[str, Any]:
         """Leitura imediata de uma região (diagnóstico/teste): foto do recorte, OCR e,

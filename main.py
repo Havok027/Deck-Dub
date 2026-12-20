@@ -33,6 +33,11 @@ TEST_SAMPLE = "Press any button to continue."
 
 class Plugin:
     _capturing = False
+    _capture_token = 0
+    _capture_started = 0.0
+    _capture_delay = 0
+    _capture_task: Any = None
+    _capture_suspend = False
     _last: Dict[str, Any] = {}
     _tasks: Set[Any] = set()
     _ocr: Any = None
@@ -79,12 +84,30 @@ class Plugin:
         return await asyncio.to_thread(diagnose)
 
     async def capture_now(self, delay: int = 5) -> Dict[str, Any]:
-        """Espera `delay` s (tempo de voltar ao jogo), tira a foto e avisa com o evento capture_done."""
-        if Plugin._capturing:
-            return {"started": False, "error": "busy"}
+        """Espera `delay` s (tempo de voltar ao jogo), tira a foto e avisa com capture_done.
+
+        0.8.8: job com token + watchdog. Se uma captura passar do prazo
+        (contagem + orçamento + folga), ela é considerada travada: é cancelada
+        e uma nova pode começar — nunca mais "já existe uma captura em
+        andamento" para sempre, como no teste da 0.8.7."""
         delay = max(0, min(30, int(delay)))
+        if Plugin._capturing:
+            age = time.monotonic() - Plugin._capture_started
+            limit = Plugin._capture_delay + 25
+            if age < limit:
+                return {"started": False, "error": "busy", "retry_in": max(1, int(limit - age))}
+            decky.logger.warning(f"captura travada há {age:.0f} s: cancelando e liberando")
+            if Plugin._capture_task is not None:
+                Plugin._capture_task.cancel()
+            Plugin._capturing = False
+            Plugin._capture_suspend = False
+            self._sync_suspension()
+        Plugin._capture_token += 1
         Plugin._capturing = True
-        task = asyncio.create_task(self._capture_job(delay))
+        Plugin._capture_started = time.monotonic()
+        Plugin._capture_delay = delay
+        task = asyncio.create_task(self._capture_job(delay, Plugin._capture_token))
+        Plugin._capture_task = task
         Plugin._tasks.add(task)
         task.add_done_callback(Plugin._tasks.discard)
         return {"started": True, "delay": delay}
@@ -254,7 +277,7 @@ class Plugin:
         if started:
             # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
             Plugin._auto.set_suspended(self._overlay().hidden)
-            await asyncio.to_thread(self._overlay().on_auto_start, regs)
+            self._overlay().on_auto_start(regs)  # helper sobe em 2º plano: ligar não espera (0.8.8)
             ovl = self._overlay()
             decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
             if ovl.phase == "A":
@@ -266,8 +289,8 @@ class Plugin:
 
     async def auto_stop(self) -> Dict[str, Any]:
         if Plugin._auto is not None:
-            await asyncio.to_thread(Plugin._auto.stop)
-            await asyncio.to_thread(self._overlay().on_auto_stop)
+            await asyncio.to_thread(Plugin._auto.stop)  # join curto (1,2 s) mesmo com ciclo preso
+            self._overlay().on_auto_stop()
             decky.logger.info("tradução automática desligada")
         return {"ok": True}
 
@@ -319,7 +342,10 @@ class Plugin:
         res: Dict[str, Any]
         try:
             await asyncio.sleep(delay)
-            res = await asyncio.to_thread(lambda: translate_screen(self._screen_deps(key)))
+            res = await asyncio.wait_for(
+                asyncio.to_thread(lambda: translate_screen(self._screen_deps(key))), timeout=60)
+        except asyncio.TimeoutError:
+            res = {"ok": False, "error": "timeout", "detail": "a tradução da tela não respondeu no prazo"}
         except Exception as e:  # noqa: BLE001
             decky.logger.error(f"tradução da tela falhou: {e!r}")
             res = {"ok": False, "error": "unknown", "detail": repr(e)[:200]}
@@ -364,7 +390,7 @@ class Plugin:
 
     async def set_overlay(self, enabled: bool, helper: bool) -> Dict[str, Any]:
         # Compatibilidade: desde a 0.8.4 a exibição fica sempre ligada; argumentos ignorados.
-        await asyncio.to_thread(self._overlay().set_config, bool(enabled), bool(helper))
+        self._overlay().set_config(bool(enabled), bool(helper))
         return self._overlay().view()
 
     async def set_overlay_composition(self, available: bool) -> Dict[str, Any]:
@@ -372,7 +398,7 @@ class Plugin:
 
         Com o hook, as boxes são compostas por cima do jogo sem QAM pelo próprio
         front; sem ele, o backend tenta o helper X11 como reserva."""
-        await asyncio.to_thread(self._overlay().set_composition, bool(available))
+        self._overlay().set_composition(bool(available))
         decky.logger.info(f"overlay: composição do Steam {'disponível' if available else 'NÃO encontrada'}; "
                           f"fase {self._overlay().phase}")
         return self._overlay().view()
@@ -380,7 +406,7 @@ class Plugin:
     async def set_overlay_configuring(self, active: bool) -> Dict[str, Any]:
         """Telas de configuração (áreas/guia) pausam e limpam as boxes ao abrir e
         retomam ao fechar, com leitura forçada para republicar boxes frescas."""
-        configuring = await asyncio.to_thread(self._overlay().set_configuring, bool(active))
+        configuring = self._overlay().set_configuring(bool(active))
         self._sync_suspension()
         if not self._overlay().hidden and Plugin._auto is not None and Plugin._auto.running:
             Plugin._auto.force_read()
@@ -392,7 +418,7 @@ class Plugin:
         O front avisa ao montar/desmontar (sem alwaysRender, o Decky desmonta o
         conteúdo ao fechar o QAM). Com a UI na frente as boxes somem e as
         checagens pausam; ao fechar, as boxes voltam com leitura nova."""
-        await asyncio.to_thread(self._overlay().set_qam, bool(open_))
+        self._overlay().set_qam(bool(open_))
         self._sync_suspension()
         if not self._overlay().hidden and Plugin._auto is not None and Plugin._auto.running:
             Plugin._auto.force_read()
@@ -400,7 +426,9 @@ class Plugin:
 
     def _sync_suspension(self) -> None:
         if Plugin._auto is not None:
-            Plugin._auto.set_suspended(self._overlay().hidden)
+            # Durante o print manual o automático também pausa: nada de disputar
+            # o PipeWire/Gamescope com a foto (0.8.8).
+            Plugin._auto.set_suspended(self._overlay().hidden or Plugin._capture_suspend)
 
     async def mango_status(self) -> Dict[str, Any]:
         return await asyncio.to_thread(mango_discover)
@@ -473,18 +501,38 @@ class Plugin:
             except Exception as e:  # noqa: BLE001
                 decky.logger.warning(f"manutenção falhou: {e!r}")
 
-    async def _capture_job(self, delay: int) -> None:
+    async def _capture_job(self, delay: int, token: int = 0) -> None:
         res: Dict[str, Any]
         try:
+            Plugin._capture_suspend = True
+            self._sync_suspension()
             await asyncio.sleep(delay)
-            res = await asyncio.to_thread(capture_frame, self._capture_dir())
+            # Print manual: gamescopectl primeiro (rápido, sem nó PipeWire),
+            # PipeWire como reserva, tudo num orçamento curto (0.8.8).
+            res = await asyncio.wait_for(
+                asyncio.to_thread(capture_frame, self._capture_dir(), budget_s=14.0, prefer_ctl=True),
+                timeout=18)
             if res.get("ok"):
-                res["preview"] = await asyncio.to_thread(preview_data_url, res["file"])
+                try:
+                    res["preview"] = await asyncio.wait_for(
+                        asyncio.to_thread(preview_data_url, res["file"]), timeout=8)
+                except asyncio.TimeoutError:
+                    res["preview"] = ""
+        except asyncio.TimeoutError:
+            decky.logger.warning("captura estourou o orçamento: liberando para tentar de novo")
+            res = {"ok": False, "error": "timeout", "detail": "a captura não respondeu no prazo", "ms": 0}
+        except asyncio.CancelledError:
+            return  # job travado cancelado por um novo pedido; o novo é quem avisa
         except Exception as e:  # noqa: BLE001
             decky.logger.error(f"captura falhou: {e!r}")
             res = {"ok": False, "error": "gst_failed", "detail": repr(e)[:200], "ms": 0}
         finally:
-            Plugin._capturing = False
+            if token == Plugin._capture_token:
+                Plugin._capturing = False
+                Plugin._capture_suspend = False
+                self._sync_suspension()
+        if token != Plugin._capture_token:
+            return  # resultado velho não sobrescreve o print novo
         res["at"] = time.time()
         if res.get("ok") and res.get("w"):
             Plugin._screen = (int(res["w"]), int(res["h"]))
@@ -493,7 +541,8 @@ class Plugin:
             decky.logger.info(f"captura ok {res.get('w')}x{res.get('h')} em {res.get('ms')} ms via {res.get('method')}")
         else:
             decky.logger.warning(f"captura falhou: {res.get('error')} {res.get('detail', '')}")
-        await decky.emit("capture_done", bool(res.get("ok")), int(res.get("ms", 0)), str(res.get("error", "")))
+        await decky.emit("capture_done", bool(res.get("ok")), int(res.get("ms", 0)),
+                         str(res.get("error", "")), str(res.get("detail", ""))[:300])
 
     def _capture_dir(self) -> str:
         return os.path.join(self._runtime_base(), "capture")
@@ -549,6 +598,7 @@ class Plugin:
         except (OSError, ValueError):
             pass
         Plugin._loop = asyncio.get_running_loop()
+        # NUNCA ligar o tradutor ao carregar/boot (0.8.8): só pelo botão/atalho.
         if self._input_cfg()["codes"]:
             self._watcher()  # atalho alternativo gravado: liga a escuta
         task = asyncio.create_task(self._housekeeping())
@@ -557,17 +607,27 @@ class Plugin:
         decky.logger.info("Deck-Dub iniciado")
 
     async def _unload(self):
-        try:
-            if Plugin._auto is not None:
-                Plugin._auto.stop()
-            if Plugin._ocr is not None:
-                Plugin._ocr.shutdown_server()
-            if Plugin._ovl is not None:
-                Plugin._ovl.helper.stop()
-            if Plugin._inp is not None:
-                Plugin._inp.stop()
-        except Exception:  # noqa: BLE001
-            pass
+        """Unload limpo e com prazo (0.8.8): para o ciclo, mata helper/OCR/
+        watcher e cancela jobs — nenhum filho órfão segurando CPU/GPU."""
         for t in list(Plugin._tasks):
             t.cancel()
+        Plugin._capturing = False
+        Plugin._capture_suspend = False
+
+        def halt() -> None:
+            for fn in (
+                lambda: Plugin._auto.stop(wait_s=0.8) if Plugin._auto is not None else None,
+                lambda: Plugin._ovl.on_auto_stop() if Plugin._ovl is not None else None,
+                lambda: Plugin._ocr.shutdown_server() if Plugin._ocr is not None else None,
+                lambda: Plugin._inp.stop() if Plugin._inp is not None else None,
+            ):
+                try:
+                    fn()
+                except Exception:  # noqa: BLE001
+                    pass
+
+        try:
+            await asyncio.wait_for(asyncio.to_thread(halt), timeout=4)
+        except asyncio.TimeoutError:
+            decky.logger.warning("unload: filhos demoraram; seguindo mesmo assim")
         decky.logger.info("Deck-Dub encerrado")

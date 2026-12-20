@@ -31,6 +31,7 @@ import glob
 import json
 import os
 import select
+import signal
 import shutil
 import subprocess
 import threading
@@ -38,7 +39,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 HELPER = "overlay_x11.py"
-START_WAIT_S = 8.0  # o helper sonda displays com prazo próprio (5 s); aqui sobra margem
+START_WAIT_S = 5.0  # o helper sonda displays com prazo próprio (5 s); aqui sobra margem
 MAX_TEXT = 400
 RETRY_MIN_S = 5.0
 RETRY_MAX_S = 60.0
@@ -196,7 +197,8 @@ class Helper:
             try:
                 self.proc = subprocess.Popen([self.python, "-I", self.script], stdin=subprocess.PIPE,
                                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                             text=True, bufsize=1, env=helper_env())
+                                             text=True, bufsize=1, env=helper_env(),
+                                             start_new_session=True)
                 # stdout é lido cru (os.read): misturar select com readline bufferizado
                 # perde linhas que já estão no buffer do Python e o start dá timeout.
             except (OSError, ValueError) as e:
@@ -318,6 +320,9 @@ class OverlayController:
         self.style: Dict[str, Any] = dict(DEFAULT_STYLE)
         self._retry_at = 0.0
         self._retry_wait = RETRY_MIN_S
+        self._helper_starting = False
+        self._want_helper = False
+        self._helper_fails = 0
 
     def config(self) -> Dict[str, bool]:
         try:
@@ -410,21 +415,58 @@ class OverlayController:
         self.push()
 
     def _try_helper(self) -> bool:
-        if self.helper.start():
-            self.phase = "B"
-            self._retry_wait = RETRY_MIN_S
+        """Sobe o helper sem travar quem chamou (0.8.8).
+
+        O start real espera o READY (segundos se o XWayland estiver ruim) e
+        segurava o botão ligar/desligar. Agora roda em thread: espera só uma
+        graça curta (helper rápido já entra na Fase B) e o resto conclui em
+        segundo plano, empurrando as boxes quando ficar pronto."""
+        if self.helper.alive:
             return True
-        self.phase = "A"
-        self._retry_at = self.now() + self._retry_wait
-        self._retry_wait = min(RETRY_MAX_S, self._retry_wait * 2)
-        return False
+        if self._helper_starting:
+            return False
+        self._helper_starting = True
+        self._want_helper = True
+        done = threading.Event()
+
+        def boot() -> None:
+            try:
+                ok = bool(self.helper.start())
+            except Exception as e:  # noqa: BLE001
+                ok = False
+                self.helper.error = repr(e)[:120]
+            self._helper_starting = False
+            if ok and self._want_helper and self.auto:
+                self._helper_fails = 0
+                self.phase = "B"
+                self._retry_wait = RETRY_MIN_S
+                self.push()
+            elif ok:
+                try:
+                    self.helper.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+            else:
+                self._helper_fails += 1
+                if self.auto and self.composition is False:
+                    self.phase = "A"
+                self._retry_at = self.now() + self._retry_wait
+                self._retry_wait = min(RETRY_MAX_S, self._retry_wait * 2)
+                self.push()
+            done.set()
+
+        threading.Thread(target=boot, daemon=True).start()
+        done.wait(0.35)
+        return self.phase == "B" and self.helper.alive
 
     def _start_display(self) -> None:
         """Liga a exibição pelo melhor caminho disponível (ver docstring do módulo)."""
         if self.composition is False:
-            self._try_helper()
+            if not self._try_helper():
+                self.phase = "A"  # helper subindo/falhou: front cobre até a Fase B
         else:
-            self.helper.stop()
+            self._want_helper = False
+            self._stop_helper_async()
             self.phase = "ui"
 
     def set_composition(self, available: bool) -> bool:
@@ -435,29 +477,48 @@ class OverlayController:
         self.composition = bool(available)
         if self.auto and not self.hidden:
             if self.composition and self.phase != "ui":
-                self.helper.stop()
+                self._want_helper = False
+                self._stop_helper_async()
                 self.phase = "ui"
                 self.push()
             elif not self.composition and self.phase == "ui":
-                self._try_helper()
+                if not self._try_helper():
+                    self.phase = "A"
                 self.push()
         return self.composition
 
     def _maybe_retry_helper(self) -> None:
+        # Circuit-breaker: 6 falhas seguidas param o retry até religar o
+        # tradutor — helper em loop de restart não pode saturar o aparelho.
+        if self._helper_fails >= 6:
+            return
         if self.auto and not self.hidden and self.phase == "A" and self.now() >= self._retry_at:
             self._try_helper()
 
     def on_auto_start(self, regions: List[Dict[str, Any]]) -> None:
         self.auto = True
+        self._helper_fails = 0
         self.state.set_regions(regions)
         self.state.clear()
         self._retry_wait = RETRY_MIN_S
         self._start_display()  # exibição sempre ligada; caminho principal é o front
         self.push()
 
+    def _stop_helper_async(self) -> None:
+        """helper.stop() pode esperar o lock de um start travado (0.8.8)."""
+        def halt() -> None:
+            try:
+                self.helper.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        t = threading.Thread(target=halt, daemon=True)
+        t.start()
+        t.join(0.35)
+
     def on_auto_stop(self) -> None:
         self.auto = False
-        self.helper.stop()
+        self._want_helper = False
+        self._stop_helper_async()
         self.state.clear()
         self.phase = "off"
         self.push()
@@ -486,13 +547,13 @@ class OverlayController:
 
     def push(self) -> None:
         if self.hidden:
-            if self.phase == "B":
+            if self.phase == "B" and not self._helper_starting:
                 self.helper.send([], self.style)
             self.emit("overlay_state", self.view([]))
             return
         self._maybe_retry_helper()
         items = self.state.items()
-        if self.phase == "B" and not self.helper.send(items, self.style):
+        if self.phase == "B" and not self._helper_starting and not self.helper.send(items, self.style):
             # Helper caiu: tenta subir de novo já; se não der, Fase A temporária com retry.
             if not self._try_helper() or not self.helper.send(items, self.style):
                 self.phase = "A"

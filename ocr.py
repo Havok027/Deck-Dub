@@ -6,6 +6,7 @@ sistema (o Python embutido do Decky não serve para bibliotecas nativas)."""
 import json
 import os
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -66,11 +67,16 @@ def stream_cmd(cmd: List[str], env: Dict[str, str], log: Callable[[str], None], 
     """Roda o comando e manda cada linha da saída para o log em tempo real."""
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True,
-                             errors="replace", bufsize=1)
+                             errors="replace", bufsize=1, start_new_session=True)
     except OSError as e:
         log(f"! {e}")
         return 127
-    timer = threading.Timer(timeout, p.kill)
+    def _kill_group() -> None:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError):
+            p.kill()
+    timer = threading.Timer(timeout, _kill_group)
     timer.start()
     try:
         for line in p.stdout or []:
@@ -454,7 +460,7 @@ class OcrManager:
         req: Dict[str, Any] = {"cmd": "scan", "image": image, "key": key, "lang": lang, "models": self.models.dir}
         if crop_args(crop):
             req["crop"] = [float(v) for v in crop]
-        return self._srv().request(req, 90)  # type: ignore[union-attr]
+        return self._srv().request(req, 45)  # type: ignore[union-attr]
 
     def read_fast(self, image: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
         bad = self._checked(image, lang)
@@ -463,7 +469,7 @@ class OcrManager:
         req: Dict[str, Any] = {"cmd": "read", "image": image, "lang": lang, "models": self.models.dir}
         if crop_args(crop):
             req["crop"] = [float(v) for v in crop]
-        return self._srv().request(req, 90)  # type: ignore[union-attr]
+        return self._srv().request(req, 45)  # type: ignore[union-attr]
 
     def server_info(self) -> Dict[str, Any]:
         srv = self._server

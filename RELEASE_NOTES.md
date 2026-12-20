@@ -1,3 +1,18 @@
+# 0.8.8
+
+Correções a partir do teste real da 0.8.7 no Legion Go S, que quebrou no manual e impediu os demais testes.
+
+**Teste da 0.8.7:** bordas ainda cortadas na lateral direita do QAM (dropdown "English", sliders, "Grande" cortado e botões Branco/Amarelo quebrando de linha); o print do manual falhou duas vezes ("Falha ao capturar a tela" às 17:06 e 17:08) e ao pressionar de novo aparecia captura já em andamento; também travava para ligar e desligar, e o Legion inteiro congelou (reset forçado).
+
+**Causas encontradas:** o painel lutava com CSS global contra o Field/SliderField/DropdownItem do Steam (larguras forçadas e overrides de classes internas), empurrando o conteúdo para fora do QAM. A captura tentava até 3 voltas × 3 alvos × 10 s mais sondagens de 8 s — um print que falhava segurava o "em andamento" por mais de um minuto, sem watchdog. Ligar esperava o helper X11 (deadline de 8 s segurando o lock) e desligar esperava o ciclo preso em captura/OCR (join de 8 s), com o botão desabilitado até o backend responder.
+
+**Mudanças:**
+- **Painel nativo do Decky:** reconstruído com PanelSection/PanelSectionRow/ButtonItem/SliderField/DropdownItem/Field, que já nascem na largura do QAM; removidos os overrides CSS de Field/Dropdown do painel. Mesmo desenho aprovado (topo + atalho LB+R3, LIGADO/DESLIGADO, Manual/Automático + tempo de captura, idioma do jogo + download, ajuste das legendas, chave API); modo e cores lado a lado em grade que encolhe.
+- **Ligar/desligar responsivo:** botão otimista (responde na hora, reconcilia com o estado do backend, erro reverte com mensagem). No backend, o helper sobe em segundo plano (graça curta, Fase A cobre até a Fase B ficar pronta), desligar destaca o ciclo preso em vez de esperar o join, e parar o helper não espera lock de start travado.
+- **Print manual que destrava:** orçamento total curto (~14 s), cada alvo PipeWire tentado uma vez, `gamescopectl screenshot` primeiro no print manual e como reserva nas demais capturas, automático suspenso durante a foto, watchdog que cancela job travado e libera tentar de novo, e erro com detalhe visível no guia/editor (não só no toast), com voltar/tentar de novo sempre disponíveis.
+- **Anti-congelamento:** na 0.8.7 o aparelho inteiro travou e o Mauro forçou reset. Causa mais provável: processos de captura (gst) pendurados eram mortos só no processo principal — filhos ficavam órfãos segurando PipeWire/GPU — enquanto novas capturas/OCR/helper eram tentados em ritmo alto sem circuit-breaker, saturando o aparelho. Agora todo filho (gst, gamescopectl, helper, worker OCR, instalador) roda em grupo próprio morto por inteiro no timeout/unload; captura automática tem orçamento de 10 s e falhas repetidas espaçam 5→10→20→40→80→120 s; worker OCR que morre/trava 3 vezes pausa 15–120 s em vez de recriar em loop; helper com 6 falhas seguidas para de tentar até religar; o tradutor nunca liga sozinho no boot/carregar; unload mata ciclo/helper/OCR/watcher com prazo de 4 s.
+- **Não testado no aparelho:** enquadramento real do painel nativo, gamescopectl no SteamOS do aparelho, tempos reais de ligar/desligar e o fluxo manual completo precisam do teste no Legion Go S.
+
 # 0.8.7
 
 Correções a partir do teste real da 0.8.6 no Legion Go S e do pedido de escolher o idioma do jogo no painel.

@@ -168,7 +168,7 @@ const PT = {
     err_install_failed: "falha ao instalar os pacotes (veja o log)", err_selftest_failed: "instalou, mas o OCR não iniciou (veja o log)",
     err_not_ready: "OCR não instalado", err_no_capture: "faça uma captura primeiro", err_ocr_failed: "falha ao ler o texto",
     cap_open: "Teste de captura", cap_title: "Teste de captura", cap_5: "Capturar em 5 s", cap_10: "Capturar em 10 s", cap_refresh: "Atualizar",
-    cap_started: "Volte ao jogo. A foto sai em {s} s e um aviso aparece.", cap_busy: "Já existe uma captura em andamento.",
+    cap_started: "Volte ao jogo. A foto sai em {s} s e um aviso aparece.", cap_busy: "Já existe uma captura em andamento.", cap_busy_retry: "Captura em andamento; tente de novo em {s} s.", cap_retry: "Tentar tirar a foto de novo", cap_detail: "Detalhe: {detail}",
     cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Nenhuma captura ainda.",
     cap_ok: "Capturou {w}x{h} em {ms} ms ({method})", cap_fail: "Falhou: {error}", toast_ok: "Foto do jogo capturada", toast_fail: "Falha ao capturar a tela",
     err_no_gst: "GStreamer não encontrado", err_no_node: "fluxo do Gamescope não encontrado (só existe no modo Jogo)", err_gst_failed: "não foi possível capturar o quadro",
@@ -370,7 +370,7 @@ const EN = {
     err_install_failed: "package install failed (see the log)", err_selftest_failed: "installed, but OCR did not start (see the log)",
     err_not_ready: "OCR not installed", err_no_capture: "capture first", err_ocr_failed: "failed to read the text",
     cap_open: "Capture test", cap_title: "Capture test", cap_5: "Capture in 5 s", cap_10: "Capture in 10 s", cap_refresh: "Refresh",
-    cap_started: "Go back to the game. The picture is taken in {s} s and a notice appears.", cap_busy: "A capture is already running.",
+    cap_started: "Go back to the game. The picture is taken in {s} s and a notice appears.", cap_busy: "A capture is already running.", cap_busy_retry: "Capture running; try again in {s} s.", cap_retry: "Try taking the photo again", cap_detail: "Detail: {detail}",
     cap_diag: "Diagnostics", cap_last: "Last capture", cap_none: "No capture yet.",
     cap_ok: "Captured {w}x{h} in {ms} ms ({method})", cap_fail: "Failed: {error}", toast_ok: "Game picture captured", toast_fail: "Screen capture failed",
     err_no_gst: "GStreamer not found", err_no_node: "Gamescope stream not found (only exists in Game Mode)", err_gst_failed: "could not capture the frame",
@@ -572,7 +572,7 @@ const ES = {
     err_install_failed: "falló la instalación de paquetes (mira el registro)", err_selftest_failed: "instaló, pero el OCR no arrancó (mira el registro)",
     err_not_ready: "OCR no instalado", err_no_capture: "haz una captura primero", err_ocr_failed: "error al leer el texto",
     cap_open: "Prueba de captura", cap_title: "Prueba de captura", cap_5: "Capturar en 5 s", cap_10: "Capturar en 10 s", cap_refresh: "Actualizar",
-    cap_started: "Vuelve al juego. La foto se toma en {s} s y aparece un aviso.", cap_busy: "Ya hay una captura en curso.",
+    cap_started: "Vuelve al juego. La foto se toma en {s} s y aparece un aviso.", cap_busy: "Ya hay una captura en curso.", cap_busy_retry: "Captura en curso; inténtalo en {s} s.", cap_retry: "Intentar tomar la foto de nuevo", cap_detail: "Detalle: {detail}",
     cap_diag: "Diagnóstico", cap_last: "Última captura", cap_none: "Aún no hay capturas.",
     cap_ok: "Capturó {w}x{h} en {ms} ms ({method})", cap_fail: "Falló: {error}", toast_ok: "Foto del juego capturada", toast_fail: "Error al capturar la pantalla",
     err_no_gst: "GStreamer no encontrado", err_no_node: "flujo de Gamescope no encontrado (solo existe en modo Juego)", err_gst_failed: "no se pudo capturar el fotograma",
@@ -762,7 +762,7 @@ const CSS_ALL = `
   --px-h: 44px; --px-r: 14px; --px-line: rgba(255,255,255,.12);
   --px-s1: #1b1d24; --px-s2: #13151a; --px-foc: #4b6bff; }
 .px-qam { --px-h: 34px; width: 100%; max-width: 100%; box-sizing: border-box;
-  overflow-x: hidden; padding: 0 2px; }
+  overflow-x: hidden; }
 .px-qam *, .px-qam *::before, .px-qam *::after { box-sizing: border-box; min-width: 0; }
 .px-panel { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
   border-radius: 14px; padding: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05); }
@@ -791,12 +791,11 @@ const CSS_ALL = `
 
 /* ---- botão padrão (GButton): fundo escuro, borda em degradê, altura fixa ---- */
 .px-own { transition: box-shadow 140ms ease, border-color 140ms ease, background-color 140ms ease; }
-.px-btnrow .px-own, .px-modal-actions .px-own, .px-qam .px-own, .px-modal .px-own:not(.px-opt) {
+.px-btnrow .px-own, .px-modal-actions .px-own, .px-modal .px-own:not(.px-opt) {
   height: var(--px-h) !important; min-height: var(--px-h) !important; padding: 0 10px !important; margin: 0 !important;
   box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: center !important;
   gap: 6px; line-height: 1.1 !important; white-space: nowrap; overflow: hidden; width: auto !important; min-width: 0 !important;
   border-radius: var(--px-r) !important; flex: none !important; }
-.px-qam .px-own { margin: 6px 0 !important; width: 100% !important; }
 .px-own svg { font-size: 13px; opacity: .85; flex: none; }
 .px-full .px-own { width: auto !important; min-width: 0 !important; height: auto !important; min-height: 30px; margin: 0 !important;
   padding: 2px 12px !important; font-size: 12px !important; }
@@ -821,18 +820,9 @@ const CSS_ALL = `
   backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 2px 6px rgba(0,0,0,.35) !important; }
 .px-glass-scope [class*="gamepaddialog_Field_"], .px-glass-scope [class*="gamepaddialog_FieldChildren"] {
   background: transparent !important; box-shadow: none !important; }
-/* 0.8.7 — enquadramento no QAM: o Field/SliderField/DropdownItem do Steam tem
-   padding e larguras mínimas próprias que empurravam o painel para fora da
-   janela do QAM (foto do teste da 0.8.6: conteúdo cortado na esquerda).
-   Dentro do painel, o Field ocupa só a largura disponível e pode encolher. */
-.px-qam [class*="gamepaddialog_Field_"] { width: 100% !important; max-width: 100% !important;
-  margin: 0 !important; padding: 6px 0 !important; }
-.px-qam [class*="gamepaddialog_FieldChildren"] { flex: 1 1 auto !important; min-width: 0 !important;
-  max-width: 100% !important; }
-.px-qam [class*="gamepaddialog_FieldLabel"], .px-qam [class*="gamepaddialog_Label"] {
-  min-width: 0 !important; overflow-wrap: anywhere; }
-.px-qam .DialogDropDown { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
-
+/* 0.8.8 — o painel do QAM usa os componentes nativos do Decky, que já
+   nascem na largura da janela; nenhum override de Field/Dropdown aqui
+   (era essa briga de CSS que cortava a lateral direita na 0.8.7). */
 /* ---- tradução sobre a tela congelada ---- */
 .px-ovl { position: fixed; inset: 0; z-index: 5; background: #000; }
 .px-ovl-msg { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: #fff; font-size: 16px; padding: 0 24px; }
@@ -845,41 +835,27 @@ const CSS_ALL = `
 .px-sign-fixed { position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; opacity: .3; font-size: 11px;
   letter-spacing: 1px; pointer-events: none; z-index: 1; }
 
-/* ---- painel único do QAM (0.8.6, foto de referência; enquadrado na 0.8.7) ---- */
-.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; flex-wrap: wrap; }
+/* ---- painel único do QAM (0.8.6 desenho; 0.8.8 componentes nativos) ---- */
+.px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
 .px-qam-ver { font-size: 11px; opacity: .65; }
 .px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
 .px-qam-badge b { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
   border-radius: 5px; padding: 1px 6px; font-weight: 700; }
-.px-qam-sec { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
-  opacity: .85; margin: 16px 2px 8px; }
-.px-qam-card { background: linear-gradient(180deg, var(--px-s1), var(--px-s2)); border: 1px solid var(--px-line);
-  border-radius: 14px; padding: 12px; margin: 8px 0; width: 100%; max-width: 100%; }
-.px-qam-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
-.px-qam-labels { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap;
-  font-size: 11.5px; opacity: .75; margin-top: -2px; }
-.px-qam-power { display: flex !important; align-items: center; gap: 12px; width: 100% !important;
-  text-align: left !important; justify-content: flex-start !important; height: auto !important;
-  min-height: 56px !important; padding: 10px 14px !important; white-space: normal !important; }
 .px-pill { flex: none; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 12.5px; font-weight: 800;
   color: #fff; display: inline-flex; align-items: center; gap: 6px; }
 .px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .px-pill-on { background: linear-gradient(90deg, #1d9e57, #27c46b); }
 .px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
-.px-qam-power-main { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
-.px-qam-power-sub { font-size: 12px; opacity: .7; line-height: 1.25; }
 .px-qam-seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; }
-.px-qam-seg .px-own { height: auto !important; min-height: 52px !important; flex-direction: column;
-  gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; }
+.px-qam-seg .px-own { height: auto !important; min-height: 48px !important; flex-direction: column;
+  gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; margin: 0 !important;
+  width: auto !important; min-width: 0 !important; display: flex !important; align-items: center !important;
+  justify-content: center !important; border-radius: var(--px-r) !important; }
 .px-qam-seg-main { font-size: 15px; font-weight: 700; }
 .px-qam-seg-sub { font-size: 11.5px; opacity: .75; }
-.px-qam-color { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; flex-wrap: wrap; }
-.px-qam-color .px-own { width: auto !important; flex: 1 1 0; }
-.px-qam-lang { margin: 2px 0; }
-.px-qam-lang-hint { font-size: 11.5px; opacity: .75; padding: 2px 2px 0; line-height: 1.35; }
 .px-dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
-.px-qam-msg { font-size: 13px; padding: 8px 2px 0; }
+.px-qam-msg { font-size: 13px; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) { .px-own { transition: none; } }
 `;
@@ -1283,7 +1259,11 @@ function GuidePage() {
             setRegions(p.regions); })
             .catch(() => undefined);
         // O backend avisa quando a foto fica pronta.
-        const onDone = () => { void refreshCap(); setMsg(""); };
+        const onDone = (ok, _ms, error, detail) => {
+            void refreshCap();
+            // Falha do print aparece no guia com o detalhe, não só no toast (0.8.8).
+            setMsg(ok ? "" : `${t("cap_fail", { error: te(error || "gst_failed") })}${detail ? ` ${t("cap_detail", { detail })}` : ""}`);
+        };
         addEventListener("capture_done", onDone);
         return () => {
             alive = false;
@@ -1320,7 +1300,8 @@ function GuidePage() {
         setMsg("");
         try {
             const r = await captureNow(5);
-            setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+            setMsg(r.started ? t("cap_started", { s: 5 })
+                : r.retry_in ? t("cap_busy_retry", { s: r.retry_in }) : t("cap_busy"));
         }
         catch {
             setMsg(te("unknown"));
@@ -1420,11 +1401,14 @@ function GuidePage() {
                 step === 1 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
                     window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s2_hint")),
                     window.SP_REACT.createElement("div", null, photoOk ? `✓ ${t("g_photo_ok")}` : t("g_no_photo")),
+                    !photoOk && cap.error && (window.SP_REACT.createElement("div", null,
+                        t("cap_fail", { error: te(cap.error) }),
+                        cap.detail ? ` ${t("cap_detail", { detail: cap.detail })}` : "")),
                     !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
                         window.SP_REACT.createElement(GButton, { disabled: busy || installing, onClick: () => void onInstall() }, installing ? t("ocr_st_installing", { step: t(`step_${ocr?.step || "python"}`) }) : t("ocr_install")))),
                     window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
-                        window.SP_REACT.createElement(GButton, { on: true, disabled: busy, onClick: () => void onShoot() }, t("g_shoot")),
-                        window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void refreshCap() }, t("g_refresh"))))),
+                        window.SP_REACT.createElement(GButton, { on: true, onClick: () => void onShoot() }, cap.error ? t("cap_retry") : t("g_shoot")),
+                        window.SP_REACT.createElement(GButton, { onClick: () => void refreshCap() }, t("g_refresh"))))),
                 step === 2 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
                     window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s3_hint")),
                     window.SP_REACT.createElement("div", null, regions.length > 0 ? `✓ ${t("g_area_saved")}` : t("g_area_none")),
@@ -1450,7 +1434,7 @@ function GuidePage() {
                         window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_AUTO) }, t("g_open_auto")))))),
                 msg && window.SP_REACT.createElement("div", null, msg),
                 window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
-                    window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => (step === 0 ? DFL.Navigation.NavigateBack() : setStep(step - 1)) }, step === 0 ? t("back") : t("g_prev")),
+                    window.SP_REACT.createElement(GButton, { onClick: () => (step === 0 ? DFL.Navigation.NavigateBack() : setStep(step - 1)) }, step === 0 ? t("back") : t("g_prev")),
                     step < 3 ? (window.SP_REACT.createElement(GButton, { on: canNext, disabled: busy || !canNext, onClick: () => setStep(step + 1) }, t("g_next"))) : (window.SP_REACT.createElement(GButton, { on: allOk, onClick: () => DFL.Navigation.NavigateBack() }, t("g_done")))))),
         window.SP_REACT.createElement(Signature, null)));
 }
@@ -1808,7 +1792,10 @@ function RegionsPage() {
     SP_REACT.useEffect(() => {
         let alive = true;
         getSettings().then((c) => setOcrLang(c.ocr_language || "english")).catch(() => undefined);
-        const onDone = () => { getLastCapture().then(setCap).catch(() => undefined); };
+        const onDone = (ok, _ms, error, detail) => {
+            getLastCapture().then(setCap).catch(() => undefined);
+            setMsg(ok ? "" : `${t("cap_fail", { error: te(error || "gst_failed") })}${detail ? ` ${t("cap_detail", { detail })}` : ""}`);
+        };
         addEventListener("capture_done", onDone);
         Promise.all([getRegions(key), getLastCapture(), ocrStatus()])
             .then(([p, c, o]) => {
@@ -1969,7 +1956,8 @@ function RegionsPage() {
         setMsg("");
         try {
             const r = await captureNow(5);
-            setMsg(r.started ? t("cap_started", { s: 5 }) : t("cap_busy"));
+            setMsg(r.started ? t("cap_started", { s: 5 })
+                : r.retry_in ? t("cap_busy_retry", { s: r.retry_in }) : t("cap_busy"));
         }
         catch {
             setMsg(te("unknown"));
@@ -2000,8 +1988,8 @@ function RegionsPage() {
                     } }, i + 1))))) : (window.SP_REACT.createElement("div", { className: "px-col" },
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_need_capture")),
                 window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
-                    window.SP_REACT.createElement(GButton, { on: true, disabled: busy, onClick: () => void onShoot() }, t("g_shoot")),
-                    window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open")))))),
+                    window.SP_REACT.createElement(GButton, { on: true, onClick: () => void onShoot() }, cap.error ? t("cap_retry") : t("g_shoot")),
+                    window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open")))))),
             window.SP_REACT.createElement("div", { className: "px-edit-r" },
                 window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
                     regions.map((r, i) => (window.SP_REACT.createElement(GButton, { key: r.id, on: r.id === sel, disabled: busy, onClick: () => pick(r.id) }, i + 1))),
@@ -2297,10 +2285,15 @@ function ShortcutPage() {
 }
 
 /**
- * Painel único do QAM (0.8.6, desenho da foto de referência do Mauro):
- * ligar/desligar, modo Manual/Automático com tempo de captura, idioma do jogo
- * (0.8.7, com download do modelo RapidOCR por idioma), ajuste das legendas e
- * chave de API — tudo numa página, sem itens técnicos no fluxo principal.
+ * Painel único do QAM (desenho aprovado na 0.8.6): ligar/desligar, modo
+ * Manual/Automático com tempo de captura, idioma do jogo com download do
+ * modelo, ajuste das legendas e chave de API — tudo numa página.
+ *
+ * 0.8.8: reconstruído com os componentes nativos do Decky
+ * (PanelSection/PanelSectionRow/ButtonItem/SliderField/DropdownItem/Field),
+ * que já nascem na largura do QAM. O painel antigo lutava com CSS global
+ * contra o Field do Steam e vazava/cortava na direita (foto do teste da
+ * 0.8.7: dropdown, sliders, "Grande" e cores quebrando de linha).
  * Com o painel aberto as boxes ficam ocultas (useQamPause).
  */
 function QamPanel() {
@@ -2308,16 +2301,27 @@ function QamPanel() {
     const [cfg, setCfg] = SP_REACT.useState(null);
     const [on, setOn] = SP_REACT.useState(false);
     const [version, setVersion] = SP_REACT.useState("");
-    const [busy, setBusy] = SP_REACT.useState(false);
+    const [dlBusy, setDlBusy] = SP_REACT.useState(false);
     const [ocr, setOcr] = SP_REACT.useState(null);
     const [msg, setMsg] = SP_REACT.useState("");
     const pending = SP_REACT.useRef({});
     const timer = SP_REACT.useRef(null);
+    // Toggle otimista (0.8.8): o botão responde na hora; o poll só reconcilia
+    // depois que o backend confirma (ou o prazo passa), nunca no meio do caminho.
+    const toggleAt = SP_REACT.useRef(0);
+    const toggleWant = SP_REACT.useRef(null);
     SP_REACT.useEffect(() => {
         getSettings().then(setCfg).catch(() => undefined);
         ocrStatus().then(setOcr).catch(() => undefined);
         ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
-        const poll = () => autoStatus().then((s) => setOn(!!s.running)).catch(() => undefined);
+        const poll = () => autoStatus().then((s) => {
+            const running = !!s.running;
+            if (toggleWant.current !== null && running !== toggleWant.current
+                && Date.now() - toggleAt.current < 8000)
+                return; // ainda confirmando
+            toggleWant.current = null;
+            setOn(running);
+        }).catch(() => undefined);
         void poll();
         const id = setInterval(poll, 3000);
         return () => clearInterval(id);
@@ -2344,27 +2348,29 @@ function QamPanel() {
         }, 250);
     };
     const toggle = async () => {
-        setBusy(true);
+        const want = !on;
+        setOn(want); // otimista: responde na hora, sem esperar o backend
         setMsg("");
+        toggleAt.current = Date.now();
+        toggleWant.current = want;
         try {
-            if (on) {
+            if (!want) {
                 await autoStop();
-                setOn(false);
             }
             else {
                 const app = DFL.Router?.MainRunningApp;
                 const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
-                if (r.ok)
-                    setOn(true);
-                else
+                if (!r.ok) {
+                    toggleWant.current = null;
+                    setOn(false);
                     setMsg(te(r.error));
+                }
             }
         }
         catch {
+            toggleWant.current = null;
+            setOn(!want);
             setMsg(te("unknown"));
-        }
-        finally {
-            setBusy(false);
         }
     };
     const fam = ocr?.families.find((f) => f.id === (cfg?.ocr_language ?? "english"));
@@ -2374,7 +2380,7 @@ function QamPanel() {
     const onDownloadLang = async () => {
         if (!cfg)
             return;
-        setBusy(true);
+        setDlBusy(true);
         try {
             await ocrInstallFamily(cfg.ocr_language);
             setOcr(await ocrStatus());
@@ -2383,82 +2389,79 @@ function QamPanel() {
             setMsg(t("lang_download_err"));
         }
         finally {
-            setBusy(false);
+            setDlBusy(false);
         }
     };
     const fmt = (n) => (lang() === "en" ? String(n) : String(n).replace(".", ","));
     const off = !cfg;
-    return (window.SP_REACT.createElement("div", { className: "px-glass-scope px-qam" },
+    return (window.SP_REACT.createElement("div", { className: "px-qam" },
         window.SP_REACT.createElement("style", null, CSS_ALL),
-        window.SP_REACT.createElement("div", { className: "px-qam-head" },
-            window.SP_REACT.createElement("div", null,
-                window.SP_REACT.createElement("div", { className: "px-qam-name" }, t("app")),
-                window.SP_REACT.createElement("div", { className: "px-qam-ver" },
-                    version ? `v${version} · ` : "",
-                    t("sign"))),
-            window.SP_REACT.createElement("div", { className: "px-qam-badge" },
-                t("qam_shortcut"),
-                ": ",
-                window.SP_REACT.createElement("b", null, "LB"),
-                " + ",
-                window.SP_REACT.createElement("b", null, "R3"))),
-        window.SP_REACT.createElement(GButton, { className: "px-qam-power", disabled: busy, onClick: () => void toggle() },
-            window.SP_REACT.createElement("span", { className: `px-pill ${on ? "px-pill-on" : "px-pill-off"}` }, on ? t("qam_on") : t("qam_off")),
-            window.SP_REACT.createElement("span", null,
-                window.SP_REACT.createElement("span", { className: "px-qam-power-main" }, t("qam_active")),
-                window.SP_REACT.createElement("br", null),
-                window.SP_REACT.createElement("span", { className: "px-qam-power-sub" }, on ? t("qam_press_off") : t("qam_press_on")))),
-        msg && window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg),
-        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("mode_sec")),
-        window.SP_REACT.createElement("div", { className: "px-qam-seg" },
-            window.SP_REACT.createElement(GButton, { on: cfg?.mode === "manual", disabled: off, onClick: () => patch({ mode: "manual" }) },
-                window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_manual")),
-                window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_manual_sub"))),
-            window.SP_REACT.createElement(GButton, { on: cfg?.mode === "auto", disabled: off, onClick: () => patch({ mode: "auto" }) },
-                window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_auto")),
-                window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_auto_sub")))),
-        cfg?.mode === "auto" && (window.SP_REACT.createElement("div", { className: "px-qam-card" },
-            window.SP_REACT.createElement("div", { className: "px-qam-card-title" }, t("mode_auto_card")),
-            window.SP_REACT.createElement(DFL.SliderField, { label: t("capture_time", { s: fmt(cfg.capture_time) }), value: cfg.capture_time, min: 0.5, max: 5, step: 0.5, showValue: false, onChange: (v) => patch({ capture_time: v }) }),
-            window.SP_REACT.createElement("div", { className: "px-qam-labels" },
-                window.SP_REACT.createElement("span", null, t("capture_less")),
-                window.SP_REACT.createElement("span", null, t("capture_mid")),
-                window.SP_REACT.createElement("span", null, t("capture_more"))),
-            window.SP_REACT.createElement("div", { className: "px-qam-labels", style: { opacity: 0.9 } },
-                window.SP_REACT.createElement("span", null, t("capture_balanced", { s: fmt(cfg.capture_time) }))))),
-        cfg?.mode === "manual" && (
-        // Manual começa pelo print da tela (guia), só depois ajustar as regiões
-        // sobre ele — cair direto no editor sem print era o bug da 0.8.6.
-        window.SP_REACT.createElement(GButton, { onClick: () => { resetGuideToPhoto(); DFL.Navigation.Navigate(ROUTE_GUIDE); } }, `${t("adjust_areas")} · ${t("adjust_areas_sub")}`)),
-        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("lang_sec")),
-        window.SP_REACT.createElement("div", { className: "px-qam-lang" },
-            window.SP_REACT.createElement(DFL.DropdownItem, { label: t("lang_game"), rgOptions: langOptions, selectedOption: cfg?.ocr_language ?? "english", disabled: off, onChange: (o) => patch({ ocr_language: o.data }) })),
-        fam && !fam.installed && (window.SP_REACT.createElement(GButton, { disabled: busy || downloading, onClick: () => void onDownloadLang() }, downloading ? t("lang_downloading") : t("lang_download", { mb: fam.size_mb }))),
-        ocr?.download.error && !downloading && (window.SP_REACT.createElement("div", { className: "px-qam-msg" }, t("lang_download_err"))),
-        window.SP_REACT.createElement("div", { className: "px-qam-lang-hint" }, fam?.installed ? `${t("lang_ready")} ${t("lang_hint")}` : t("lang_hint")),
-        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("box_sec")),
-        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_opacity", { n: cfg?.box_opacity ?? 85 }), value: cfg?.box_opacity ?? 85, min: 0, max: 100, step: 5, showValue: false, disabled: off, onChange: (v) => patch({ box_opacity: v }) }),
-        window.SP_REACT.createElement("div", { className: "px-qam-labels" },
-            window.SP_REACT.createElement("span", null, t("box_opacity_hint"))),
-        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_size", { n: cfg?.box_text_size ?? 16 }), value: cfg?.box_text_size ?? 16, min: 12, max: 28, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_text_size: v }) }),
-        window.SP_REACT.createElement("div", { className: "px-qam-labels" },
-            window.SP_REACT.createElement("span", null, t("box_small")),
-            window.SP_REACT.createElement("span", null, t("box_medium")),
-            window.SP_REACT.createElement("span", null, t("box_large"))),
-        window.SP_REACT.createElement("div", { className: "px-qam-color" },
-            window.SP_REACT.createElement("span", null, t("box_color")),
-            window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "white", disabled: off, onClick: () => patch({ box_text_color: "white" }) },
-                window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffffff" } }),
-                " ",
-                t("color_white")),
-            window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "yellow", disabled: off, onClick: () => patch({ box_text_color: "yellow" }) },
-                window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffd94d" } }),
-                " ",
-                t("color_yellow"))),
-        window.SP_REACT.createElement(DFL.SliderField, { label: t("box_margin", { n: cfg?.box_margin ?? 12 }), value: cfg?.box_margin ?? 12, min: 0, max: 24, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_margin: v }) }),
-        window.SP_REACT.createElement("div", { className: "px-qam-sec" }, t("cfg_sec")),
-        window.SP_REACT.createElement(GButton, { icon: window.SP_REACT.createElement(FaKey, null), onClick: () => DFL.Navigation.Navigate(ROUTE) }, `${t("api_open")} · ${t("api_sub")}`),
-        window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: "10px 2px 0" } }, t("qam_hint_boxes"))));
+        window.SP_REACT.createElement(DFL.PanelSection, null,
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-head" },
+                    window.SP_REACT.createElement("div", null,
+                        window.SP_REACT.createElement("div", { className: "px-qam-name" }, t("app")),
+                        window.SP_REACT.createElement("div", { className: "px-qam-ver" },
+                            version ? `v${version} · ` : "",
+                            t("sign"))),
+                    window.SP_REACT.createElement("div", { className: "px-qam-badge" },
+                        t("qam_shortcut"),
+                        ": ",
+                        window.SP_REACT.createElement("b", null, "LB"),
+                        " + ",
+                        window.SP_REACT.createElement("b", null, "R3")))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("qam_active"), description: on ? t("qam_press_off") : t("qam_press_on"), onClick: () => void toggle() },
+                    window.SP_REACT.createElement("span", { className: `px-pill ${on ? "px-pill-on" : "px-pill-off"}` }, on ? t("qam_on") : t("qam_off")))),
+            msg && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg)))),
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("mode_sec") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.Field, { label: t("mode_sec"), childrenLayout: "below", bottomSeparator: "none" },
+                    window.SP_REACT.createElement("div", { className: "px-qam-seg" },
+                        window.SP_REACT.createElement(GButton, { on: cfg?.mode === "manual", disabled: off, onClick: () => patch({ mode: "manual" }) },
+                            window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_manual")),
+                            window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_manual_sub"))),
+                        window.SP_REACT.createElement(GButton, { on: cfg?.mode === "auto", disabled: off, onClick: () => patch({ mode: "auto" }) },
+                            window.SP_REACT.createElement("span", { className: "px-qam-seg-main" }, t("mode_auto")),
+                            window.SP_REACT.createElement("span", { className: "px-qam-seg-sub" }, t("mode_auto_sub")))))),
+            cfg?.mode === "auto" && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.SliderField, { label: t("capture_time", { s: fmt(cfg.capture_time) }), description: `${t("capture_less")} · ${t("capture_mid")} · ${t("capture_more")} — ${t("capture_balanced", { s: fmt(cfg.capture_time) })}`, value: cfg.capture_time, min: 0.5, max: 5, step: 0.5, showValue: false, onChange: (v) => patch({ capture_time: v }) }))),
+            cfg?.mode === "manual" && (
+            // Manual começa pelo print da tela (guia), só depois ajustar as regiões
+            // sobre ele — cair direto no editor sem print era o bug da 0.8.6.
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", label: t("adjust_areas"), description: t("adjust_areas_sub"), onClick: () => { resetGuideToPhoto(); DFL.Navigation.Navigate(ROUTE_GUIDE); } }, t("adjust_areas"))))),
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("lang_sec") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.DropdownItem, { label: t("lang_game"), description: fam?.installed ? `${t("lang_ready")} ${t("lang_hint")}` : t("lang_hint"), rgOptions: langOptions, selectedOption: cfg?.ocr_language ?? "english", disabled: off, onChange: (o) => patch({ ocr_language: o.data }) })),
+            fam && !fam.installed && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", disabled: dlBusy || downloading, onClick: () => void onDownloadLang() }, downloading ? t("lang_downloading") : t("lang_download", { mb: fam.size_mb })))),
+            ocr?.download.error && !downloading && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, t("lang_download_err"))))),
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("box_sec") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.SliderField, { label: t("box_opacity", { n: cfg?.box_opacity ?? 85 }), description: t("box_opacity_hint"), value: cfg?.box_opacity ?? 85, min: 0, max: 100, step: 5, showValue: false, disabled: off, onChange: (v) => patch({ box_opacity: v }) })),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.SliderField, { label: t("box_size", { n: cfg?.box_text_size ?? 16 }), description: `${t("box_small")} · ${t("box_medium")} · ${t("box_large")}`, value: cfg?.box_text_size ?? 16, min: 12, max: 28, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_text_size: v }) })),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.Field, { label: t("box_color"), childrenLayout: "below", bottomSeparator: "none" },
+                    window.SP_REACT.createElement("div", { className: "px-qam-seg" },
+                        window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "white", disabled: off, onClick: () => patch({ box_text_color: "white" }) },
+                            window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffffff" } }),
+                            " ",
+                            t("color_white")),
+                        window.SP_REACT.createElement(GButton, { on: cfg?.box_text_color === "yellow", disabled: off, onClick: () => patch({ box_text_color: "yellow" }) },
+                            window.SP_REACT.createElement("span", { className: "px-dot", style: { background: "#ffd94d" } }),
+                            " ",
+                            t("color_yellow"))))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.SliderField, { label: t("box_margin", { n: cfg?.box_margin ?? 12 }), value: cfg?.box_margin ?? 12, min: 0, max: 24, step: 1, showValue: false, disabled: off, onChange: (v) => patch({ box_margin: v }) }))),
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("cfg_sec") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("api_open"), description: t("api_sub"), icon: window.SP_REACT.createElement(FaKey, null), onClick: () => DFL.Navigation.Navigate(ROUTE) }, t("api_open"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, t("qam_hint_boxes"))))));
 }
 
 const say$1 = (body) => toaster.toast({ title: t("app"), body });
