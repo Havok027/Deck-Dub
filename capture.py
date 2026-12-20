@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import time
@@ -15,6 +16,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 Run = Callable[[List[str], float], Tuple[int, str, str]]
 CAPTURE_TIMEOUT = 10.0
 ELEMENTS = ("pipewiresrc", "videoconvert", "pngenc", "jpegenc", "videoscale", "videocrop", "decodebin")
+MIN_FULL_BYTES = 20_000  # foto inteira real passa de 100 KB; quadro vazio/corrompido fica em poucos KB; é refeito até 3 vezes
+WARMUP_BUFFERS = 5  # como o Decky Translator: pede 5 quadros ao PipeWire; o pngenc snapshot grava um só e encerra
+TRIES = 3
+MAX_PREVIEW_RAW = 12_000_000
 MAX_CROP_W = 1280  # recortes mais largos são reduzidos: o texto de legenda continua legível e o OCR roda mais rápido
 
 
@@ -43,14 +48,22 @@ def _env() -> Dict[str, str]:
 
 def default_run(cmd: List[str], timeout: float) -> Tuple[int, str, str]:
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=timeout, env=_env())
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env())
     except FileNotFoundError:
         return 127, "", f"{cmd[0]} não encontrado"
-    except subprocess.TimeoutExpired:
-        return 124, "", "tempo esgotado"
     except OSError as e:
         return 126, "", str(e)
-    return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.send_signal(signal.SIGINT)  # com -e o GStreamer fecha o arquivo direito
+        try:
+            p.communicate(timeout=1.5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.communicate()
+        return 124, "", "tempo esgotado"
+    return p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
 
 def find_gamescope_node(run: Run = default_run) -> Optional[Dict[str, Any]]:
@@ -149,45 +162,76 @@ def capture_frame(out_dir: str, run: Run = default_run,
     enc, ext = (["pngenc"], "png") if rc == 0 else (["jpegenc", "quality=95"], "jpg")
     out = os.path.join(out_dir, f"capture.{ext}")
     last = ""
-    for tgt in targets:
-        for old in glob.glob(os.path.join(out_dir, "capture.*")):
-            try:
-                os.remove(old)
-            except OSError:
-                pass
-        cmd = ["gst-launch-1.0", "-q", "pipewiresrc", tgt, "num-buffers=1", "!", "videoconvert", "!",
-               *enc, "!", "filesink", f"location={out}"]
-        rc, _, err = run(cmd, CAPTURE_TIMEOUT)
-        if rc == 0 and os.path.isfile(out) and os.path.getsize(out) > 1000:
-            w, h = image_size(out)
-            return {"ok": True, "file": out, "w": w, "h": h, "bytes": os.path.getsize(out),
-                    "method": f"{tgt} {enc[0]}", "ms": int((time.monotonic() - t0) * 1000)}
-        last = f"{tgt}: {err.strip() or 'rc ' + str(rc)}"
+    best: Optional[Dict[str, Any]] = None
+    for attempt in range(TRIES):
+        if attempt:
+            time.sleep(0.3)
+        for tgt in targets:
+            for old in glob.glob(os.path.join(out_dir, "capture.*")):
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
+            snap = ["pngenc", "snapshot=true"] if ext == "png" else enc
+            cmd = ["gst-launch-1.0", "-q", "-e", "pipewiresrc", tgt, "do-timestamp=true",
+                   f"num-buffers={WARMUP_BUFFERS}", "!", "videoconvert", "!", *snap, "!", "filesink", f"location={out}"]
+            rc, _, err = run(cmd, CAPTURE_TIMEOUT)
+            size = os.path.getsize(out) if os.path.isfile(out) else 0
+            if size > 1000:
+                w, h = image_size(out)
+                res = {"ok": True, "file": out, "w": w, "h": h, "bytes": size, "tries": attempt + 1,
+                       "method": f"{tgt} {enc[0]}", "ms": int((time.monotonic() - t0) * 1000)}
+                if size >= MIN_FULL_BYTES:
+                    return res
+                if best is None or size > best["bytes"]:
+                    keep = os.path.join(out_dir, "weak_frame.tmp")  # fora do padrão capture.* (que é apagado a cada tentativa)
+                    shutil.copyfile(out, keep)
+                    best = dict(res, file=keep, weak=True)
+                last = f"{tgt}: quadro pequeno ({size} bytes)"
+                continue
+            last = f"{tgt}: {err.strip() or 'rc ' + str(rc)}"
+            if "target not found" in err:
+                break
+    if best is not None:  # só vieram quadros pequenos (cena escura?): usa o maior em vez de falhar
+        final = os.path.join(out_dir, f"capture.{ext}")
+        shutil.move(best["file"], final)
+        best["file"] = final
+        return best
     if node is None:
         return fail("no_node", last)
     return fail("timeout" if "tempo esgotado" in last else "gst_failed", last)
 
 
-def preview_data_url(path: str, run: Run = default_run, max_raw: int = 6_000_000, width: int = 960,
-                     name: str = "preview.jpg") -> Optional[str]:
-    """Miniatura em JPEG (960 px de largura) como data URL; sem o GStreamer, usa o arquivo se for pequeno."""
-    prev = os.path.join(os.path.dirname(path), name)
+def _b64(path: str, mime: str, max_raw: int) -> Optional[str]:
     try:
-        os.remove(prev)
-    except OSError:
-        pass
-    cmd = ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", "decodebin", "!", "videoconvert", "!",
-           "videoscale", "!", f"video/x-raw,width={int(width)}", "!", "videoconvert", "!", "jpegenc", "quality=80", "!",
-           "filesink", f"location={prev}"]
-    rc, _, _ = run(cmd, 15)
-    src, mime = (prev, "image/jpeg") if rc == 0 and os.path.isfile(prev) else (path, "image/png" if path.endswith(".png") else "image/jpeg")
-    try:
-        if os.path.getsize(src) > max_raw:
+        if os.path.getsize(path) > max_raw:
             return None
-        with open(src, "rb") as fh:
+        with open(path, "rb") as fh:
             return f"data:{mime};base64," + base64.b64encode(fh.read()).decode("ascii")
     except OSError:
         return None
+
+
+def preview_data_url(path: str, run: Run = default_run, max_raw: int = MAX_PREVIEW_RAW, width: int = 960,
+                     name: str = "preview.jpg") -> Optional[str]:
+    """Miniatura em JPEG (largura `width`) como data URL. Se o GStreamer não converter, manda o PNG original
+    (como o Decky Translator faz) em vez de ficar sem imagem."""
+    prev = os.path.join(os.path.dirname(path), name)
+    dec = ["pngdec"] if path.endswith(".png") else ["jpegdec"]
+    for decoder in (["decodebin"], dec):
+        try:
+            os.remove(prev)
+        except OSError:
+            pass
+        cmd = ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", *decoder, "!", "videoconvert", "!",
+               "videoscale", "!", f"video/x-raw,width={int(width)}", "!", "videoconvert", "!", "jpegenc", "quality=80", "!",
+               "filesink", f"location={prev}"]
+        rc, _, _ = run(cmd, 15)
+        if rc == 0 and os.path.isfile(prev) and os.path.getsize(prev) > 500:
+            url = _b64(prev, "image/jpeg", max_raw)
+            if url:
+                return url
+    return _b64(path, "image/png" if path.endswith(".png") else "image/jpeg", max_raw)
 
 
 def crop_pixels(crop: Any, size: Tuple[int, int]) -> Optional[Tuple[int, int, int, int]]:
@@ -250,9 +294,9 @@ def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = de
                 os.remove(out)
             except OSError:
                 pass
-            cmd = ["gst-launch-1.0", "-q", "pipewiresrc", tgt, "num-buffers=1", "!", "videoconvert", "!",
+            cmd = ["gst-launch-1.0", "-q", "-e", "pipewiresrc", tgt, "do-timestamp=true", "num-buffers=3", "!", "videoconvert", "!",
                    "videocrop", f"left={left}", f"top={top}", f"right={right}", f"bottom={bottom}", *scale,
-                   "!", "videoconvert", "!", "pngenc", "!", "filesink", f"location={out}"]
+                   "!", "videoconvert", "!", "pngenc", "snapshot=true", "!", "filesink", f"location={out}"]
             rc, _, err = run(cmd, CAPTURE_TIMEOUT)
             if rc == 0 and os.path.isfile(out) and os.path.getsize(out) > 200:
                 _TARGET["t"] = tgt

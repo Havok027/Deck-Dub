@@ -292,7 +292,9 @@ class Plugin:
             Plugin._screening = False
         Plugin._screen_res = res
         if res.get("ok"):
-            decky.logger.info(f"tela traduzida: {len(res.get('items', []))} itens em {res.get('ms')} ms")
+            decky.logger.info(f"tela traduzida: {len(res.get('items', []))} itens em {res.get('ms')} ms; captura {res.get('capture')}")
+            if not res.get("frame"):
+                decky.logger.warning("imagem da tela não pôde ser preparada (miniatura e PNG falharam); a página mostrará só o texto")
         else:
             decky.logger.warning(f"tradução da tela falhou: {res.get('error')} {res.get('detail', '')}")
         await decky.emit("screen_done", bool(res.get("ok")), len(res.get("items", [])), str(res.get("error", "")))

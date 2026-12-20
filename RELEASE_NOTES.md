@@ -1,7 +1,6 @@
-# 0.8.1
+# 0.8.2
 
-- **Atalho de botão com plano B:** se o Steam não entregar os botões ao plugin, grave um atalho alternativo em "Atalho de botão" (lido direto do aparelho, só quando há atalho gravado). Os dois passam pelo mesmo bloqueio de repetição (3 s).
-- **Ação do atalho à sua escolha:** traduzir a tela agora ou ligar/desligar a tradução automática.
-- **Tradução por cima do jogo (com a automática ligada):** Fase A desenha sobre as áreas marcadas; Fase B tenta uma camada do sistema que não captura toque e, se não subir, volta sozinha para a Fase A. Liga/desliga em "Tradução automática".
-- **MangoHud:** o plugin acha e lê o log do MangoHud sozinho (FPS, CPU, GPU), sem gastar tokens. Se não achar, mostra o comando de inicialização do jogo para gerar o log.
-- Economia mantida: leitura só quando há palavras, cache em disco, limite por minuto e pausa com bateria baixa. O overlay só usa texto já traduzido (nenhuma chamada extra).
+- **Captura da tela corrigida:** a foto agora pede 5 quadros ao PipeWire, grava um só (`snapshot`), fecha o GStreamer direito (`-e` + SIGINT no tempo esgotado) e confere o tamanho; se vier um quadro vazio ou pequeno demais, refaz até 3 vezes (método do Decky Translator).
+- **Imagem na página da tela traduzida:** se a miniatura JPEG falhar, tenta de novo com o decodificador explícito e, por último, envia o PNG original (limite de 12 MB). Antes, a falha deixava a tela cinza, sem imagem.
+- **Plano B sem imagem:** se mesmo assim não houver imagem, a página mostra a lista "original → tradução" em vez de ficar vazia.
+- **Diagnóstico no log:** cada tradução de tela registra bytes, método, tentativas e se a imagem foi preparada.

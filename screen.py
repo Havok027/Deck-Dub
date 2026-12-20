@@ -117,5 +117,8 @@ def translate_screen(d: ScreenDeps, now: Callable[[], float] = time.monotonic) -
         out.append(it)
     if not out and failed:
         return {"ok": False, "error": failed}
-    return {"ok": True, "w": cap.get("w", 0), "h": cap.get("h", 0), "frame": d.preview(frame), "items": out,
-            "skipped": skipped, "errors": errors, "failed": failed, "ms": int((now() - t0) * 1000)}
+    shown = d.preview(frame)
+    return {"ok": True, "w": cap.get("w", 0), "h": cap.get("h", 0), "frame": shown, "frame_error": "" if shown else "preview",
+            "capture": {"bytes": cap.get("bytes", 0), "method": cap.get("method", ""), "tries": cap.get("tries", 1),
+                        "weak": bool(cap.get("weak"))},
+            "items": out, "skipped": skipped, "errors": errors, "failed": failed, "ms": int((now() - t0) * 1000)}
