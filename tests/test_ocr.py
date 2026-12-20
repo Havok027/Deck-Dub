@@ -405,7 +405,10 @@ class ReadTest(unittest.TestCase):
     def test_detect_regions(self):
         m = self.mgr(stdout=(ocr.MARK + json.dumps({"ok": True, "rects": [[0.1, 0.8, 0.8, 0.1]]})).encode())
         self.assertEqual(m.detect_regions(self.img)["rects"], [[0.1, 0.8, 0.8, 0.1]])
-        self.assertEqual(m.calls[0][0][2:], ["detect", "--image", self.img])
+        self.assertEqual(m.calls[0][0][2:6], ["find", "--image", self.img, "--models"])
+        m2 = self.mgr(installed=("korean",), stdout=(ocr.MARK + json.dumps({"ok": True, "rects": []})).encode())
+        m2.detect_regions(self.img)
+        self.assertEqual(m2.calls[0][0][2:], ["detect", "--image", self.img])
         self.assertEqual(self.mgr(ready=False).detect_regions(self.img)["error"], "not_ready")
 
     def test_detect_language_needs_two_families(self):

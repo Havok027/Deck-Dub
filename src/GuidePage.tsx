@@ -2,6 +2,7 @@ import { addEventListener, removeEventListener } from "@decky/api";
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { captureNow, diagnoseCapture, getLastCapture, getRegions, ocrDetectRegions, ocrInstall, ocrRead, ocrStatus, saveRegions, translateText } from "./api";
+import { newFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -20,6 +21,7 @@ interface Check {
   text: string;
 }
 
+let seq = 0;
 const newRegion = (over: Partial<Region> = {}): Region => ({
   id: `r${Date.now().toString(36)}`, name: "", x: 0.1, y: 0.78, w: 0.8, h: 0.16,
   lang: "english", mode: "manual", interval: 2, enabled: true, ...over,
@@ -113,24 +115,37 @@ export default function GuidePage() {
   };
 
   const setMode = (mode: "manual" | "auto") => run(async () => {
-    await persist(regions.map((r, i) => (i === 0 ? { ...r, mode, interval: r.interval || 2 } : r)));
+    await persist(regions.map((r) => ({ ...r, mode, interval: r.interval || 2 })));
     setMsg(t("g_mode_saved"));
   });
 
-  const onDefaultArea = () => run(async () => { await persist([newRegion()]); });
+  const onDefaultArea = () => run(async () => {
+    if (regions.length >= 6) {
+      setMsg(t("rg_max"));
+      return;
+    }
+    await persist([...regions, newRegion({ id: `r${Date.now().toString(36)}${seq++}` })]);
+  });
 
-  const onSuggest = () => run(async () => {
+  // Acha todos os lugares com texto e marca como áreas (as que já existem ficam). O usuário ajusta depois.
+  const onFind = () => run(async () => {
     const res = await ocrDetectRegions();
     if (!res.ok) {
       setMsg(te(res.error));
       return;
     }
-    const q = (res.rects ?? [])[0];
-    if (!q) {
+    const rects = res.rects ?? [];
+    if (rects.length === 0) {
       setMsg(t("rg_found_none"));
       return;
     }
-    await persist([newRegion({ x: q[0], y: q[1], w: q[2], h: q[3] })]);
+    const fresh = newFinds(regions, rects, 6);
+    if (fresh.length === 0) {
+      setMsg(t("rg_found_dup"));
+      return;
+    }
+    await persist([...regions, ...fresh.map((q) => newRegion({ id: `r${Date.now().toString(36)}${seq++}`, x: q[0], y: q[1], w: q[2], h: q[3] }))]);
+    setMsg(t("rg_found", { n: fresh.length }));
   });
 
   const onTestAll = () => run(async () => {
@@ -231,7 +246,7 @@ export default function GuidePage() {
               <div className="px-hint" style={{ padding: 0 }}>{t("g_s3_hint")}</div>
               <div>{regions.length > 0 ? `✓ ${t("g_area_saved")}` : t("g_area_none")}</div>
               <Focusable className="px-btnrow" {...ROW}>
-                <GButton on disabled={busy || !ready || !photoOk} onClick={() => void onSuggest()}>{t("g_suggest")}</GButton>
+                <GButton on disabled={busy || !ready || !photoOk} onClick={() => void onFind()}>{t("g_suggest")}</GButton>
                 <GButton disabled={busy} onClick={() => void onDefaultArea()}>{t("g_default_area")}</GButton>
               </Focusable>
               {regions.length > 0 && (
