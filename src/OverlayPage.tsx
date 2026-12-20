@@ -8,7 +8,7 @@ import type { ScreenResult } from "./types";
 import { GButton } from "./ui";
 
 /** Maior tamanho de letra (px) em que o texto cabe na caixa (estimativa: letra ~0,55 da altura). */
-const fit = (text: string, w: number, h: number): number => {
+export const fit = (text: string, w: number, h: number): number => {
   for (let s = Math.min(34, Math.floor(h * 0.9)); s >= 9; s--) {
     const perLine = Math.max(1, Math.floor(w / (s * 0.58)));
     if (Math.ceil(text.length / perLine) * s * 1.2 <= h) return s;

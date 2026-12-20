@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import type { AutoStatus, ScreenResult, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
+import type { AutoStatus, InputCfg, MangoStatus, OverlayView, ScreenResult, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
 
 export const ping = callable<[], { ok: boolean; version: string }>("ping");
 export const getSettings = callable<[], Settings>("get_settings");
@@ -27,3 +27,10 @@ export const screenTranslate = callable<[key: string, name: string, delay: numbe
 export const getScreenResult = callable<[], ScreenResult>("get_screen_result");
 export const getShortcut = callable<[], { lo: string; hi: string }>("get_shortcut");
 export const setShortcut = callable<[lo: string, hi: string], { lo: string; hi: string }>("set_shortcut");
+export const getOverlay = callable<[], OverlayView>("get_overlay");
+export const setOverlay = callable<[enabled: boolean, helper: boolean], OverlayView>("set_overlay");
+export const mangoStatus = callable<[], MangoStatus>("mango_status");
+export const getInputCfg = callable<[], InputCfg>("get_input_cfg");
+export const setInputAction = callable<[action: string], InputCfg>("set_input_action");
+export const evdevRecord = callable<[], { ok: boolean; codes?: number[]; error?: string }>("evdev_record");
+export const evdevClear = callable<[], { ok: boolean }>("evdev_clear");

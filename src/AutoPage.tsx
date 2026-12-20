@@ -1,10 +1,10 @@
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
-import { autoStart, autoStatus, autoStop, getRegions, translateRegionNow } from "./api";
+import { autoStart, autoStatus, autoStop, getOverlay, getRegions, mangoStatus, setOverlay, translateRegionNow } from "./api";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
-import type { AutoStatus, OnceResult, Region } from "./types";
+import type { AutoStatus, MangoStatus, OnceResult, OverlayView, Region } from "./types";
 import { GButton } from "./ui";
 
 const ROW = { "flow-children": "horizontal" } as any;
@@ -20,11 +20,18 @@ export default function AutoPage() {
   const [msg, setMsg] = useState("");
   const [manual, setManual] = useState<Record<string, OnceResult>>({});
 
+  const [ovl, setOvl] = useState<OverlayView | null>(null);
+  const [mg, setMg] = useState<MangoStatus | null>(null);
+  const checkMango = () => mangoStatus().then(setMg).catch(() => undefined);
+  const toggleOvl = (enabled: boolean, helper: boolean) => setOverlay(enabled, helper).then(setOvl).catch(() => undefined);
+
   const refresh = () => autoStatus().then(setSt).catch(() => undefined);
 
   useEffect(() => {
     void refresh();
     getRegions(key).then((p) => setRegions(p.regions)).catch(() => undefined);
+    getOverlay().then(setOvl).catch(() => undefined);
+    void checkMango();
     const id = setInterval(() => void refresh(), 1500);
     return () => clearInterval(id);
   }, []);
@@ -109,6 +116,34 @@ export default function AutoPage() {
             </div>
           );
         })}
+        <div className="px-label" style={{ marginTop: 14 }}>{t("ovl_sec")}</div>
+        <Focusable className="px-btnrow" {...ROW}>
+          <GButton on={!!ovl?.enabled} onClick={() => void toggleOvl(!ovl?.enabled, ovl?.helper !== false)}>{t("ovl_enable")}</GButton>
+          <GButton on={!!ovl?.helper} disabled={!ovl?.enabled} onClick={() => void toggleOvl(true, !ovl?.helper)}>{t("ovl_helper")}</GButton>
+        </Focusable>
+        <div>{t(`ovl_phase_${ovl?.phase ?? "off"}`)}</div>
+        {ovl?.enabled && ovl.helper && ovl.phase === "A" && ovl.helper_error ? <div>{t("ovl_fallback", { e: ovl.helper_error })}</div> : null}
+        <div className="px-hint" style={{ padding: 0 }}>{t("ovl_hint")}</div>
+        <div className="px-label" style={{ marginTop: 14 }}>{t("mg_sec")}</div>
+        {mg?.found ? (
+          <>
+            <div>{t("mg_found", { file: mg.file ?? "", s: mg.age ?? 0 })}</div>
+            {mg.stats && Object.keys(mg.stats).length > 0 && (
+              <div>{t("mg_stats", { fps: mg.stats.fps ?? "–", cpu: mg.stats.cpu_load ?? "–", gpu: mg.stats.gpu_load ?? "–" })}</div>
+            )}
+          </>
+        ) : (
+          mg && (
+            <>
+              <div className="px-hint" style={{ padding: 0 }}>{t("mg_none")}</div>
+              <div style={{ fontFamily: "monospace", fontSize: 12, wordBreak: "break-all" }}>{mg.command}</div>
+              <div className="px-hint" style={{ padding: 0 }}>{t("mg_dir")}</div>
+            </>
+          )
+        )}
+        <Focusable className="px-btnrow" {...ROW}>
+          <GButton onClick={() => void checkMango()}>{t("mg_check")}</GButton>
+        </Focusable>
         <div className="px-hint" style={{ padding: 0, marginTop: 10 }}>{t("auto_hint")}</div>
       </div>
       <Signature />

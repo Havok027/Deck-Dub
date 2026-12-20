@@ -5,14 +5,16 @@ import CapturePage from "./CapturePage";
 import AutoPage from "./AutoPage";
 import GuidePage from "./GuidePage";
 import MainPage from "./MainPage";
+import OverlayLayer from "./OverlayLayer";
 import OverlayPage from "./OverlayPage";
 import RegionsPage from "./RegionsPage";
 import ShortcutPage from "./ShortcutPage";
 import QamPanel from "./QamPanel";
-import { getShortcut } from "./api";
+import { runAction, setAction } from "./actions";
+import { getInputCfg, getShortcut } from "./api";
 import { t } from "./i18n";
-import { startScreen, toastError, toastReady, toastStarted } from "./screen";
-import { setCombo, startInput, stopInput } from "./shortcut";
+import { toastReady, toastError } from "./screen";
+import { fire, setCombo, startInput, stopInput } from "./shortcut";
 import { ROUTE, ROUTE_AUTO, ROUTE_CAPTURE, ROUTE_GUIDE, ROUTE_OVERLAY, ROUTE_REGIONS, ROUTE_SHORTCUT } from "./types";
 
 export default definePlugin(() => {
@@ -45,10 +47,14 @@ export default definePlugin(() => {
 
   // Atalho de botão (opcional; só funciona se o Steam entregar os botões ao plugin).
   getShortcut().then((s) => setCombo(s.lo, s.hi)).catch(() => undefined);
-  startInput(() => {
-    toastStarted();
-    void startScreen(0).then((e) => { if (e) toastError(e); });
-  });
+  getInputCfg().then((c) => setAction(c.action)).catch(() => undefined);
+  startInput(() => void runAction());
+  // Plano B: o backend lê o /dev/input e avisa; passa pelo mesmo debounce do atalho do Steam.
+  const onKey = () => { fire(); };
+  addEventListener("shortcut_fired", onKey);
+
+  // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
+  routerHook.addGlobalComponent("DeckDubOverlay", () => <OverlayLayer />);
 
   return {
     name: "Deck-Dub",
@@ -58,6 +64,8 @@ export default definePlugin(() => {
     onDismount() {
       removeEventListener("capture_done", onCapture);
       removeEventListener("screen_done", onScreen);
+      removeEventListener("shortcut_fired", onKey);
+      routerHook.removeGlobalComponent("DeckDubOverlay");
       stopInput();
       routerHook.removeRoute(ROUTE_OVERLAY);
       routerHook.removeRoute(ROUTE_SHORTCUT);

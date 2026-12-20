@@ -188,3 +188,28 @@ export interface ScreenResult {
   skipped?: number;
   ms?: number;
 }
+
+export interface OverlayView {
+  phase: "off" | "A" | "B";
+  auto: boolean;
+  enabled: boolean;
+  helper: boolean;
+  helper_error: string;
+  items: { id: string; rect: number[]; text: string }[];
+}
+
+export interface InputCfg {
+  action: "screen" | "auto";
+  codes: number[];
+  active?: boolean;
+  error?: string;
+}
+
+export interface MangoStatus {
+  found: boolean;
+  file?: string;
+  age?: number;
+  stats?: Record<string, number>;
+  command: string;
+  dir: string;
+}

@@ -45,6 +45,19 @@ export const watch = (cb: (m: Mask, fired: boolean) => void): (() => void) => {
   return () => watchers.delete(cb);
 };
 
+/** Único ponto de disparo (Steam e /dev/input): debounce de 3 s, nunca derruba o plugin. */
+export const fire = (): boolean => {
+  const now = Date.now();
+  if (now - lastFire <= 3000) return false;
+  lastFire = now;
+  try {
+    trigger?.();
+  } catch {
+    /* o atalho nunca derruba o plugin */
+  }
+  return true;
+};
+
 const handle = (changes: any): void => {
   const list: any[] = Array.isArray(changes) ? changes : [changes];
   for (const c of list) {
@@ -54,16 +67,7 @@ const handle = (changes: any): void => {
     let fired = false;
     if (match && !held) {
       held = true;
-      const now = Date.now();
-      if (now - lastFire > 3000) {
-        lastFire = now;
-        fired = true;
-        try {
-          trigger?.();
-        } catch {
-          /* o atalho nunca derruba o plugin */
-        }
-      }
+      fired = fire();
     } else if (!match) {
       held = false;
     }
