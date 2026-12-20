@@ -1,6 +1,5 @@
-# 0.7.2
+# 0.7.3
 
-- "Achar textos" agrupa melhor: botões de menu alinhados e empilhados (PLAY, OPTIONS, EXTRAS, QUIT) viram uma área só, e letras de tamanho muito diferente (logo do jogo x botão) ficam em áreas separadas.
-- Novo botão **Unir áreas** no editor: toque nele e depois no número da outra área para juntar as duas numa caixa só (vale a configuração da área atual).
-- Novo botão **Unir todas**: junta todas as áreas numa só.
-- As alterações da união só valem depois de **Salvar**.
+- "Achar textos na tela" agora funciona igual no guia e no editor: **substitui** as áreas anteriores pelas achadas e já salva. Acabou a duplicação ao repetir a busca.
+- As áreas novas herdam o idioma, o modo e o intervalo da primeira área que existia.
+- Aviso na tela quando as áreas anteriores foram substituídas.
