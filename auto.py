@@ -29,21 +29,23 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 WORD_RE = re.compile(r"[^\W\d_]{2,}")  # pelo menos uma palavra de 2 letras (qualquer alfabeto)
-MIN_SCORE = 0.6
+MIN_SCORE = 0.5  # 0.8.9.1: alinhado ao text_score do RapidOCR; 0,6 descartava linha legível do diário
 SAME_RATIO = 0.95
 # 7 boxes numa cena (caso relatado) precisam caber com folga; o cache evita repetir gasto.
 MAX_TR_PER_MIN = 30
 RETRY_S = 15.0
 REGION_REFRESH_S = 5.0
-MAX_BOXES = 12  # boxes traduzidas por região; acima disso é ruído de OCR, não legenda
+MAX_BOXES = 20  # 0.8.9.1: tela densa (diário) passa de 12 boxes; cache + limite/min seguram o custo
 TERMINAL = re.compile(r"[.!?…][\"'”’)]?$")
 FORCE_REREAD_S = 20.0  # sem boxes, re-lê de tempos em tempos (a 1ª leitura pode ter pegado a tela errada)
 MAX_CHANGING_S = 8.0  # cena animada nunca estabiliza: depois disso lê mesmo assim
 
 # 0.8.6 — modos do painel: "manual" usa as regiões fixas salvas (legendas fixas,
 # intervalo de cada região); "auto" adapta as boxes a cada tela com o tempo de
-# captura escolhido pelo usuário e, sem nenhuma região marcada, lê a tela inteira
-# (o gating por mudança + cache + limite/min seguram o consumo/tokens).
+# captura escolhido pelo usuário. 0.8.9.1: o Automático lê SEMPRE a tela
+# inteira — antes, com regiões salvas do Manual, ficava preso a elas quando a
+# tela mudava (diário de missões sem nenhuma box). Gating por mudança + cache
+# + limite/min seguram o consumo/tokens.
 FULL_REGION: Dict[str, Any] = {"id": "auto-full", "name": "Tela inteira", "x": 0.0, "y": 0.0,
                                "w": 1.0, "h": 1.0, "lang": "english", "mode": "auto",
                                "interval": 1.5, "enabled": True}
@@ -155,6 +157,11 @@ def _same_block(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     vgap = bottom["rect"][1] - top["rect"][3]
     wmin = min(ax1 - ax0, bx1 - bx0)
     if 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not TERMINAL.search(top["text"]):
+        return True
+    # Parágrafo de diário (0.8.9.1): linhas bem juntas (folga <= 0,45x a altura)
+    # e alinhadas à esquerda são o mesmo bloco mesmo com ponto final no meio.
+    # Legendas distintas têm folga maior (0,5x+) e continuam separadas.
+    if 0 <= vgap <= 0.45 * hmin and abs(ax0 - bx0) <= 1.2 * hmax and hov > 0:
         return True
     return False
 
@@ -334,8 +341,24 @@ class AutoRunner:
         self._force_all = False
         self._force_done: set = set()
         self.suspended = False  # UI do plugin aberta (QAM/configuração): não captura nem lê
+        self.transition = ""  # "" | "starting" | "stopping" (0.8.9.1: Ligando…/Desligando…)
+        self._transition_lock = threading.Lock()
 
     # ------------------------------------------------------------ controle
+    def begin_transition(self, name: str) -> bool:
+        """Uma transição por vez (0.8.9.1): pedido repetido durante Ligando…/
+        Desligando… é ignorado, não enfileirado — apertar 3x não alterna o estado."""
+        with self._transition_lock:
+            if self.transition:
+                return False
+            self.transition = name
+            return True
+
+    def end_transition(self, name: str = "") -> None:
+        with self._transition_lock:
+            if not name or self.transition == name:
+                self.transition = ""
+
     @property
     def running(self) -> bool:
         return bool(self._thread and self._thread.is_alive())
@@ -417,13 +440,13 @@ class AutoRunner:
     def _auto_regions(self) -> List[Dict[str, Any]]:
         if self.now() - self._regs_at >= REGION_REFRESH_S:
             mode, capture, lang = self.panel_settings()
-            regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
             if mode == "auto":
-                # Automático: tempo de captura e idioma do jogo do painel valem
-                # para todas as regiões; sem região marcada, a tela inteira vira a
-                # área de leitura e as boxes se adaptam a cada tela.
-                regs = [{**r, "interval": capture, "lang": lang} for r in regs] or \
-                    [{**FULL_REGION, "interval": capture, "lang": lang}]
+                # Automático (0.8.9.1): sempre a tela inteira, adaptando as
+                # boxes a cada tela; regiões salvas são só do Manual. Tempo de
+                # captura e idioma vêm do painel.
+                regs = [{**FULL_REGION, "interval": capture, "lang": lang}]
+            else:
+                regs = [r for r in self.d.regions(self.key) if r.get("enabled")]
             # Manual: regiões fixas salvas, cada uma com seu intervalo e idioma
             # (o idioma do painel só entra nas regiões novas, criadas no guia/editor).
             self._regs = regs
@@ -685,7 +708,8 @@ class AutoRunner:
                          "last_ms": st["last_ms"]})
         batt = self.d.battery()
         mode, capture, lang = self.panel_settings()
-        return {"running": self.running, "paused": self.paused, "key": self.key, "error": self.error,
+        return {"running": self.running, "transition": self.transition, "paused": self.paused,
+                "key": self.key, "error": self.error,
                 "mode": mode, "capture_time": capture, "ocr_language": lang, "suspended": self.suspended,
                 "totals": dict(self.tot), "regions": regs, "cache": len(self.cache),
                 "uptime": int(now - self.started_at) if self.running else 0,

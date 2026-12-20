@@ -1,3 +1,17 @@
+# 0.8.9.1
+
+Sub-release a partir do teste real da 0.8.9 no Legion Go S. Atalho gravável continua fora (pedido do Mauro: não ajustar por hora) e o medidor de consumo saiu do escopo.
+
+**Teste da 0.8.9:** pegou — boxes de volta. Dois problemas restantes: o botão ligar funcionava, mas era preciso apertar 3x ou aguardar (sem retorno visual da transição); e em outro jogo, numa tela de diário de missões com muito texto pequeno bege sobre marrom e parágrafo longo, o Automático não identificou nenhum texto.
+
+**Diagnóstico do diário:** o Automático só lia a tela inteira sem regiões salvas — com regiões do Manual, ficava preso a elas quando a tela mudava. A foto larga era reduzida para 1280 px antes do OCR e não havia segunda passada, então o texto pequeno sumia no detector. O filtro final (0,6) era mais duro que o motor (0,5) e o teto de 12 boxes cortava tela densa.
+
+**Mudanças:**
+- **LIGANDO…/DESLIGANDO…:** pill âmbar imediata ao apertar, botão desabilitado durante a transição e só muda para LIGADO/DESLIGADO quando o backend confirma pelo status; erro ou timeout (15 s) volta ao estado real com mensagem. No backend, uma transição por vez (`starting`/`stopping` no status): pedido repetido é ignorado, não enfileirado — apertar de novo não alterna o estado. Sair do jogo durante o Ligando… não se perde: desliga ao concluir. Anti-congelamento mantido.
+- **Automático sempre tela inteira:** regiões salvas valem só no Manual; no Automático as boxes se adaptam a cada tela, com gating por mudança, cache, limite/min e tempo de captura do usuário segurando o consumo.
+- **2ª passada em quadrantes:** a foto da tela inteira não é mais reduzida a 1280 px. Se a primeira leitura achar zero ou pouquíssimas linhas boas, o OCR relê 4 quadrantes sobrepostos na resolução original, deduplica as linhas repetidas nas bordas e devolve as coordenadas na tela. Limiar de linha alinhado ao motor (0,5), parágrafo longo agrupado em box própria e teto de 20 boxes por leitura (cache + limite/min seguram o custo).
+- **Não testado no aparelho:** o estado intermediário, a tela do diário com boxes e o custo da 2ª passada precisam do teste no Legion Go S. A versão vai como `0.8.9.1` no package.json (string; não é semver de 3 partes — se o Decky estranhar, o painel mostra a versão pelo ping).
+
 # 0.8.9
 
 Correção a partir do teste real da 0.8.8 no Legion Go S, mais o pedido do Mauro de desativar ao sair do jogo.

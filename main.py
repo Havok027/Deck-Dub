@@ -50,6 +50,7 @@ class Plugin:
     _screen_res: Dict[str, Any] = {}
     _ovl: Any = None
     _inp: Any = None
+    _exit_pending = ""  # jogo saiu durante o Ligando…: desliga ao concluir (0.8.9.1)
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -187,7 +188,13 @@ class Plugin:
             Plugin._screen = (int(full.get("w", 0)), int(full.get("h", 0)))
             if crop is None or not Plugin._screen[0]:
                 return {"ok": True, "file": full["file"], "crop": crop, "rect_space": "screen"}
-        res = capture_region(d, crop, Plugin._screen)
+        # Tela inteira (Automático) sem reduzir: a 2ª passada em quadrantes
+        # precisa do detalhe original do texto pequeno (0.8.9.1).
+        try:
+            full = bool(crop) and float(crop[2]) >= 0.95 and float(crop[3]) >= 0.95
+        except (TypeError, ValueError, IndexError):
+            full = False
+        res = capture_region(d, crop, Plugin._screen, max_w=None if full else 1280)
         if res.get("ok"):
             return res
         full = capture_frame(d)
@@ -256,56 +263,80 @@ class Plugin:
         return Plugin._auto
 
     async def auto_start(self, key: str = "default", name: str = "") -> Dict[str, Any]:
-        if self._ocr_mgr().status()["state"] != "ready":
-            return {"ok": False, "error": "not_ready"}
-        regs = [r for r in self._regions().get(key)["regions"] if r["enabled"]]
-        mode, _capture, lang = clean_panel_settings(self._load())
-        if mode == "auto":
-            fam = next((f for f in self._ocr_mgr().status()["families"] if f["id"] == lang), None)
-            if fam is not None and not fam["installed"]:
-                # Idioma escolhido sem modelo baixado: erro claro no painel, sem
-                # ligar um ciclo que só falharia (o download é pelo seletor).
-                return {"ok": False, "error": "lang_missing"}
-        if mode == "manual" and not regs:
-            # Manual = regiões fixas: sem área marcada não há o que ler.
-            return {"ok": False, "error": "no_auto_regions"}
-        if not regs:
-            regs = [dict(FULL_REGION)]  # automático sem áreas: lê a tela inteira
-        Plugin._loop = asyncio.get_running_loop()
-        Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
-        started = self._auto_runner().start(str(key))
-        # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
-        Plugin._auto.set_suspended(self._overlay().hidden or Plugin._capture_suspend)
-        if started or not self._overlay().auto or self._overlay().phase == "off":
-            # Também religa a exibição se o ciclo já rodava mas o overlay caiu
-            # (na 0.8.8 um AttributeError aqui derrubava o ligar e nenhuma box
-            # aparecia; agora a falha é registrada e o botão não quebra).
-            try:
-                self._overlay().on_auto_start(regs)  # helper em 2º plano: não espera (0.8.8)
-            except Exception as e:  # noqa: BLE001
-                decky.logger.error(f"overlay não ligou: {e!r}")
-            ovl = self._overlay()
-            decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
-            if ovl.phase == "A":
-                decky.logger.warning(
-                    "overlay na Fase A: a tradução só aparece com o QAM/menu aberto; "
-                    f"tentando a Fase B de novo em seguida (erro do helper: {ovl.helper.error or '?'})")
-        decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
-        return {"ok": True, "started": started}
+        runner = self._auto_runner()
+        if not runner.begin_transition("starting"):
+            # Já ligando/desligando: ignora (não enfileira) — apertar de novo
+            # não alterna o estado (0.8.9.1).
+            return {"ok": True, "started": False, "ignored": True, "transition": getattr(runner, "transition", "")}
+        runner.key = str(key)  # já vale p/ saída do jogo durante o Ligando…
+        try:
+            if self._ocr_mgr().status()["state"] != "ready":
+                return {"ok": False, "error": "not_ready"}
+            regs = [r for r in self._regions().get(key)["regions"] if r["enabled"]]
+            mode, _capture, lang = clean_panel_settings(self._load())
+            if mode == "auto":
+                fam = next((f for f in self._ocr_mgr().status()["families"] if f["id"] == lang), None)
+                if fam is not None and not fam["installed"]:
+                    # Idioma escolhido sem modelo baixado: erro claro no painel, sem
+                    # ligar um ciclo que só falharia (o download é pelo seletor).
+                    return {"ok": False, "error": "lang_missing"}
+            if mode == "manual" and not regs:
+                # Manual = regiões fixas: sem área marcada não há o que ler.
+                return {"ok": False, "error": "no_auto_regions"}
+            if mode == "auto":
+                regs = [dict(FULL_REGION)]  # Automático sempre tela inteira (0.8.9.1)
+            Plugin._loop = asyncio.get_running_loop()
+            Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
+            started = self._auto_runner().start(str(key))
+            # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
+            Plugin._auto.set_suspended(self._overlay().hidden or Plugin._capture_suspend)
+            if started or not self._overlay().auto or self._overlay().phase == "off":
+                # Também religa a exibição se o ciclo já rodava mas o overlay caiu
+                # (na 0.8.8 um AttributeError aqui derrubava o ligar e nenhuma box
+                # aparecia; agora a falha é registrada e o botão não quebra).
+                try:
+                    self._overlay().on_auto_start(regs)  # helper em 2º plano: não espera (0.8.8)
+                except Exception as e:  # noqa: BLE001
+                    decky.logger.error(f"overlay não ligou: {e!r}")
+                ovl = self._overlay()
+                decky.logger.info(f"overlay fase {ovl.phase} {ovl.helper.error}".strip())
+                if ovl.phase == "A":
+                    decky.logger.warning(
+                        "overlay na Fase A: a tradução só aparece com o QAM/menu aberto; "
+                        f"tentando a Fase B de novo em seguida (erro do helper: {ovl.helper.error or '?'})")
+            decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
+            result = {"ok": True, "started": started}
+
+        finally:
+            runner.end_transition("starting")
+        if Plugin._exit_pending and Plugin._auto is not None and Plugin._auto.running \
+                and Plugin._auto.key in (Plugin._exit_pending, "default"):
+            app, Plugin._exit_pending = Plugin._exit_pending, ""
+            await self._stop_auto(f"saiu do jogo {app} durante o ligar")
+        return result
 
     async def _stop_auto(self, reason: str) -> bool:
-        if Plugin._auto is None or not Plugin._auto.running:
+        runner = Plugin._auto
+        if runner is None or not runner.running:
             if Plugin._ovl is not None and Plugin._ovl.auto:
                 Plugin._ovl.on_auto_stop()  # limpa boxes/helper mesmo sem ciclo
             return False
-        await asyncio.to_thread(Plugin._auto.stop)  # join curto (1,2 s) mesmo com ciclo preso
-        self._overlay().on_auto_stop()  # limpa boxes, helper e composição
+        if not runner.begin_transition("stopping"):
+            return False  # já em transição: ignora, não enfileira (0.8.9.1)
+        try:
+            await asyncio.to_thread(runner.stop)  # join curto (1,2 s) mesmo com ciclo preso
+            self._overlay().on_auto_stop()  # limpa boxes, helper e composição
+        finally:
+            runner.end_transition("stopping")
         decky.logger.info(f"tradução automática desligada ({reason})")
         return True
 
     async def auto_stop(self) -> Dict[str, Any]:
-        await self._stop_auto("botão/atalho")
-        return {"ok": True}
+        runner = Plugin._auto
+        if runner is not None and getattr(runner, "transition", ""):
+            return {"ok": True, "ignored": True, "transition": getattr(runner, "transition", "")}
+        stopped = await self._stop_auto("botão/atalho")
+        return {"ok": True, "stopped": stopped}
 
     async def game_exited(self, appid: str = "") -> Dict[str, Any]:
         """O jogo saiu/trocou (front avisa): desativa o tradutor (0.8.9).
@@ -315,6 +346,10 @@ class Plugin:
         jogo (chave "default"), sair de qualquer jogo desativa. Fechar o QAM,
         suspender ou trocar de aba não passa por aqui."""
         app = str(appid or "")
+        if Plugin._auto is not None and getattr(Plugin._auto, "transition", "") == "starting" and app \
+                and Plugin._auto.key in (app, "default"):
+            Plugin._exit_pending = app  # desliga assim que o ligar concluir
+            return {"ok": True, "stopped": False, "pending": True}
         if Plugin._auto is None or not Plugin._auto.running or not app:
             return {"ok": True, "stopped": False}
         if Plugin._auto.key not in (app, "default"):

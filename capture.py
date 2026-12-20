@@ -323,9 +323,12 @@ _TARGET: Dict[str, str] = {}
 
 
 def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = default_run,
-                   which: Callable[[str], Optional[str]] = shutil.which) -> Dict[str, Any]:
+                   which: Callable[[str], Optional[str]] = shutil.which,
+                   max_w: Optional[int] = MAX_CROP_W) -> Dict[str, Any]:
     """Fotografa só um retângulo da tela (já recortado e, se largo, reduzido). Mais leve que a foto inteira.
-    Lembra o alvo do PipeWire que funcionou para não consultar o pw-dump a cada vez."""
+    Lembra o alvo do PipeWire que funcionou para não consultar o pw-dump a cada vez.
+    `max_w=None` não reduz (0.8.9.1: tela inteira do Automático vai na maior
+    resolução para a 2ª passada em quadrantes não ampliar imagem já reduzida)."""
     t0 = time.monotonic()
 
     def fail(code: str, detail: str = "") -> Dict[str, Any]:
@@ -340,8 +343,8 @@ def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = de
     left, top, right, bottom = px
     cw = size[0] - left - right
     scale: List[str] = []
-    if cw > MAX_CROP_W:
-        scale = ["!", "videoscale", "!", f"video/x-raw,width={MAX_CROP_W}"]
+    if max_w and cw > max_w:
+        scale = ["!", "videoscale", "!", f"video/x-raw,width={int(max_w)}"]
     out = os.path.join(out_dir, "region.png")
 
     def targets_now() -> List[str]:
@@ -373,7 +376,8 @@ def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = de
             rc, _, err = run(cmd, min(CAPTURE_TIMEOUT, max(0.5, deadline - time.monotonic())))
             if rc == 0 and os.path.isfile(out) and os.path.getsize(out) > 200:
                 _TARGET["t"] = tgt
-                return {"ok": True, "file": out, "bytes": os.path.getsize(out), "rect_space": "crop",
+                w, h = image_size(out)
+                return {"ok": True, "file": out, "w": w, "h": h, "bytes": os.path.getsize(out), "rect_space": "crop",
                         "ms": int((time.monotonic() - t0) * 1000)}
             last = f"{tgt}: {err.strip() or 'rc ' + str(rc)}"
         _TARGET.clear()

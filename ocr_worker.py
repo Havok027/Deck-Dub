@@ -312,6 +312,56 @@ def thumb_diff(a, b):
         return 255.0
     return float(np.abs(a - b).mean())
 
+# ---------------------------------------------------------------- 2ª passada em quadrantes (0.8.9.1)
+QUADRANT_OVERLAP = 0.12  # sobreposição entre quadrantes: linha na borda aparece inteira num deles
+FEW_LINES = 2  # 1ª leitura com até isto de linhas boas dispara a 2ª passada
+
+
+def quadrant_boxes(W, H, overlap=QUADRANT_OVERLAP):
+    """4 quadrantes sobrepostos (x0, y0, x1, y1) em pixels."""
+    mx, my = int(W * (0.5 + overlap / 2)), int(H * (0.5 + overlap / 2))
+    nx, ny = W - mx, H - my
+    return [(0, 0, mx, my), (nx, 0, W, my), (0, ny, mx, H), (nx, ny, W, H)]
+
+
+def _norm_txt(t):
+    return " ".join(str(t).casefold().split())
+
+
+def _iou(a, b):
+    ax0, ay0, ax1, ay1 = a
+    bx0, by0, bx1, by1 = b
+    ix, iy = max(0.0, min(ax1, bx1) - max(ax0, bx0)), max(0.0, min(ay1, by1) - max(ay0, by0))
+    inter = ix * iy
+    union = (ax1 - ax0) * (ay1 - ay0) + (bx1 - bx0) * (by1 - by0) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def dedupe_lines(lines):
+    """Remove duplicatas da sobreposição dos quadrantes (mesmo texto, caixa
+    praticamente no mesmo lugar), ficando a de maior score."""
+    out = []
+    for ln in sorted(lines or [], key=lambda x: -float(x.get("score", 0))):
+        r = ln.get("rect") or []
+        dup = False
+        for kept in out:
+            kr = kept.get("rect") or []
+            if len(r) == 4 and len(kr) == 4 and _norm_txt(ln.get("text")) == _norm_txt(kept.get("text")) \
+                    and _iou(r, kr) >= 0.35:
+                dup = True
+                break
+        if not dup:
+            out.append(ln)
+    out.sort(key=lambda ln: (int((ln.get("rect") or [0, 0])[1] * 50), (ln.get("rect") or [0])[0]))
+    return out
+
+
+def good_count(lines, min_score=0.5):
+    import re
+    return sum(1 for ln in lines or []
+               if float(ln.get("score", 0)) >= min_score and re.search(r"[^\W\d_]{2,}", str(ln.get("text", "")))
+               and len(ln.get("rect") or []) == 4)
+
 
 class Server:
     """Mantém o modelo carregado entre leituras e lembra a última miniatura de cada área."""
@@ -344,17 +394,59 @@ class Server:
     def ocr(self, path, crop, models, lang):
         t0 = time.time()
         tmp, size, off = prepare(path, crop)
+        passes = 1
         try:
             engine = self.engine_for(models, lang)
             loaded = time.time()
             lines = to_rects(parse(recognize(engine, tmp)), off, size)
+            # 2ª passada em quadrantes (0.8.9.1): tela larga/densa com texto
+            # pequeno (diário) some quando a tela inteira é reduzida para o
+            # detector. Se a 1ª leitura achou zero/pouquíssimas linhas boas,
+            # relê 4 quadrantes sobrepostos na resolução original da foto
+            # (sem ampliar imagem já reduzida) e deduplica as bordas.
+            area = 1.0
+            if crop:
+                try:
+                    area = float(crop[2]) * float(crop[3])
+                except (TypeError, ValueError, IndexError):
+                    area = 1.0
+            if area >= 0.5 and size[0] >= 800 and good_count(lines) <= FEW_LINES:
+                extra = self._quadrant_lines(engine, path, crop, size)
+                if extra:
+                    passes = 2
+                    lines = dedupe_lines(lines + extra)
         finally:
             try:
                 os.remove(tmp)
             except OSError:
                 pass
         self.last_ocr = self.now()
-        return {"lines": lines, "ms": int((time.time() - loaded) * 1000), "load_ms": int((loaded - t0) * 1000)}
+        return {"lines": lines, "passes": passes,
+                "ms": int((time.time() - loaded) * 1000), "load_ms": int((loaded - t0) * 1000)}
+
+    def _quadrant_lines(self, engine, path, crop, size):
+        from PIL import Image
+        img = Image.open(path).convert("RGB")
+        W, H = img.size
+        base = crop_box(W, H, crop) if crop else (0, 0, W, H)
+        sub = img.crop(base)
+        out = []
+        for i, (x0, y0, x1, y1) in enumerate(quadrant_boxes(sub.width, sub.height)):
+            tmp = os.path.join(tempfile.gettempdir(), f"deckdub_ocr_{os.getpid()}_q{i}.png")
+            try:
+                sub.crop((x0, y0, x1, y1)).save(tmp)
+                lines = parse(recognize(engine, tmp))
+                for ln in lines:
+                    ln["pass"] = 2
+                out += to_rects(lines, (base[0] + x0, base[1] + y0), size)
+            except Exception:  # noqa: BLE001 - quadrante que falha não derruba a leitura
+                continue
+            finally:
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+        return out
 
     def scan(self, req):
         """Só lê quando a área mudou e depois ficou parada (texto terminou de aparecer)."""

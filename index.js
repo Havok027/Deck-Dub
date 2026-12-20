@@ -308,7 +308,7 @@ const PT = {
     auto_boxes: "{n} box(es)",
     ovl_phase_a_warn: "Atenção: o Steam não expôs a composição e a camada do sistema falhou ({e}); assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando de novo.",
     warn_fullscreen_disabled: "Região de tela cheia desativada: use Achar textos para criar boxes rentes às escritas.",
-    qam_shortcut: "Atalho", qam_active: "Tradutor Ativo", qam_on: "LIGADO", qam_off: "DESLIGADO",
+    qam_shortcut: "Atalho", qam_active: "Tradutor Ativo", qam_on: "LIGADO", qam_off: "DESLIGADO", qam_starting: "LIGANDO…", qam_stopping: "DESLIGANDO…", qam_wait: "Aguarde concluir…",
     qam_press_off: "Pressione para desligar", qam_press_on: "Pressione para ligar",
     mode_sec: "Modo de tradução", mode_manual: "Manual", mode_manual_sub: "(Legendas fixas)",
     mode_auto: "Automático", mode_auto_sub: "(Legendas ao vivo)", mode_auto_card: "Modo Automático",
@@ -511,7 +511,7 @@ const EN = {
     auto_boxes: "{n} box(es)",
     ovl_phase_a_warn: "Warning: Steam did not expose composition and the system layer failed ({e}); like this the translation only appears with the quick menu (QAM) open. Retrying.",
     warn_fullscreen_disabled: "Full-screen region disabled: use Find text to create boxes tight around the writing.",
-    qam_shortcut: "Shortcut", qam_active: "Translator Active", qam_on: "ON", qam_off: "OFF",
+    qam_shortcut: "Shortcut", qam_active: "Translator Active", qam_on: "ON", qam_off: "OFF", qam_starting: "STARTING…", qam_stopping: "STOPPING…", qam_wait: "Please wait…",
     qam_press_off: "Press to turn off", qam_press_on: "Press to turn on",
     mode_sec: "Translation mode", mode_manual: "Manual", mode_manual_sub: "(Fixed subtitles)",
     mode_auto: "Automatic", mode_auto_sub: "(Live subtitles)", mode_auto_card: "Automatic Mode",
@@ -714,7 +714,7 @@ const ES = {
     auto_boxes: "{n} caja(s)",
     ovl_phase_a_warn: "Atención: Steam no expuso la composición y la capa del sistema falló ({e}); así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando.",
     warn_fullscreen_disabled: "Región de pantalla completa desactivada: usa Buscar textos para crear cajas ajustadas a la escritura.",
-    qam_shortcut: "Atajo", qam_active: "Traductor Activo", qam_on: "ACTIVADO", qam_off: "DESACTIVADO",
+    qam_shortcut: "Atajo", qam_active: "Traductor Activo", qam_on: "ACTIVADO", qam_off: "DESACTIVADO", qam_starting: "ACTIVANDO…", qam_stopping: "DESACTIVANDO…", qam_wait: "Espera a que termine…",
     qam_press_off: "Pulsa para desactivar", qam_press_on: "Pulsa para activar",
     mode_sec: "Modo de traducción", mode_manual: "Manual", mode_manual_sub: "(Subtítulos fijos)",
     mode_auto: "Automático", mode_auto_sub: "(Subtítulos en vivo)", mode_auto_card: "Modo Automático",
@@ -851,6 +851,7 @@ const CSS_ALL = `
 .px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 .px-pill-on { background: linear-gradient(90deg, #1d9e57, #27c46b); }
 .px-pill-off { background: linear-gradient(90deg, #b02a30, #d23b42); }
+.px-pill-wait { background: linear-gradient(90deg, #b07a1d, #d99a2b); }
 .px-qam-seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100%; }
 .px-qam-seg .px-own { height: auto !important; min-height: 48px !important; flex-direction: column;
   gap: 1px !important; padding: 8px 6px !important; white-space: normal !important; margin: 0 !important;
@@ -2304,6 +2305,10 @@ function QamPanel() {
     useQamPause();
     const [cfg, setCfg] = SP_REACT.useState(null);
     const [on, setOn] = SP_REACT.useState(false);
+    // Estado intermediário (0.8.9.1): LIGANDO…/DESLIGANDO… com o botão travado
+    // até o backend confirmar; sem isso parecia que o toque não pegava e o
+    // Mauro apertava 3x.
+    const [transition, setTransition] = SP_REACT.useState("");
     const [version, setVersion] = SP_REACT.useState("");
     const [dlBusy, setDlBusy] = SP_REACT.useState(false);
     const [ocr, setOcr] = SP_REACT.useState(null);
@@ -2311,8 +2316,6 @@ function QamPanel() {
     const [msg, setMsg] = SP_REACT.useState("");
     const pending = SP_REACT.useRef({});
     const timer = SP_REACT.useRef(null);
-    // Toggle otimista (0.8.8): o botão responde na hora; o poll só reconcilia
-    // depois que o backend confirma (ou o prazo passa), nunca no meio do caminho.
     const toggleAt = SP_REACT.useRef(0);
     const toggleWant = SP_REACT.useRef(null);
     SP_REACT.useEffect(() => {
@@ -2322,16 +2325,57 @@ function QamPanel() {
         const poll = () => autoStatus().then((s) => {
             setStatus(s);
             const running = !!s.running;
-            if (toggleWant.current !== null && running !== toggleWant.current
-                && Date.now() - toggleAt.current < 8000)
-                return; // ainda confirmando
-            toggleWant.current = null;
-            setOn(running);
+            if (toggleWant.current !== null) {
+                if (running === toggleWant.current && !s.transition) {
+                    // Backend confirmou: sai do intermediário para o valor final.
+                    toggleWant.current = null;
+                    setTransition("");
+                    setOn(running);
+                }
+                else if (Date.now() - toggleAt.current > 15000) {
+                    // Timeout: volta ao estado real e avisa, sem travar o botão.
+                    toggleWant.current = null;
+                    setTransition("");
+                    setOn(running);
+                    setMsg(te("unknown"));
+                }
+                return; // durante a transição o poll não desfaz o LIGANDO…/DESLIGANDO…
+            }
+            if (s.transition)
+                setTransition(s.transition);
+            else {
+                setTransition("");
+                setOn(running);
+            }
         }).catch(() => undefined);
         void poll();
         const id = setInterval(poll, 3000);
         return () => clearInterval(id);
     }, []);
+    // Durante Ligando…/Desligando… confirma rápido (poll de 3 s faria o
+    // intermediário durar mais que a transição de verdade).
+    SP_REACT.useEffect(() => {
+        if (!transition)
+            return;
+        const id = setInterval(() => {
+            autoStatus().then((s) => {
+                setStatus(s);
+                const running = !!s.running;
+                if (toggleWant.current !== null && running === toggleWant.current && !s.transition) {
+                    toggleWant.current = null;
+                    setTransition("");
+                    setOn(running);
+                }
+                else if (toggleWant.current !== null && Date.now() - toggleAt.current > 15000) {
+                    toggleWant.current = null;
+                    setTransition("");
+                    setOn(running);
+                    setMsg(te("unknown"));
+                }
+            }).catch(() => undefined);
+        }, 700);
+        return () => clearInterval(id);
+    }, [transition]);
     const downloading = ocr?.download.running ?? false;
     SP_REACT.useEffect(() => {
         if (!downloading)
@@ -2354,27 +2398,35 @@ function QamPanel() {
         }, 250);
     };
     const toggle = async () => {
+        if (transition)
+            return; // travado durante Ligando…/Desligando…
         const want = !on;
-        setOn(want); // otimista: responde na hora, sem esperar o backend
+        setTransition(want ? "starting" : "stopping"); // intermediário imediato
         setMsg("");
         toggleAt.current = Date.now();
         toggleWant.current = want;
         try {
             if (!want) {
-                await autoStop();
+                const r = await autoStop();
+                if (!r.ok)
+                    throw new Error(r.transition ?? "stop");
             }
             else {
                 const app = DFL.Router?.MainRunningApp;
                 const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
                 if (!r.ok) {
                     toggleWant.current = null;
+                    setTransition("");
                     setOn(false);
                     setMsg(te(r.error));
                 }
             }
+            // Sucesso aqui ainda não é o valor final: quem confirma é o poll do
+            // autoStatus (running == desejado, sem transição no backend).
         }
         catch {
             toggleWant.current = null;
+            setTransition("");
             setOn(!want);
             setMsg(te("unknown"));
         }
@@ -2417,11 +2469,13 @@ function QamPanel() {
                         " + ",
                         window.SP_REACT.createElement("b", null, "R3")))),
             window.SP_REACT.createElement(DFL.PanelSectionRow, null,
-                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("qam_active"), description: on ? t("qam_press_off") : t("qam_press_on"), onClick: () => void toggle() },
-                    window.SP_REACT.createElement("span", { className: `px-pill ${on ? "px-pill-on" : "px-pill-off"}` }, on ? t("qam_on") : t("qam_off")))),
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("qam_active"), description: transition ? t("qam_wait") : on ? t("qam_press_off") : t("qam_press_on"), disabled: !!transition, onClick: () => void toggle() },
+                    window.SP_REACT.createElement("span", { className: `px-pill ${transition ? "px-pill-wait" : on ? "px-pill-on" : "px-pill-off"}` }, transition === "starting" ? t("qam_starting")
+                        : transition === "stopping" ? t("qam_stopping")
+                            : on ? t("qam_on") : t("qam_off")))),
             msg && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
                 window.SP_REACT.createElement("div", { className: "px-qam-msg" }, msg))),
-            on && status && (
+            (on || transition) && status && (
             // Linha discreta de diagnóstico (0.8.9): fase, leituras, boxes e
             // erro — dá para fotografar o painel em vez de caçar log.
             window.SP_REACT.createElement(DFL.PanelSectionRow, null,
