@@ -1692,22 +1692,37 @@ function OverlayLayer() {
         useComposition ? window.SP_REACT.createElement(CompositionRequest, null) : null,
         window.SP_REACT.createElement("div", { style: { position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 } }, v.items.map((it) => {
             const [x, y, w, h] = it.rect;
-            // Box adaptativa: cobre a escrita original, cresce para a tradução
-            // caber com a margem configurada e nunca sai da tela (clamp).
+            // Limitador (0.8.9.2, mesma regra do helper): a largura máxima é a
+            // da escrita original com folga — 1,15x parágrafo/texto longo,
+            // 1,45x rótulo curto, teto de 92% da tela — e o texto quebra
+            // dentro dela, em vez de virar uma linha atravessando a tela.
+            const PARA_WIDTH_FACTOR = 1.15;
+            const LABEL_WIDTH_FACTOR = 1.45;
+            const origW = w * vw;
+            const origH = h * vh;
+            const longText = it.text.length > 64 || origH >= font * 1.25 * 1.8;
+            const maxTextW = Math.max(24, Math.min(vw * 0.92 - 2 * margin, origW * (longText ? PARA_WIDTH_FACTOR : LABEL_WIDTH_FACTOR)));
             const estTextW = it.text.length * font * 0.58;
-            const bw = Math.min(vw - 16, Math.max(w * vw + 2 * margin, estTextW + 2 * margin));
+            const bw = Math.min(vw * 0.92, Math.max(Math.min(origW + 2 * margin, maxTextW + 2 * margin), Math.min(estTextW, maxTextW) + 2 * margin));
             const lines = Math.max(1, Math.ceil(estTextW / Math.max(24, bw - 2 * margin)));
-            const bh = Math.min(vh - 16, Math.max(h * vh + margin, lines * font * 1.25 + margin));
-            const cx = (x + w / 2) * vw;
-            const cy = (y + h / 2) * vh;
-            const left = Math.max(8, Math.min(cx - bw / 2, vw - bw - 8));
-            const top = Math.max(8, Math.min(cy - bh / 2, vh - bh - 8));
+            const multiline = lines > 1;
+            const bh = Math.min(vh - 16, Math.max(origH + margin, lines * font * 1.25 + margin));
+            // Multilinha ancora no canto superior esquerdo e cresce para baixo;
+            // uma linha continua centrada no rect original. Clamp na tela.
+            const rawLeft = multiline ? x * vw - margin : (x + w / 2) * vw - bw / 2;
+            const rawTop = multiline ? y * vh - margin / 2 : (y + h / 2) * vh - bh / 2;
+            const left = Math.max(8, Math.min(rawLeft, vw - bw - 8));
+            const top = Math.max(8, Math.min(rawTop, vh - bh - 8));
             return (window.SP_REACT.createElement("div", { key: it.id, style: {
                     position: "absolute", left, top, width: bw, minHeight: bh,
-                    boxSizing: "border-box", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center",
-                    textAlign: "center", padding: `${margin / 2}px ${margin}px`,
+                    boxSizing: "border-box", overflow: "hidden", display: "flex",
+                    alignItems: multiline ? "flex-start" : "center",
+                    justifyContent: multiline ? "flex-start" : "center",
+                    textAlign: multiline ? "left" : "center",
+                    padding: `${margin / 2}px ${margin}px`,
                     background: `rgba(0,0,0,${st.opacity / 100})`, color, fontWeight: 700,
                     borderRadius: 6, lineHeight: 1.25, fontSize: font, wordBreak: "break-word",
+                    overflowWrap: "break-word", whiteSpace: "normal",
                 } }, it.text));
         }))));
 }
@@ -2307,7 +2322,7 @@ function QamPanel() {
     const [on, setOn] = SP_REACT.useState(false);
     // Estado intermediário (0.8.9.1): LIGANDO…/DESLIGANDO… com o botão travado
     // até o backend confirmar; sem isso parecia que o toque não pegava e o
-    // Mauro apertava 3x.
+    // apertava várias vezes.
     const [transition, setTransition] = SP_REACT.useState("");
     const [version, setVersion] = SP_REACT.useState("");
     const [dlBusy, setDlBusy] = SP_REACT.useState(false);
@@ -2559,7 +2574,7 @@ async function runAction() {
 }
 
 /**
- * Desativar ao sair do jogo (0.8.9, pedido do Mauro).
+ * Desativar ao sair do jogo (0.8.9).
  *
  * Dois sinais, o que existir neste SteamOS:
  * 1. SteamClient.GameSessions.RegisterForAppLifetimeNotifications — evento

@@ -45,11 +45,33 @@ def stage(name: str) -> None:
     print(f"STAGE {name}", flush=True)
 
 
+# 0.8.9.2 — limitador de largura das boxes: a quebra já existia, mas o limite
+# era a largura do texto inteiro numa linha, então o parágrafo atravessava a
+# tela. Agora o limite é a largura da escrita original com uma folga calibrada.
+PARA_WIDTH_FACTOR = 1.15   # parágrafo/texto longo: quebra perto da largura original
+LABEL_WIDTH_FACTOR = 1.45  # rótulo curto: tradução costuma ser mais longa
+MAX_BOX_SCREEN = 0.92      # teto: nenhuma box passa de 92% da largura da tela
+LONG_TEXT_CHARS = 64
+
+
 def wrap(text: str, max_w: int, width_of) -> List[str]:  # type: ignore[no-untyped-def]
-    """Quebra o texto em linhas que cabem em max_w (width_of mede uma string em pixels)."""
+    """Quebra o texto em linhas que cabem em max_w (width_of mede uma string em pixels).
+
+    Palavra sozinha mais larga que o limite é partida por caracteres, senão ela
+    furaria o limitador e voltaria a atravessar a tela."""
     lines: List[str] = []
     cur = ""
     for word in text.split():
+        while word and width_of(word) > max_w:
+            room = max_w - (width_of(cur) + width_of(" ") if cur else 0)
+            take = 1
+            while take < len(word) and width_of(word[:take + 1]) <= room:
+                take += 1
+            head, word = word[:take], word[take:]
+            lines.append(f"{cur} {head}".strip())
+            cur = ""
+        if not word:
+            continue
         trial = f"{cur} {word}".strip()
         if cur and width_of(trial) > max_w:
             lines.append(cur)
@@ -59,6 +81,22 @@ def wrap(text: str, max_w: int, width_of) -> List[str]:  # type: ignore[no-untyp
     if cur:
         lines.append(cur)
     return lines
+
+
+def is_long_text(rect: List[float], text: str, sh: int, line_h: int) -> bool:
+    """Parágrafo (rect de várias linhas) ou tradução longa: folga menor."""
+    _x, _y, _w, h = to_px(rect, 1000, sh) if sh else (0, 0, 0, 0)
+    return len(str(text)) > LONG_TEXT_CHARS or (line_h > 0 and h >= 1.8 * line_h)
+
+
+def max_text_width(rect: List[float], sw: int, margin: int, text: str,
+                   sh: int = 0, line_h: int = 0) -> int:
+    """Largura máxima do texto traduzido: folga sobre a escrita original,
+    nunca a largura do texto inteiro, com teto de 92% da tela."""
+    _x, _y, w, _h = to_px(rect, sw, sh or sw)
+    factor = PARA_WIDTH_FACTOR if is_long_text(rect, text, sh, line_h) else LABEL_WIDTH_FACTOR
+    cap = int(sw * MAX_BOX_SCREEN) - 2 * margin
+    return max(24, min(cap, int(round(w * factor))))
 
 
 def to_px(rect: List[float], sw: int, sh: int) -> Tuple[int, int, int, int]:
@@ -166,14 +204,25 @@ def premult_argb(rgb: int, opacity_pct: int) -> int:
 
 
 def box_rect(rect: List[float], sw: int, sh: int, margin: int,
-             text_w: int, text_h: int) -> Tuple[int, int, int, int]:
+             text_w: int, text_h: int, multiline: bool = False,
+             max_bw: int = 0) -> Tuple[int, int, int, int]:
     """Caixa desenhada: cobre o rect do texto original, cresce para caber a
-    tradução com a margem configurada e nunca sai da tela (clamp nas bordas)."""
+    tradução com a margem configurada e nunca sai da tela (clamp nas bordas).
+
+    0.8.9.2: max_bw é o limitador (largura original + folga); box de várias
+    linhas ancora no canto superior esquerdo do rect e cresce para baixo, em
+    vez de centrada invadindo a coluna vizinha. Uma linha segue centrada."""
     x, y, w, h = to_px(rect, sw, sh)
     bw = min(sw - 8, max(w + 2 * margin, text_w + 2 * margin))
+    if max_bw:
+        bw = min(bw, max_bw, int(sw * MAX_BOX_SCREEN))
     bh = min(sh - 8, max(h + margin, text_h + margin))
-    bx = int(round(x + w / 2 - bw / 2))
-    by = int(round(y + h / 2 - bh / 2))
+    if multiline:
+        bx = x - margin
+        by = y - margin // 2
+    else:
+        bx = int(round(x + w / 2 - bw / 2))
+        by = int(round(y + h / 2 - bh / 2))
     bx = max(4, min(bx, sw - bw - 4))
     by = max(4, min(by, sh - bh - 4))
     return bx, by, max(1, bw), max(1, bh)
@@ -508,29 +557,39 @@ def main() -> None:
 
         for it in items:
             text = str(it["text"])
-            _, _, w, _ = to_px(it["rect"], sw, sh)
-            # A caixa cresce para a tradução caber (sem cortar) até o limite da tela.
-            max_text_w = max(24, min(sw - 8 - 2 * margin, max(w, width_of(text))))
+            # Limitador (0.8.9.2): largura da escrita original + folga; o texto
+            # quebra dentro dela em vez de virar uma linha atravessando a tela.
+            max_text_w = max_text_width(it["rect"], sw, margin, text, sh, line_h)
             lines = wrap(text, max_text_w, width_of) or [text]
             text_w = max(width_of(ln) for ln in lines)
-            bx, by, bw, bh = box_rect(it["rect"], sw, sh, margin, text_w, len(lines) * line_h)
+            multiline = len(lines) > 1
+            bx, by, bw, bh = box_rect(it["rect"], sw, sh, margin, text_w,
+                                      len(lines) * line_h, multiline,
+                                      max_text_w + 2 * margin)
             if style["opacity"] > 0:
                 # Fundo preto com a opacidade configurada (ARGB pré-multiplicado;
                 # o visual de 32 bits compõe o alfa sobre o jogo).
                 x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(0x000000, style["opacity"])))
                 x11.XFillRectangle(dpy, win, gc, bx, by, bw, bh)
-            ty = by + max(0, (bh - len(lines) * line_h) // 2) + ascent + 1
+            # Multilinha: texto alinhado à esquerda a partir do topo da box
+            # ancorada; uma linha: centrado como antes.
+            ty = by + (margin // 2 if multiline
+                       else max(0, (bh - len(lines) * line_h) // 2)) + ascent + 1
+
+            def line_x(ln: str) -> int:
+                return bx + margin if multiline else bx + max(2, (bw - width_of(ln)) // 2)
+
             if xf and xft_color is not None:
                 for ln in lines:
                     b = ln.encode("utf-8", "replace")
                     xft.XftDrawStringUtf8(xft_draw, ctypes.byref(xft_color), xf,
-                                          bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
+                                          line_x(ln), ty, b, len(b))
                     ty += line_h
             else:
                 x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(TEXT_RGB[style["text_color"]], 100)))
                 for ln in lines:
                     b = ln.encode("latin-1", "replace")
-                    x11.XDrawString(dpy, win, gc, bx + max(2, (bw - width_of(ln)) // 2), ty, b, len(b))
+                    x11.XDrawString(dpy, win, gc, line_x(ln), ty, b, len(b))
                     ty += line_h
         if xft_color is not None:
             xft.XftColorFree(dpy, ctypes.c_void_p(vi.visual), cmap, ctypes.byref(xft_color))

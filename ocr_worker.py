@@ -356,6 +356,19 @@ def dedupe_lines(lines):
     return out
 
 
+def enhance_for_ocr(img):
+    """Imagem reforçada para a 2ª passada (0.8.9.2): campo translúcido com
+    texto branco sobre fundo claro não aparece no detector porque falta
+    contraste — recortar em quadrantes não muda isso. Autocontraste estica a
+    faixa de tons e contraste/nitidez separam a letra do fundo. Só OCR local,
+    sem tokens."""
+    from PIL import ImageEnhance, ImageOps
+    out = ImageOps.autocontrast(img.convert("RGB"), cutoff=0)  # texto é minoria: cutoff cortaria a letra
+    out = ImageEnhance.Contrast(out).enhance(1.8)
+    out = ImageEnhance.Sharpness(out).enhance(2.0)
+    return out
+
+
 def good_count(lines, min_score=0.5):
     import re
     return sum(1 for ln in lines or []
@@ -404,6 +417,9 @@ class Server:
             # detector. Se a 1ª leitura achou zero/pouquíssimas linhas boas,
             # relê 4 quadrantes sobrepostos na resolução original da foto
             # (sem ampliar imagem já reduzida) e deduplica as bordas.
+            # 0.8.9.2: os quadrantes vão com contraste reforçado — no campo
+            # translúcido (branco sobre fundo claro) a mesma imagem recortada
+            # continuava sem contraste para o detector.
             area = 1.0
             if crop:
                 try:
@@ -429,7 +445,7 @@ class Server:
         img = Image.open(path).convert("RGB")
         W, H = img.size
         base = crop_box(W, H, crop) if crop else (0, 0, W, H)
-        sub = img.crop(base)
+        sub = enhance_for_ocr(img.crop(base))  # contraste reforçado (translúcido)
         out = []
         for i, (x0, y0, x1, y1) in enumerate(quadrant_boxes(sub.width, sub.height)):
             tmp = os.path.join(tempfile.gettempdir(), f"deckdub_ocr_{os.getpid()}_q{i}.png")

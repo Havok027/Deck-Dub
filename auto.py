@@ -39,6 +39,11 @@ MAX_BOXES = 20  # 0.8.9.1: tela densa (diário) passa de 12 boxes; cache + limit
 TERMINAL = re.compile(r"[.!?…][\"'”’)]?$")
 FORCE_REREAD_S = 20.0  # sem boxes, re-lê de tempos em tempos (a 1ª leitura pode ter pegado a tela errada)
 MAX_CHANGING_S = 8.0  # cena animada nunca estabiliza: depois disso lê mesmo assim
+# 0.8.9.2: mudança sustentada de cena limpa as boxes antigas enquanto espera a
+# nova leitura (box do objetivo sobrava sobre o diálogo). O limiar evita flicker
+# em animação normal: só limpa depois de ~2 ciclos mudando sem estabilizar.
+STALE_CLEAR_MIN_S = 2.0
+BOX_DEDUPE_IOU = 0.55  # boxes quase no mesmo lugar: fica uma só
 
 # 0.8.6 — modos do painel: "manual" usa as regiões fixas salvas (legendas fixas,
 # intervalo de cada região); "auto" adapta as boxes a cada tela com o tempo de
@@ -166,11 +171,63 @@ def _same_block(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return False
 
 
+def _box_iou(a: List[float], b: List[float]) -> Tuple[float, float]:
+    """(IoU, contenção da menor) de dois rects [x, y, w, h] em frações."""
+    ax0, ay0, ax1, ay1 = a[0], a[1], a[0] + a[2], a[1] + a[3]
+    bx0, by0, bx1, by1 = b[0], b[1], b[0] + b[2], b[1] + b[3]
+    ix = max(0.0, min(ax1, bx1) - max(ax0, bx0))
+    iy = max(0.0, min(ay1, by1) - max(ay0, by0))
+    inter = ix * iy
+    area_a, area_b = max(0.0, a[2] * a[3]), max(0.0, b[2] * b[3])
+    union = area_a + area_b - inter
+    iou = inter / union if union > 0 else 0.0
+    contain = inter / min(area_a, area_b) if min(area_a, area_b) > 0 else 0.0
+    return iou, contain
+
+
+def dedupe_boxes(boxes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Remove boxes sobrepostas antes do teto (0.8.9.2): rects quase iguais
+    (IoU alto) ou o mesmo texto contido em outra box viram uma só, ficando a
+    de maior score (desempate: texto mais longo). Boxes distintas que só se
+    encostam continuam separadas."""
+    ranked = sorted(boxes, key=lambda b: (-float(b.get("_score", 0)),
+                                          -len(str(b.get("original", "")))))
+    kept: List[Dict[str, Any]] = []
+    for b in ranked:
+        dup = False
+        for k in kept:
+            iou, contain = _box_iou(b["rect"], k["rect"])
+            same = " ".join(str(b.get("original", "")).casefold().split()) == \
+                " ".join(str(k.get("original", "")).casefold().split())
+            if iou >= BOX_DEDUPE_IOU or (same and (iou >= 0.2 or contain >= 0.6)):
+                dup = True
+                break
+        if not dup:
+            kept.append(b)
+    kept.sort(key=lambda b: (int(b["rect"][1] * 50), b["rect"][0]))
+    return kept
+
+
 def plan_boxes(lines: List[Dict[str, Any]], prefix: str = "r") -> List[Dict[str, Any]]:
     """Decide as boxes de uma região: [{id, rect [x,y,w,h] rente ao texto, original}].
 
     Cada box é traduzida e exibida separadamente (mapeamento 1:1)."""
     good = good_lines(lines)
+    # Mesma escrita lida duas vezes (quadrantes/bordas) não pode virar texto
+    # duplicado dentro da box: fica a linha de maior score (0.8.9.2).
+    deduped: List[Dict[str, Any]] = []
+    for ln in sorted(good, key=lambda x: -float(x.get("score", 0))):
+        r = [ln["rect"][0], ln["rect"][1],
+             ln["rect"][2] - ln["rect"][0], ln["rect"][3] - ln["rect"][1]]
+        if any(" ".join(ln["text"].casefold().split())
+               == " ".join(k["text"].casefold().split())
+               and _box_iou(r, [k["rect"][0], k["rect"][1],
+                                k["rect"][2] - k["rect"][0],
+                                k["rect"][3] - k["rect"][1]])[0] >= 0.35
+               for k in deduped):
+            continue
+        deduped.append(ln)
+    good = deduped
     parent = list(range(len(good)))
 
     def find(i: int) -> int:
@@ -190,9 +247,11 @@ def plan_boxes(lines: List[Dict[str, Any]], prefix: str = "r") -> List[Dict[str,
     for members in groups.values():
         members.sort(key=lambda ln: (int(ln["rect"][1] * 50), ln["rect"][0]))
         boxes.append({"rect": tight_rect([ln["rect"] for ln in members]),
-                      "original": " ".join(ln["text"] for ln in members)})
-    boxes.sort(key=lambda b: (int(b["rect"][1] * 50), b["rect"][0]))
-    return [{"id": f"{prefix}.{i}", **b} for i, b in enumerate(boxes[:MAX_BOXES])]
+                      "original": " ".join(ln["text"] for ln in members),
+                      "_score": max(float(ln.get("score", 0)) for ln in members)})
+    boxes = dedupe_boxes(boxes)  # sobrepostas fora antes do teto de boxes
+    return [{"id": f"{prefix}.{i}", "rect": b["rect"], "original": b["original"]}
+            for i, b in enumerate(boxes[:MAX_BOXES])]
 
 
 def to_screen_rects(lines: List[Dict[str, Any]], region: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -310,7 +369,8 @@ class Deps:
 def _new_state() -> Dict[str, Any]:
     return {"state": "", "idle": 0, "next_at": 0.0, "last_text": "", "last_translation": "", "last_error": "",
             "last_items": [], "pending": [], "retry_at": 0.0, "force": False, "last_read_at": None,
-            "changing_since": None, "fail_streak": 0, "ocr": 0, "translated": 0, "cached": 0,
+            "changing_since": None, "stale_cleared": False,
+            "fail_streak": 0, "ocr": 0, "translated": 0, "cached": 0,
             "no_text": 0, "same": 0, "errors": 0, "last_ms": 0}
 
 
@@ -522,6 +582,15 @@ class AutoRunner:
                 if now - st["changing_since"] >= MAX_CHANGING_S:
                     # Cena animada nunca estabiliza: lê mesmo assim, senão Leituras fica em 0.
                     res = self._read_now(cap, r)
+                elif (st["last_items"] and not st.get("stale_cleared")
+                        and now - st["changing_since"] >= max(STALE_CLEAR_MIN_S, 1.5 * base)):
+                    # Mudança sustentada (0.8.9.2): a cena trocou e ainda não
+                    # estabilizou para ler — limpa as boxes antigas em vez de
+                    # deixá-las sobre a cena nova. Uma vez só por mudança, e
+                    # só após ~2 ciclos, para não piscar em animação normal.
+                    st["stale_cleared"] = True
+                    st["last_items"] = []
+                    self._emit(gen, "auto_clear", {"region": r["id"]})
             elif res.get("ok"):
                 st["changing_since"] = None
         if not res.get("ok"):
@@ -672,6 +741,7 @@ class AutoRunner:
 
     def _publish(self, st: Dict[str, Any], items: List[Dict[str, Any]], r: Dict[str, Any], gen: int = -1) -> None:
         st["last_items"] = items
+        st["stale_cleared"] = False  # boxes novas na tela: próxima mudança pode limpar de novo
         # Compatibilidade com a UI/estado antigos: uma box por linha, nunca unidas por espaço.
         st["last_text"] = "\n".join(i["original"] for i in items)
         st["last_translation"] = "\n".join(i["text"] for i in items)
