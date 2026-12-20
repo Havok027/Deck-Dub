@@ -1,7 +1,7 @@
 import { DropdownItem, Focusable, Navigation, Router, SliderField, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { getLastCapture, getRegions, ocrDetectLang, ocrDetectRegions, ocrInstallFamily, ocrRead, ocrStatus, saveRegions } from "./api";
-import { newFinds } from "./areas";
+import { newFinds, unionBox } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -33,6 +33,7 @@ export default function RegionsPage() {
   const [scores, setScores] = useState<LangScore[] | null>(null);
   const [step, setStep] = useState(2);
   const [adv, setAdv] = useState(false);
+  const [joining, setJoining] = useState(false);
 
   const apply = (p: RegionProfile) => {
     setProfile(p);
@@ -80,7 +81,34 @@ export default function RegionsPage() {
     ? (ocr?.families ?? []).map((f) => ({ data: f.id, label: f.installed ? f.label : `${f.label} · ${f.size_mb} MB` }))
     : [{ data: "english", label: "English" }];
 
+  // Com "Unir áreas" ligado, tocar em outra área junta as duas numa caixa só (vale a configuração da área atual).
+  const join = (otherId: string) => {
+    const o = regions.find((r) => r.id === otherId);
+    if (!cur || !o) return;
+    const u = unionBox([cur, o]);
+    setRegions((rs) => rs.filter((r) => r.id !== o.id).map((r) => (r.id === cur.id ? { ...r, ...u } : r)));
+    setDirty(true);
+    setJoining(false);
+    setMsg(t("rg_joined"));
+  };
+
+  const joinAll = () => {
+    if (regions.length < 2) return;
+    const first = regions[0];
+    const u = unionBox(regions);
+    setRegions([{ ...first, ...u }]);
+    setSel(first.id);
+    setDirty(true);
+    setJoining(false);
+    setMsg(t("rg_joined"));
+  };
+
   const pick = (id: string) => {
+    if (joining && cur && id !== cur.id) {
+      join(id);
+      return;
+    }
+    setJoining(false);
     setSel(id);
     setLines(null);
     setScores(null);
@@ -259,6 +287,13 @@ export default function RegionsPage() {
           <Focusable className="px-btnrow" {...ROW}>
             <GButton on={regions.length === 0} disabled={!canOcr} onClick={onFind}>{busy ? t("rg_finding") : t("rg_find")}</GButton>
           </Focusable>
+          {regions.length >= 2 && (
+            <Focusable className="px-btnrow" {...ROW}>
+              <GButton on={joining} disabled={busy} onClick={() => setJoining((v) => !v)}>{joining ? t("rg_join_cancel") : t("rg_join")}</GButton>
+              <GButton disabled={busy} onClick={joinAll}>{t("rg_join_all")}</GButton>
+            </Focusable>
+          )}
+          {joining && cur && <div className="px-hint" style={{ padding: 0 }}>{t("rg_join_hint", { n: regions.indexOf(cur) + 1 })}</div>}
           <Focusable className="px-btnrow" {...ROW}>
             <GButton on={dirty} disabled={busy || !profile} onClick={onSave}>{t("rg_save")}</GButton>
             <GButton disabled={busy || !cur} onClick={del}>{t("rg_del")}</GButton>

@@ -46,6 +46,22 @@ class GroupLinesTest(unittest.TestCase):
             self.assertLessEqual(x + w, 1.0001)
             self.assertLessEqual(y + h, 1.0001)
 
+    def test_big_logo_stays_apart_from_small_text(self):
+        logo = line(0.30, 0.20, 0.60, 0.40, "DIVINUM")
+        play = line(0.40, 0.45, 0.50, 0.49, "PLAY")
+        areas = worker.group_lines([logo, play])
+        self.assertEqual(len(areas), 2)
+
+    def test_spaced_menu_buttons_join(self):
+        lines = [line(0.42, 0.45 + i * 0.10, 0.52, 0.49 + i * 0.10, w) for i, w in enumerate(("PLAY", "OPTIONS", "EXTRAS", "QUIT"))]
+        areas = worker.group_lines(lines)
+        self.assertEqual(len(areas), 1)
+        self.assertEqual(areas[0]["lines"], 4)
+
+    def test_unaligned_far_texts_do_not_join(self):
+        lines = [line(0.05, 0.10, 0.15, 0.14), line(0.70, 0.22, 0.90, 0.26)]
+        self.assertEqual(len(worker.group_lines(lines)), 2)
+
     def test_empty(self):
         self.assertEqual(worker.group_lines([]), [])
 

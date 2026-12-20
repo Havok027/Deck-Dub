@@ -130,6 +130,11 @@ const PT: Dict = {
   rg_interval_hint: "Menor reage mais rápido, mas gasta mais bateria.",
   rg_lang_hint: "Idioma em que o texto do jogo está escrito.",
   rg_full_hint: "Marca a tela toda como uma área. Só funciona no modo manual.",
+  rg_join: "Unir áreas",
+  rg_join_all: "Unir todas",
+  rg_join_cancel: "Cancelar união",
+  rg_joined: "Áreas unidas. Lembre de salvar.",
+  rg_join_hint: "Toque no número da área que quer unir com a área {n}.",
 };
 const EN: Dict = {
   app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -261,6 +266,11 @@ const EN: Dict = {
   rg_interval_hint: "Lower reacts faster but uses more battery.",
   rg_lang_hint: "Language the game text is written in.",
   rg_full_hint: "Marks the whole screen as one area. Only works in manual mode.",
+  rg_join: "Merge areas",
+  rg_join_all: "Merge all",
+  rg_join_cancel: "Cancel merge",
+  rg_joined: "Areas merged. Remember to save.",
+  rg_join_hint: "Tap the number of the area to merge with area {n}.",
 };
 const ES: Dict = {
   app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -392,6 +402,11 @@ const ES: Dict = {
   rg_interval_hint: "Menor reacciona más rápido, pero gasta más batería.",
   rg_lang_hint: "Idioma en que está escrito el texto del juego.",
   rg_full_hint: "Marca toda la pantalla como un área. Solo funciona en modo manual.",
+  rg_join: "Unir áreas",
+  rg_join_all: "Unir todas",
+  rg_join_cancel: "Cancelar unión",
+  rg_joined: "Áreas unidas. Recuerda guardar.",
+  rg_join_hint: "Toca el número del área que quieres unir con el área {n}.",
 };
 
 const TABLES: Record<string, Dict> = { pt: PT, en: EN, es: ES };

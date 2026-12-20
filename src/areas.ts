@@ -18,3 +18,13 @@ export const newFinds = (existing: Region[], rects: number[][], max: number): nu
   }
   return out;
 };
+
+/** Caixa que cobre todas as áreas dadas (frações da tela). */
+export const unionBox = (list: Array<{ x: number; y: number; w: number; h: number }>) => {
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const x0 = Math.min(...list.map((r) => r.x));
+  const y0 = Math.min(...list.map((r) => r.y));
+  const x1 = Math.max(...list.map((r) => r.x + r.w));
+  const y1 = Math.max(...list.map((r) => r.y + r.h));
+  return { x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) };
+};
