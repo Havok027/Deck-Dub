@@ -12,6 +12,8 @@ import time
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ocr_server import WorkerProcess
+
 PKGS = ["rapidocr", "onnxruntime"]
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
 MARK = "@@RESULT@@"
@@ -204,6 +206,8 @@ class OcrManager:
         self._dl: Dict[str, Any] = {"family": "", "running": False, "error": ""}
         self.step = ""
         self.error = ""
+        self._server: Optional[WorkerProcess] = None
+        self.server_factory: Callable[..., WorkerProcess] = WorkerProcess
 
     # ------------------------------------------------------------ estado
     def _log(self, line: str) -> None:
@@ -420,7 +424,59 @@ class OcrManager:
         return self._worker(["langs", "--image", image, "--models", self.models.dir, "--families", ",".join(fams),
                              *crop_args(crop)], 180)
 
+    # ------------------------------------------------------------ leitor persistente
+    def _srv(self) -> Optional[WorkerProcess]:
+        ready = self._ready()
+        if not ready:
+            return None
+        if self._server is None:
+            self._server = self.server_factory([ready["python"], self.worker, "serve", "--threads", "2"],
+                                               env=self._env(site=True))
+        return self._server
+
+    def _checked(self, image: str, lang: str) -> Optional[Dict[str, Any]]:
+        if not self._ready():
+            return {"ok": False, "error": "not_ready"}
+        if not image or not os.path.isfile(image):
+            return {"ok": False, "error": "no_capture"}
+        if lang not in FAMILIES or not self.models.installed(lang):
+            return {"ok": False, "error": "lang_missing"}
+        return None
+
+    def scan_image(self, image: str, key: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
+        """Lê só se a área mudou e parou de mudar. `crop` só é usado se a imagem for a tela inteira."""
+        bad = self._checked(image, lang)
+        if bad:
+            return bad
+        req: Dict[str, Any] = {"cmd": "scan", "image": image, "key": key, "lang": lang, "models": self.models.dir}
+        if crop_args(crop):
+            req["crop"] = [float(v) for v in crop]
+        return self._srv().request(req, 90)  # type: ignore[union-attr]
+
+    def read_fast(self, image: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
+        bad = self._checked(image, lang)
+        if bad:
+            return bad
+        req: Dict[str, Any] = {"cmd": "read", "image": image, "lang": lang, "models": self.models.dir}
+        if crop_args(crop):
+            req["crop"] = [float(v) for v in crop]
+        return self._srv().request(req, 90)  # type: ignore[union-attr]
+
+    def server_info(self) -> Dict[str, Any]:
+        srv = self._server
+        return {"alive": bool(srv and srv.alive()), "starts": srv.starts if srv else 0}
+
+    def idle_check(self) -> None:
+        if self._server:
+            self._server.idle_check()
+
+    def shutdown_server(self) -> None:
+        if self._server:
+            self._server.close()
+            self._server = None
+
     def remove(self) -> bool:
+        self.shutdown_server()
         if self._running or self._dl["running"]:
             return False
         shutil.rmtree(self.base, ignore_errors=True)

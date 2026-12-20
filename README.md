@@ -2,23 +2,39 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status: tradução de texto, captura de tela, OCR local por idioma e editor de regiões. A tradução automática das regiões e a exibição sobre o jogo entram nas próximas partes.
+Status (0.7.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** (o resultado aparece na tela do plugin; a exibição sobre o jogo vem na 0.8.0).
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
 2. OpenRouter, modelos gratuitos (opcional, precisa de chave).
 3. Google grátis, como último recurso.
 
-## Uso
+## Primeiros passos
 1. Instale o `.zip` da release: Decky → Modo desenvolvedor → Instalar plugin de ZIP.
-2. Abra o Deck-Dub, toque em **Obter chave**, entre com sua conta Google, crie a chave e copie.
-3. Volte ao plugin, toque em **Colar e salvar** e depois em **Testar**.
+2. Abra o Deck-Dub, toque em **Chaves e modelo** (em Avançado), depois em **Obter chave**, entre com sua conta Google, crie a chave, toque em **Colar e salvar** e em **Testar**. Sem chave, o Google grátis é usado.
+3. Com o jogo aberto, toque em **Configurar este jogo** e siga os 5 passos: preparar, foto da tela, legenda, modo (manual ou automático) e testar.
 
-## Teste de captura
-No menu rápido, abra **Teste de captura**, toque em **Capturar em 5 s** e volte ao jogo. Um aviso aparece quando a foto sai; reabra a tela para ver a miniatura e o diagnóstico.
+## Tradução automática
+Menu rápido → **Tradução automática** → **Ligar**. Só áreas em modo automático rodam sozinhas. Para economizar bateria e tokens:
+- a foto é só do recorte da área;
+- o leitor só lê quando a área muda e para de mudar;
+- o texto só vai para a tradução quando o leitor encontra palavras;
+- frases repetidas ou já traduzidas vêm do cache;
+- no máximo 10 traduções por minuto;
+- pausa com bateria em 15% ou menos (se não estiver carregando).
 
-## OCR local
-Em **Teste de captura**, toque em **Instalar OCR** (baixa algumas centenas de MB, uma vez). Depois, faça uma captura e toque em **Ler texto da captura**. Tudo fica na pasta de dados do plugin; **Remover OCR** apaga.
+No modo manual, use **Traduzir agora** na mesma tela.
 
-## Regiões
-No menu rápido, abra **Regiões**. Com uma captura do jogo feita, adicione regiões (ou use **Detectar legenda**), escolha o idioma do texto de cada uma e toque em **Testar região**. Modelos de outros idiomas são baixados só quando você os escolhe. As regiões ficam salvas por jogo.
+## Telas avançadas
+Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma, modo e intervalo) e **Teste de captura** (diagnóstico, instalar ou remover o leitor de texto).
+
+## Roadmap
+- [x] 0.2–0.3 Tradução com Gemini/Google/OpenRouter e troca automática por cota.
+- [x] 0.4 Captura de tela e diagnóstico.
+- [x] 0.5–0.6 Leitor de texto local por idioma e editor de áreas.
+- [x] 0.6.3 Fluxo guiado "Configurar este jogo".
+- [x] 0.7.0 Tradução automática: leitor persistente, foto do recorte, verificação de mudança, cache, limites.
+- [ ] 0.7.1 Medidor de consumo (tempo, memória e CPU por ciclo) e atalho de botão para traduzir no modo manual.
+- [ ] 0.8.0 Exibição da tradução sobre o jogo: primeiro tela congelada, depois legenda ao vivo.
+- [ ] Melhoria futura: detectar a legenda automaticamente em caixas de diálogo translúcidas (hoje só funciona com texto claro de contorno escuro).
+- [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.

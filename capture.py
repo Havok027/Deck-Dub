@@ -14,7 +14,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 Run = Callable[[List[str], float], Tuple[int, str, str]]
 CAPTURE_TIMEOUT = 10.0
-ELEMENTS = ("pipewiresrc", "videoconvert", "pngenc", "jpegenc", "videoscale", "decodebin")
+ELEMENTS = ("pipewiresrc", "videoconvert", "pngenc", "jpegenc", "videoscale", "videocrop", "decodebin")
+MAX_CROP_W = 1280  # recortes mais largos são reduzidos: o texto de legenda continua legível e o OCR roda mais rápido
 
 
 def runtime_dir() -> str:
@@ -186,3 +187,75 @@ def preview_data_url(path: str, run: Run = default_run, max_raw: int = 6_000_000
             return f"data:{mime};base64," + base64.b64encode(fh.read()).decode("ascii")
     except OSError:
         return None
+
+
+def crop_pixels(crop: Any, size: Tuple[int, int]) -> Optional[Tuple[int, int, int, int]]:
+    """Recorte [x, y, w, h] em frações -> (esquerda, topo, direita, base) em pixels, todos pares.
+    São as margens a cortar de cada lado, como o videocrop pede."""
+    W, H = size
+    try:
+        x, y, w, h = [float(v) for v in crop]
+    except (TypeError, ValueError):
+        return None
+    if W < 8 or H < 8 or not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
+        return None
+    left = min(int(round(x * W)) // 2 * 2, W - 4)
+    top = min(int(round(y * H)) // 2 * 2, H - 4)
+    cw = max(4, min(int(round(w * W)) // 2 * 2, (W - left) // 2 * 2))
+    ch = max(4, min(int(round(h * H)) // 2 * 2, (H - top) // 2 * 2))
+    return left, top, W - left - cw, H - top - ch
+
+
+_TARGET: Dict[str, str] = {}
+
+
+def capture_region(out_dir: str, crop: Any, size: Tuple[int, int], run: Run = default_run,
+                   which: Callable[[str], Optional[str]] = shutil.which) -> Dict[str, Any]:
+    """Fotografa só um retângulo da tela (já recortado e, se largo, reduzido). Mais leve que a foto inteira.
+    Lembra o alvo do PipeWire que funcionou para não consultar o pw-dump a cada vez."""
+    t0 = time.monotonic()
+
+    def fail(code: str, detail: str = "") -> Dict[str, Any]:
+        return {"ok": False, "error": code, "detail": detail[:300], "ms": int((time.monotonic() - t0) * 1000)}
+
+    px = crop_pixels(crop, size)
+    if px is None:
+        return fail("no_size")
+    if not which("gst-launch-1.0"):
+        return fail("no_gst")
+    os.makedirs(out_dir, exist_ok=True)
+    left, top, right, bottom = px
+    cw = size[0] - left - right
+    scale: List[str] = []
+    if cw > MAX_CROP_W:
+        scale = ["!", "videoscale", "!", f"video/x-raw,width={MAX_CROP_W}"]
+    out = os.path.join(out_dir, "region.png")
+
+    def targets_now() -> List[str]:
+        node = find_gamescope_node(run)
+        t: List[str] = []
+        if node and node.get("id") is not None:
+            t.append(f"path={node['id']}")
+            if node.get("serial") is not None:
+                t.append(f"target-object={node['serial']}")
+        return t + ["target-object=gamescope"]
+
+    rounds: List[List[str]] = ([[_TARGET["t"]]] if _TARGET.get("t") else []) + [[]]  # [] = descobrir de novo
+    last = ""
+    for r in rounds:
+        targets = r or targets_now()
+        for tgt in targets:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+            cmd = ["gst-launch-1.0", "-q", "pipewiresrc", tgt, "num-buffers=1", "!", "videoconvert", "!",
+                   "videocrop", f"left={left}", f"top={top}", f"right={right}", f"bottom={bottom}", *scale,
+                   "!", "videoconvert", "!", "pngenc", "!", "filesink", f"location={out}"]
+            rc, _, err = run(cmd, CAPTURE_TIMEOUT)
+            if rc == 0 and os.path.isfile(out) and os.path.getsize(out) > 200:
+                _TARGET["t"] = tgt
+                return {"ok": True, "file": out, "bytes": os.path.getsize(out), "ms": int((time.monotonic() - t0) * 1000)}
+            last = f"{tgt}: {err.strip() or 'rc ' + str(rc)}"
+        _TARGET.clear()
+    return fail("timeout" if "tempo esgotado" in last else "gst_failed", last)

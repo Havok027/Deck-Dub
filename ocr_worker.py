@@ -4,6 +4,7 @@ para a pasta de pacotes que o Deck-Dub instalou. Subcomandos:
   detect   --image P                       (sugere retângulos de legenda pela cor)
   langs    --image P --models DIR --families a,b [--crop x y w h]
   selftest --models DIR --lang FAMILIA
+  serve    [--threads N]                   (fica rodando; recebe um JSON por linha na entrada padrão)
 Coordenadas de recorte e de saída são frações (0 a 1) da imagem inteira.
 A última linha impressa começa com @@RESULT@@ e traz o JSON do resultado."""
 import json
@@ -57,6 +58,16 @@ def to_rects(lines, off, size):
     return lines
 
 
+def crop_box(W, H, crop):
+    """Retângulo (x0, y0, x1, y1) em pixels para um recorte em frações [x, y, w, h]."""
+    x, y, w, h = [float(v) for v in crop]
+    x0 = max(0, min(W - 1, int(round(x * W))))
+    y0 = max(0, min(H - 1, int(round(y * H))))
+    x1 = max(x0 + 1, min(W, int(round((x + w) * W))))
+    y1 = max(y0 + 1, min(H, int(round((y + h) * H))))
+    return x0, y0, x1, y1
+
+
 def prepare(path, crop):
     """Recorta a região (frações) e salva um PNG temporário. Devolve (arquivo, (W, H), (dx, dy))."""
     from PIL import Image
@@ -64,11 +75,7 @@ def prepare(path, crop):
     W, H = img.size
     off = (0, 0)
     if crop:
-        x, y, w, h = [float(v) for v in crop]
-        x0 = max(0, min(W - 1, int(round(x * W))))
-        y0 = max(0, min(H - 1, int(round(y * H))))
-        x1 = max(x0 + 1, min(W, int(round((x + w) * W))))
-        y1 = max(y0 + 1, min(H, int(round((y + h) * H))))
+        x0, y0, x1, y1 = crop_box(W, H, crop)
         img = img.crop((x0, y0, x1, y1))
         off = (x0, y0)
     tmp = os.path.join(tempfile.gettempdir(), f"deckdub_ocr_{os.getpid()}.png")
@@ -177,6 +184,132 @@ def detect_subtitles(path, max_regions=3):
     return [r for _, r in found[:max_regions]]
 
 
+# ---------------------------------------------------------------- modo persistente
+
+THUMB_W = 48
+CHANGE_THRESHOLD = 6.0  # diferença média (0 a 255) entre duas miniaturas que conta como "mudou"
+IDLE_UNLOAD = 60.0      # segundos sem ler: descarrega o modelo da memória
+
+
+def thumb_of(img):
+    """Miniatura em tons de cinza, usada só para saber se a área mudou."""
+    import numpy as np
+    from PIL import Image
+    g = img.convert("L")
+    h = max(4, int(g.height * THUMB_W / max(1, g.width)))
+    return np.asarray(g.resize((THUMB_W, h), Image.BILINEAR), dtype=np.float32)
+
+
+def thumb_diff(a, b):
+    import numpy as np
+    if a is None or b is None or a.shape != b.shape:
+        return 255.0
+    return float(np.abs(a - b).mean())
+
+
+class Server:
+    """Mantém o modelo carregado entre leituras e lembra a última miniatura de cada área."""
+
+    def __init__(self, threads=2, now=time.time):
+        self.threads = threads
+        self.now = now
+        self.engine = None
+        self.lang = ""
+        self.models = ""
+        self.last_ocr = 0.0
+        self.areas = {}
+
+    def engine_for(self, models, lang):
+        if self.engine is None or self.lang != lang or self.models != models:
+            self.engine = None
+            import gc
+            gc.collect()
+            self.engine = load_engine(models, lang, self.threads)
+            self.lang, self.models = lang, models
+        return self.engine
+
+    def maybe_unload(self):
+        if self.engine is not None and self.now() - self.last_ocr > IDLE_UNLOAD:
+            self.engine = None
+            self.lang = self.models = ""
+            import gc
+            gc.collect()
+
+    def ocr(self, path, crop, models, lang):
+        t0 = time.time()
+        tmp, size, off = prepare(path, crop)
+        try:
+            engine = self.engine_for(models, lang)
+            loaded = time.time()
+            lines = to_rects(parse(recognize(engine, tmp)), off, size)
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        self.last_ocr = self.now()
+        return {"lines": lines, "ms": int((time.time() - loaded) * 1000), "load_ms": int((loaded - t0) * 1000)}
+
+    def scan(self, req):
+        """Só lê quando a área mudou e depois ficou parada (texto terminou de aparecer)."""
+        from PIL import Image
+        path, key = req.get("image"), str(req.get("key", "default"))
+        img = Image.open(path).convert("RGB")
+        crop = req.get("crop")
+        if crop:
+            img = img.crop(crop_box(img.width, img.height, crop))
+        th = thumb_of(img)
+        st = self.areas.get(key) or {"thumb": None, "pending": False}
+        diff = thumb_diff(st["thumb"], th)
+        thr = float(req.get("threshold", CHANGE_THRESHOLD))
+        st["thumb"] = th
+        self.areas[key] = st
+        if diff > thr:
+            st["pending"] = True
+            return {"ok": True, "state": "changing", "diff": round(diff, 2)}
+        if not st["pending"]:
+            return {"ok": True, "state": "idle", "diff": round(diff, 2)}
+        st["pending"] = False
+        res = self.ocr(path, crop, req.get("models"), str(req.get("lang", "english")))
+        return {"ok": True, "state": "read", "diff": round(diff, 2), **res}
+
+    def handle(self, req):
+        cmd = req.get("cmd")
+        if cmd == "ping":
+            return {"ok": True}
+        if cmd == "scan":
+            return self.scan(req)
+        if cmd == "read":
+            res = self.ocr(req.get("image"), req.get("crop"), req.get("models"), str(req.get("lang", "english")))
+            return {"ok": True, **res}
+        if cmd == "forget":
+            self.areas.pop(str(req.get("key", "")), None)
+            return {"ok": True}
+        return {"ok": False, "error": "comando desconhecido"}
+
+
+def serve(threads=2, stdin=None):
+    server = Server(threads)
+    for line in (stdin or sys.stdin):
+        line = line.strip()
+        if not line:
+            continue
+        rid = None
+        try:
+            req = json.loads(line)
+            rid = req.get("id")
+            if req.get("cmd") == "bye":
+                emit({"id": rid, "ok": True})
+                return 0
+            res = server.handle(req)
+        except Exception as e:  # noqa: BLE001
+            res = {"ok": False, "error": repr(e)[:300]}
+        res["id"] = rid
+        emit(res)
+        server.maybe_unload()
+    return 0
+
+
 # ---------------------------------------------------------------- linha de comando
 
 def opt(argv, name, n=1, default=None):
@@ -204,6 +337,8 @@ def main(argv):
         os.environ.setdefault("OMP_NUM_THREADS", str(threads))
         models = opt(argv, "--models")
         crop = opt(argv, "--crop", 4)
+        if cmd == "serve":
+            return serve(threads)
         if cmd == "detect":
             emit({"ok": True, "rects": detect_subtitles(opt(argv, "--image")), "ms": int((time.time() - t0) * 1000)})
             return 0

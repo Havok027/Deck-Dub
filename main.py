@@ -15,9 +15,10 @@ _VENDOR = os.path.join(_HERE, "py_modules", "vendor")
 if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
     sys.path.insert(0, _VENDOR)
 
-from capture import capture_frame, diagnose, preview_data_url  # noqa: E402
+from auto import AutoRunner, Deps, TranslationCache, read_battery  # noqa: E402
+from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
 from ocr import OcrManager  # noqa: E402
-from regions import RegionStore  # noqa: E402
+from regions import LIMITS, RegionStore  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
@@ -31,6 +32,11 @@ class Plugin:
     _last: Dict[str, Any] = {}
     _tasks: Set[Any] = set()
     _ocr: Any = None
+    _auto: Any = None
+    _cache: Any = None
+    _loop: Any = None
+    _screen: Any = (0, 0)
+    _shots = 0
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -120,6 +126,113 @@ class Plugin:
     async def save_regions(self, key: str, name: str, regions: List[Dict[str, Any]]) -> Dict[str, Any]:
         return self._regions().put(key, name, regions)
 
+    # ------------------------------------------------------------ tradução automática
+    def _auto_dir(self) -> str:
+        return os.path.join(self._runtime_base(), "auto")
+
+    def _auto_capture(self, crop: Any) -> Dict[str, Any]:
+        """Foto só do recorte. Sem o tamanho da tela (ou sem o videocrop), tira a foto inteira e o leitor recorta."""
+        d = self._auto_dir()
+        Plugin._shots += 1
+        if Plugin._shots % 100 == 0:
+            Plugin._screen = (0, 0)  # de tempos em tempos confere se a resolução do jogo mudou
+        if not Plugin._screen[0]:
+            full = capture_frame(d)
+            if not full.get("ok"):
+                return full
+            Plugin._screen = (int(full.get("w", 0)), int(full.get("h", 0)))
+            if crop is None or not Plugin._screen[0]:
+                return {"ok": True, "file": full["file"], "crop": crop}
+        res = capture_region(d, crop, Plugin._screen)
+        if res.get("ok"):
+            return res
+        full = capture_frame(d)
+        if full.get("ok"):
+            Plugin._screen = (int(full.get("w", 0)) or Plugin._screen[0], int(full.get("h", 0)) or Plugin._screen[1])
+            return {"ok": True, "file": full["file"], "crop": crop}
+        return full
+
+    def _auto_translate(self, text: str) -> Dict[str, Any]:
+        res = run_translate(text, self._load())
+        self._save_health()
+        if res.get("ok"):
+            decky.logger.info(f"auto: traduzido via {res.get('service')}/{res.get('model')} em {res.get('ms')} ms")
+        else:
+            decky.logger.warning(f"auto: tradução falhou: {res.get('error')} {res.get('detail', '')}")
+        return res
+
+    def _auto_emit(self, name: str, payload: Dict[str, Any]) -> None:
+        loop = Plugin._loop
+        if loop is None:
+            return
+        try:
+            asyncio.run_coroutine_threadsafe(decky.emit(name, json.dumps(payload, ensure_ascii=False)), loop)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _auto_runner(self) -> AutoRunner:
+        if Plugin._auto is None:
+            Plugin._cache = TranslationCache(os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "cache.json"))
+            Plugin._cache.load()
+            mgr = self._ocr_mgr()
+            deps = Deps(
+                capture=self._auto_capture,
+                scan=lambda img, key, lang, crop: mgr.scan_image(img, key, lang, crop),
+                read=lambda img, lang, crop: mgr.read_fast(img, lang, crop),
+                translate=self._auto_translate,
+                regions=lambda key: self._regions().get(key)["regions"],
+                battery=read_battery,
+                emit=self._auto_emit,
+            )
+            Plugin._auto = AutoRunner(deps, Plugin._cache, pause_pct=int(LIMITS["pause_battery"]))
+        return Plugin._auto
+
+    async def auto_start(self, key: str = "default", name: str = "") -> Dict[str, Any]:
+        if self._ocr_mgr().status()["state"] != "ready":
+            return {"ok": False, "error": "not_ready"}
+        regs = self._regions().get(key)["regions"]
+        if not any(r["mode"] == "auto" and r["enabled"] for r in regs):
+            return {"ok": False, "error": "no_auto_regions"}
+        Plugin._loop = asyncio.get_running_loop()
+        Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
+        started = self._auto_runner().start(str(key))
+        decky.logger.info(f"tradução automática {'ligada' if started else 'já estava ligada'} ({key})")
+        return {"ok": True, "started": started}
+
+    async def auto_stop(self) -> Dict[str, Any]:
+        if Plugin._auto is not None:
+            await asyncio.to_thread(Plugin._auto.stop)
+            decky.logger.info("tradução automática desligada")
+        return {"ok": True}
+
+    async def auto_status(self) -> Dict[str, Any]:
+        st = self._auto_runner().status()
+        st["ocr_server"] = self._ocr_mgr().server_info()
+        return st
+
+    async def translate_region_now(self, key: str, region_id: str) -> Dict[str, Any]:
+        """Leitura manual de uma área: foto, OCR e, só se achar palavras, tradução."""
+        regs = self._regions().get(key)["regions"]
+        r = next((x for x in regs if x["id"] == region_id), None)
+        if r is None:
+            return {"ok": False, "error": "unknown"}
+        if self._ocr_mgr().status()["state"] != "ready":
+            return {"ok": False, "error": "not_ready"}
+        Plugin._loop = asyncio.get_running_loop()
+        Plugin._screen = (0, 0)
+        return await asyncio.to_thread(self._auto_runner().once, str(key), r)
+
+    async def _housekeeping(self) -> None:
+        while True:
+            await asyncio.sleep(30)
+            try:
+                if Plugin._ocr is not None:
+                    Plugin._ocr.idle_check()
+                if Plugin._cache is not None:
+                    await asyncio.to_thread(Plugin._cache.save)
+            except Exception as e:  # noqa: BLE001
+                decky.logger.warning(f"manutenção falhou: {e!r}")
+
     async def _capture_job(self, delay: int) -> None:
         res: Dict[str, Any]
         try:
@@ -133,6 +246,8 @@ class Plugin:
         finally:
             Plugin._capturing = False
         res["at"] = time.time()
+        if res.get("ok") and res.get("w"):
+            Plugin._screen = (int(res["w"]), int(res["h"]))
         Plugin._last = res
         if res.get("ok"):
             decky.logger.info(f"captura ok {res.get('w')}x{res.get('h')} em {res.get('ms')} ms via {res.get('method')}")
@@ -193,7 +308,19 @@ class Plugin:
                 cooldown_restore(json.load(fh))
         except (OSError, ValueError):
             pass
+        task = asyncio.create_task(self._housekeeping())
+        Plugin._tasks.add(task)
+        task.add_done_callback(Plugin._tasks.discard)
         decky.logger.info("Deck-Dub iniciado")
 
     async def _unload(self):
+        try:
+            if Plugin._auto is not None:
+                Plugin._auto.stop()
+            if Plugin._ocr is not None:
+                Plugin._ocr.shutdown_server()
+        except Exception:  # noqa: BLE001
+            pass
+        for t in list(Plugin._tasks):
+            t.cancel()
         decky.logger.info("Deck-Dub encerrado")
