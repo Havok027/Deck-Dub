@@ -1,7 +1,7 @@
 import { DropdownItem, Focusable, Navigation, Router, SliderField, ToggleField } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { getLastCapture, getRegions, ocrDetectLang, ocrDetectRegions, ocrInstallFamily, ocrRead, ocrStatus, saveRegions } from "./api";
-import { newFinds, unionBox } from "./areas";
+import { fromFinds, unionBox } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -189,20 +189,13 @@ export default function RegionsPage() {
       setMsg(t("rg_found_none"));
       return;
     }
-    if (regions.length >= maxRegions) {
-      setMsg(t("rg_max"));
-      return;
-    }
-    const fresh = newFinds(regions, rects, maxRegions);
-    if (fresh.length === 0) {
-      setMsg(t("rg_found_dup"));
-      return;
-    }
-    const added = fresh.map((q) => newRegion({ x: q[0], y: q[1], w: q[2], h: q[3] }));
-    setRegions((rs) => [...rs, ...added]);
-    setSel(added[0].id);
-    setDirty(true);
-    setMsg(t("rg_found", { n: added.length }));
+    // Igual ao guia: substitui as áreas anteriores pelas achadas e já salva.
+    const list = fromFinds(regions, rects, maxRegions);
+    const p = await saveRegions(key, gameName, list);
+    const had = regions.length > 0;
+    apply(p);
+    setJoining(false);
+    setMsg(t(had ? "rg_found_replaced" : "rg_found", { n: p.regions.length }));
   });
 
   const onTest = () => run(async () => {

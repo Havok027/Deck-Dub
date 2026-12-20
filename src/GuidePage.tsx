@@ -2,7 +2,7 @@ import { addEventListener, removeEventListener } from "@decky/api";
 import { Focusable, Navigation, Router } from "@decky/ui";
 import { useEffect, useState } from "react";
 import { captureNow, diagnoseCapture, getLastCapture, getRegions, ocrDetectRegions, ocrInstall, ocrRead, ocrStatus, saveRegions, translateText } from "./api";
-import { newFinds } from "./areas";
+import { fromFinds } from "./areas";
 import { t, te } from "./i18n";
 import Signature from "./Signature";
 import { CSS_ALL } from "./styles";
@@ -139,13 +139,9 @@ export default function GuidePage() {
       setMsg(t("rg_found_none"));
       return;
     }
-    const fresh = newFinds(regions, rects, 6);
-    if (fresh.length === 0) {
-      setMsg(t("rg_found_dup"));
-      return;
-    }
-    await persist([...regions, ...fresh.map((q) => newRegion({ id: `r${Date.now().toString(36)}${seq++}`, x: q[0], y: q[1], w: q[2], h: q[3] }))]);
-    setMsg(t("rg_found", { n: fresh.length }));
+    const list = fromFinds(regions, rects, 6);
+    await persist(list);
+    setMsg(t(regions.length > 0 ? "rg_found_replaced" : "rg_found", { n: list.length }));
   });
 
   const onTestAll = () => run(async () => {

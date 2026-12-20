@@ -28,3 +28,13 @@ export const unionBox = (list: Array<{ x: number; y: number; w: number; h: numbe
   const y1 = Math.max(...list.map((r) => r.y + r.h));
   return { x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) };
 };
+
+/** Áreas novas a partir dos textos achados. Substitui as anteriores (sem duplicar) e herda idioma e modo da primeira. */
+export const fromFinds = (old: Region[], rects: number[][], max: number): Region[] => {
+  const base = old[0];
+  const stamp = Date.now().toString(36);
+  return newFinds([], rects, max).map((q, i) => ({
+    id: `r${stamp}${i}`, name: "", x: q[0], y: q[1], w: q[2], h: q[3],
+    lang: base?.lang ?? "english", mode: base?.mode ?? "manual", interval: base?.interval ?? 2, enabled: true,
+  }));
+};

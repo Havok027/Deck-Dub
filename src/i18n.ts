@@ -135,6 +135,7 @@ const PT: Dict = {
   rg_join_cancel: "Cancelar união",
   rg_joined: "Áreas unidas. Lembre de salvar.",
   rg_join_hint: "Toque no número da área que quer unir com a área {n}.",
+  rg_found_replaced: "{n} áreas de texto encontradas. As anteriores foram substituídas.",
 };
 const EN: Dict = {
   app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -271,6 +272,7 @@ const EN: Dict = {
   rg_join_cancel: "Cancel merge",
   rg_joined: "Areas merged. Remember to save.",
   rg_join_hint: "Tap the number of the area to merge with area {n}.",
+  rg_found_replaced: "{n} text areas found. The previous ones were replaced.",
 };
 const ES: Dict = {
   app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -407,6 +409,7 @@ const ES: Dict = {
   rg_join_cancel: "Cancelar unión",
   rg_joined: "Áreas unidas. Recuerda guardar.",
   rg_join_hint: "Toca el número del área que quieres unir con el área {n}.",
+  rg_found_replaced: "{n} áreas de texto encontradas. Las anteriores fueron reemplazadas.",
 };
 
 const TABLES: Record<string, Dict> = { pt: PT, en: EN, es: ES };

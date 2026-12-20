@@ -8,7 +8,7 @@ test("fluxo guiado tem textos nos 3 idiomas e rota registrada", () => {
   for (const k of ["guide_open", "g_s1", "g_s4", "g_s5", "g_run", "g_t_ok", "auto_open", "auto_on", "auto_found_none", "err_no_auto_regions",
     "rg_find", "rg_found_dup", "rg_grp_pos", "rg_grp_when", "rg_grp_lang", "rg_jump", "rg_j1", "rg_j2", "rg_j3", "rg_jump_hint",
     "rg_when_manual", "rg_when_auto", "rg_interval_hint", "rg_lang_hint", "rg_full_hint",
-    "rg_join", "rg_join_all", "rg_join_cancel", "rg_joined", "rg_join_hint"]) {
+    "rg_join", "rg_join_all", "rg_join_cancel", "rg_joined", "rg_join_hint", "rg_found_replaced"]) {
     assert.strictEqual(i18n.split(`${k}:`).length - 1, 3, k);
   }
   const idx = fs.readFileSync(path.join(__dirname, "..", "src", "index.tsx"), "utf8");
@@ -23,5 +23,6 @@ test("editor tem os grupos e o botão único de achar textos", () => {
   }
   assert.ok(!src.includes("rg_detect_sub") && !src.includes("rg_step"));
   const guide = fs.readFileSync(path.join(__dirname, "..", "src", "GuidePage.tsx"), "utf8");
-  assert.ok(guide.includes("newFinds") && src.includes("newFinds"));
+  assert.ok(guide.includes("fromFinds") && src.includes("fromFinds"));
+  assert.ok(!guide.includes("newFinds(regions") && !src.includes("newFinds(regions"));
 });
