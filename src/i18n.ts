@@ -169,7 +169,8 @@ const PT: Dict = {
   ovl_sec: "Tela por cima do jogo",
   ovl_enable: "Mostrar tradução por cima do jogo",
   ovl_phase_off: "Aguardando a tradução automática",
-  ovl_phase_A: "Fase A (camada do Steam — só com o menu aberto)",
+  ovl_phase_ui: "Camada do Steam por cima do jogo (sem QAM)",
+  ovl_phase_A: "Fase A (sem composição do Steam — só com o menu aberto)",
   ovl_phase_B: "Fase B (camada do sistema — por cima do jogo)",
   ovl_hint: "Sempre ligada com a tradução automática: as boxes aparecem por cima do jogo, sem abrir o menu rápido.",
   mg_sec: "MangoHud (sem gastar tokens)",
@@ -179,7 +180,7 @@ const PT: Dict = {
   mg_none: "Nenhum log recente do MangoHud. Nas opções de inicialização do jogo, use:",
   mg_dir: "Crie a pasta antes com: mkdir -p /tmp/MangoHud",
   auto_boxes: "{n} box(es)",
-  ovl_phase_a_warn: "Atenção: assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando a camada do sistema de novo ({e}).",
+  ovl_phase_a_warn: "Atenção: o Steam não expôs a composição e a camada do sistema falhou ({e}); assim a tradução só aparece com o menu rápido (QAM) aberto. Tentando de novo.",
   warn_fullscreen_disabled: "Região de tela cheia desativada: use Achar textos para criar boxes rentes às escritas.",
 };
 const EN: Dict = {
@@ -351,7 +352,8 @@ const EN: Dict = {
   ovl_sec: "Overlay on the game",
   ovl_enable: "Show translation over the game",
   ovl_phase_off: "Waiting for automatic translation",
-  ovl_phase_A: "Phase A (Steam layer — only with the menu open)",
+  ovl_phase_ui: "Steam layer over the game (no QAM needed)",
+  ovl_phase_A: "Phase A (no Steam composition — only with the menu open)",
   ovl_phase_B: "Phase B (system layer — over the game)",
   ovl_hint: "Always on with automatic translation: the boxes appear over the game, without opening the quick menu.",
   mg_sec: "MangoHud (no tokens used)",
@@ -361,7 +363,7 @@ const EN: Dict = {
   mg_none: "No recent MangoHud log. In the game's launch options, use:",
   mg_dir: "Create the folder first with: mkdir -p /tmp/MangoHud",
   auto_boxes: "{n} box(es)",
-  ovl_phase_a_warn: "Warning: like this the translation only appears with the quick menu (QAM) open. Retrying the system layer ({e}).",
+  ovl_phase_a_warn: "Warning: Steam did not expose composition and the system layer failed ({e}); like this the translation only appears with the quick menu (QAM) open. Retrying.",
   warn_fullscreen_disabled: "Full-screen region disabled: use Find text to create boxes tight around the writing.",
 };
 const ES: Dict = {
@@ -533,7 +535,8 @@ const ES: Dict = {
   ovl_sec: "Capa sobre el juego",
   ovl_enable: "Mostrar traducción sobre el juego",
   ovl_phase_off: "Esperando la traducción automática",
-  ovl_phase_A: "Fase A (capa de Steam — solo con el menú abierto)",
+  ovl_phase_ui: "Capa de Steam sobre el juego (sin QAM)",
+  ovl_phase_A: "Fase A (sin composición de Steam — solo con el menú abierto)",
   ovl_phase_B: "Fase B (capa del sistema — sobre el juego)",
   ovl_hint: "Siempre activa con la traducción automática: las cajas aparecen sobre el juego, sin abrir el menú rápido.",
   mg_sec: "MangoHud (sin gastar tokens)",
@@ -543,7 +546,7 @@ const ES: Dict = {
   mg_none: "Sin log reciente de MangoHud. En las opciones de inicio del juego, usa:",
   mg_dir: "Crea antes la carpeta con: mkdir -p /tmp/MangoHud",
   auto_boxes: "{n} caja(s)",
-  ovl_phase_a_warn: "Atención: así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando la capa del sistema ({e}).",
+  ovl_phase_a_warn: "Atención: Steam no expuso la composición y la capa del sistema falló ({e}); así la traducción solo aparece con el menú rápido (QAM) abierto. Reintentando.",
   warn_fullscreen_disabled: "Región de pantalla completa desactivada: usa Buscar textos para crear cajas ajustadas a la escritura.",
 };
 

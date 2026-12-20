@@ -201,13 +201,14 @@ export interface ScreenResult {
 }
 
 export interface OverlayView {
-  phase: "off" | "A" | "B";
+  phase: "off" | "ui" | "A" | "B";
   auto: boolean;
   enabled: boolean;
   helper: boolean;
   helper_error: string;
   helper_stage?: string;
   configuring?: boolean;
+  composition?: boolean | null;
   visible_without_qam?: boolean;
   items: { id: string; rect: number[]; text: string }[];
 }

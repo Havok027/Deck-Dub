@@ -30,6 +30,7 @@ export const setShortcut = callable<[lo: string, hi: string], { lo: string; hi: 
 export const getOverlay = callable<[], OverlayView>("get_overlay");
 export const setOverlay = callable<[enabled: boolean, helper: boolean], OverlayView>("set_overlay");
 export const setOverlayConfiguring = callable<[active: boolean], OverlayView>("set_overlay_configuring");
+export const setOverlayComposition = callable<[available: boolean], OverlayView>("set_overlay_composition");
 export const mangoStatus = callable<[], MangoStatus>("mango_status");
 export const getInputCfg = callable<[], InputCfg>("get_input_cfg");
 export const setInputAction = callable<[action: string], InputCfg>("set_input_action");

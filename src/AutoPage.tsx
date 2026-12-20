@@ -104,7 +104,7 @@ export default function AutoPage() {
         })}
         <div className="px-label" style={{ marginTop: 14 }}>{t("ovl_sec")}</div>
         <div>{t(`ovl_phase_${ovl?.phase ?? "off"}`)}</div>
-        {ovl?.phase === "A" ? <div>{t("ovl_phase_a_warn", { e: ovl.helper_error || "?" })}</div> : null}
+        {ovl?.phase === "A" ? <div>{t("ovl_phase_a_warn", { e: `${ovl.helper_error || "?"}${ovl.helper_stage ? ` @${ovl.helper_stage}` : ""}` })}</div> : null}
         <div className="px-hint" style={{ padding: 0 }}>{t("ovl_hint")}</div>
         <div className="px-label" style={{ marginTop: 14 }}>{t("mg_sec")}</div>
         {mg?.found ? (

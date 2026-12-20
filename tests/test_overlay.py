@@ -39,7 +39,9 @@ class FakeHelper:
         self.alive = False
 
 
-def ctl(helper, cfg=None, now=None):
+def ctl(helper, cfg=None, now=None, composition=False):
+    # composition=False: front sem hook do Steam -> caminho do helper X11 (testes
+    # antigos). O caminho principal (composição) tem testes próprios abaixo.
     d = tempfile.mkdtemp()
     path = os.path.join(d, "overlay.json")
     if cfg is not None:
@@ -47,7 +49,10 @@ def ctl(helper, cfg=None, now=None):
             json.dump(cfg, fh)
     events = []
     kw = {"now": now} if now else {}
-    return overlay.OverlayController(path, helper, lambda n, p: events.append((n, p)), **kw), events
+    c = overlay.OverlayController(path, helper, lambda n, p: events.append((n, p)), **kw)
+    if composition is not None:
+        c.set_composition(composition)
+    return c, events
 
 
 class StateTest(unittest.TestCase):
@@ -202,6 +207,85 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(ev, [])
 
 
+class CompositionTest(unittest.TestCase):
+    """0.8.5: caminho principal é front + composição Notification do Steam."""
+
+    BOX = {"id": "r1.0", "rect": [0.2, 0.8, 0.6, 0.04], "text": "JOGAR"}
+
+    def test_ui_phase_is_default_and_helper_never_starts(self):
+        h = FakeHelper()
+        c, ev = ctl(h, composition=None)  # front ainda não informou
+        c.on_auto_start(REGS)
+        self.assertEqual(c.phase, "ui")
+        self.assertEqual(h.starts, 0)  # helper X11 nem é tentado
+        self.assertTrue(c.view()["visible_without_qam"])
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual([i["text"] for i in ev[-1][1]["items"]], ["JOGAR"])  # front desenha
+        self.assertEqual(h.sent, [])
+
+    def test_composition_reported_available_stops_helper(self):
+        h = FakeHelper()
+        c, ev = ctl(h)  # sem composição: helper assume
+        c.on_auto_start(REGS)
+        self.assertEqual(c.phase, "B")
+        c.set_composition(True)  # front achou o hook depois
+        self.assertEqual(c.phase, "ui")
+        self.assertFalse(h.alive)  # sem boxes duplas
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual([i["text"] for i in ev[-1][1]["items"]], ["JOGAR"])
+
+    def test_no_composition_falls_back_to_helper_then_phase_a(self):
+        h = FakeHelper(ok=False)
+        c, ev = ctl(h, composition=None)
+        c.on_auto_start(REGS)
+        self.assertEqual(c.phase, "ui")
+        c.set_composition(False)  # Steam não expôs o hook
+        self.assertEqual(c.phase, "A")  # helper também falhou: motivo exposto
+        self.assertEqual(c.view()["helper_error"], "no_display")
+        self.assertFalse(c.view()["visible_without_qam"])
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual([i["text"] for i in ev[-1][1]["items"]], ["JOGAR"])
+
+    def test_configuring_pauses_ui_boxes(self):
+        c, ev = ctl(FakeHelper(), composition=True)
+        c.on_auto_start(REGS)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+        c.set_configuring(True)
+        self.assertEqual(ev[-1][1]["items"], [])
+        self.assertFalse(ev[-1][1]["visible_without_qam"])
+        c.set_configuring(False)
+        self.assertEqual(len(ev[-1][1]["items"]), 1)
+
+
+class X11SignaturesTest(unittest.TestCase):
+    """0.8.5: exit -11 no aparelho — nenhuma função X11 sem argtypes/restype."""
+
+    def test_all_signatures_declared(self):
+        try:
+            x11, xfix = overlay_x11.load_libs()
+        except OSError as e:
+            self.skipTest(f"libs X11 ausentes: {e}")
+        import ctypes
+        for name in ("XOpenDisplay", "XCloseDisplay", "XDefaultScreen", "XDisplayWidth",
+                     "XDisplayHeight", "XDefaultRootWindow", "XMatchVisualInfo",
+                     "XLoadQueryFont", "XCreateColormap", "XCreateWindow", "XInternAtom",
+                     "XChangeProperty", "XCreateGC", "XSetFont", "XMapRaised", "XFlush",
+                     "XClearWindow", "XSetForeground", "XFillRectangle", "XDrawString",
+                     "XTextWidth", "XConnectionNumber", "XPending", "XNextEvent",
+                     "XDestroyWindow"):
+            fn = getattr(x11, name)
+            self.assertIsNotNone(fn.argtypes, name)
+            self.assertIsNotNone(fn.restype, name)
+        # XID é unsigned long (64 bits), nunca C int truncado.
+        self.assertIs(x11.XCreateWindow.argtypes[1], ctypes.c_ulong)   # parent
+        self.assertIs(x11.XChangeProperty.argtypes[1], ctypes.c_ulong)  # window
+        self.assertIs(x11.XChangeProperty.argtypes[2], ctypes.c_ulong)  # atom
+        self.assertIs(x11.XSetFont.argtypes[2], ctypes.c_ulong)         # font
+        self.assertIs(xfix.XFixesSetWindowShapeRegion.argtypes[1], ctypes.c_ulong)
+        self.assertIs(xfix.XFixesSetWindowShapeRegion.argtypes[5], ctypes.c_ulong)
+
+
 class X11HelperPureTest(unittest.TestCase):
     def test_wrap(self):
         w = overlay_x11.wrap("aa bb cc dd", 5, len)
@@ -260,6 +344,17 @@ class HelperStartTest(unittest.TestCase):
         self.assertIn("libX11", h.error)
         self.assertNotIn("timeout", h.error)
         self.assertEqual(h.stage, "libs")
+
+    def test_segv_reports_exit_stage_and_line(self):
+        # Reproduz o exit -11 da 0.8.4: erro tem que dizer a etapa e a linha.
+        h = self._helper("import faulthandler, os, signal, sys\n"
+                         "faulthandler.enable(file=sys.stderr)\n"
+                         "print('STAGE window/create', flush=True)\n"
+                         "os.kill(os.getpid(), signal.SIGSEGV)\n")
+        self.assertFalse(h.start())
+        self.assertIn("exit -11", h.error)
+        self.assertIn("@window/create", h.error)
+        self.assertIn("line", h.error)
 
     def test_err_line_is_reported(self):
         h = self._helper("print('STAGE display :0 auth=no', flush=True); print('ERR no_display', flush=True)\n")
