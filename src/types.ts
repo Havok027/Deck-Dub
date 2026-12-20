@@ -184,6 +184,7 @@ export interface AutoStatus {
   cache: number;
   uptime: number;
   battery: { pct: number; charging: boolean } | null;
+  overlay?: { phase: string; boxes: number; helper_error: string; qam_open: boolean };
 }
 
 export interface OnceResult {
@@ -234,6 +235,7 @@ export interface OverlayView {
   style?: BoxStyle;
   composition?: boolean | null;
   visible_without_qam?: boolean;
+  boxes?: number;
   items: { id: string; rect: number[]; text: string }[];
 }
 

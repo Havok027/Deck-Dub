@@ -116,3 +116,20 @@ test("0.8.8: painel nativo do Decky, toggle otimista, sem larguras que vazam", (
   assert.ok(!css.includes(".px-qam .px-own { margin")); // botão do painel não força 100%
   assert.ok(css.includes("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)")); // cores/modo lado a lado
 });
+
+test("0.8.9: sair do jogo desativa; linha de status no painel", () => {
+  const gw = src("gamewatch.ts");
+  assert.ok(gw.includes("RegisterForAppLifetimeNotifications")); // sinal do Steam
+  assert.ok(gw.includes("MainRunningApp")); // reserva sem polling agressivo
+  assert.ok(gw.includes("seenMain")); // fechar ferramenta não desativa
+  assert.ok(gw.includes("4000")); // conferência espaçada
+  const idx = src("index.tsx");
+  assert.ok(idx.includes("startGameExitWatch") && idx.includes("gameExited"));
+  assert.ok(idx.includes("stopGameWatch()")); // limpa ao desmontar
+  assert.ok(src("api.ts").includes('"game_exited"'));
+  const q = src("QamPanel.tsx");
+  assert.ok(q.includes('t("qam_status"')); // fase · leituras · boxes
+  assert.ok(q.includes("helper_error")); // erro visível na foto do painel
+  const i18n = src("i18n.ts");
+  assert.strictEqual((i18n.match(/\bqam_status:/g) || []).length, 3);
+});

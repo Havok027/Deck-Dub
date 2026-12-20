@@ -4,7 +4,7 @@ import { FaKey } from "react-icons/fa";
 import { autoStart, autoStatus, autoStop, getSettings, ocrInstallFamily, ocrStatus, ping, saveSettings } from "./api";
 import { lang, t, te } from "./i18n";
 import { CSS_ALL } from "./styles";
-import type { OcrStatus, Settings } from "./types";
+import type { AutoStatus, OcrStatus, Settings } from "./types";
 import { ROUTE, ROUTE_GUIDE } from "./types";
 import { resetGuideToPhoto } from "./GuidePage";
 import { GButton, useQamPause } from "./ui";
@@ -28,6 +28,7 @@ export default function QamPanel() {
   const [version, setVersion] = useState("");
   const [dlBusy, setDlBusy] = useState(false);
   const [ocr, setOcr] = useState<OcrStatus | null>(null);
+  const [status, setStatus] = useState<AutoStatus | null>(null);
   const [msg, setMsg] = useState("");
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,6 +42,7 @@ export default function QamPanel() {
     ocrStatus().then(setOcr).catch(() => undefined);
     ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
     const poll = () => autoStatus().then((s) => {
+      setStatus(s);
       const running = !!s.running;
       if (toggleWant.current !== null && running !== toggleWant.current
           && Date.now() - toggleAt.current < 8000) return; // ainda confirmando
@@ -149,6 +151,21 @@ export default function QamPanel() {
         {msg && (
           <PanelSectionRow>
             <div className="px-qam-msg">{msg}</div>
+          </PanelSectionRow>
+        )}
+        {on && status && (
+          // Linha discreta de diagnóstico (0.8.9): fase, leituras, boxes e
+          // erro — dá para fotografar o painel em vez de caçar log.
+          <PanelSectionRow>
+            <div className="px-qam-msg">
+              {t("qam_status", {
+                phase: t(`ovl_phase_${status.overlay?.phase ?? "off"}`),
+                reads: status.totals?.ocr ?? 0,
+                boxes: status.overlay?.boxes ?? 0,
+              })}
+              {(status.overlay?.helper_error || status.error)
+                ? ` · ${status.overlay?.helper_error || status.error}` : ""}
+            </div>
           </PanelSectionRow>
         )}
       </PanelSection>

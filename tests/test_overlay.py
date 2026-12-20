@@ -18,26 +18,40 @@ REGS = [{"id": "r1", "x": 0.1, "y": 0.7, "w": 0.8, "h": 0.2, "enabled": True},
 
 
 class FakeHelper:
+    """Espelha a API do Helper real (`running`); `alive` é só alias, como lá.
+
+    Na 0.8.8 o fake tinha `alive` e o Helper real não — o controlador
+    consultava `helper.alive`, os testes passavam e no aparelho o ligar
+    morria com AttributeError sem nenhuma box (0.8.9)."""
+
     def __init__(self, ok=True):
-        self.ok, self.error, self.sent, self.alive = ok, "" if ok else "no_display", [], False
+        self.ok, self.error, self.sent, self.running = ok, "" if ok else "no_display", [], False
         self.starts = 0
+
+    @property
+    def alive(self):
+        return self.running
+
+    @alive.setter
+    def alive(self, value):
+        self.running = bool(value)
 
     def start(self):
         self.starts += 1
-        self.alive = self.ok
+        self.running = self.ok
         if self.ok:
             self.error = ""
         return self.ok
 
     def send(self, items, style=None):
-        if not self.alive:
+        if not self.running:
             return False
         self.sent.append(items)
         self.styles = getattr(self, "styles", []) + [style]
         return True
 
     def stop(self):
-        self.alive = False
+        self.running = False
 
 
 def ctl(helper, cfg=None, now=None, composition=False):
@@ -544,6 +558,78 @@ class SlowHelperTest(unittest.TestCase):
         time.sleep(2.2)  # boot tardio não religa o overlay desligado
         self.assertEqual(c.phase, "off")
         self.assertFalse(h.alive)
+
+
+class BoxesRegression089Test(unittest.TestCase):
+    """0.8.9: no teste real da 0.8.8 nenhuma box aparecia em configuração
+    nenhuma. Causa: o controlador consultava `helper.alive`, que só existia
+    no fake — no Helper real era AttributeError ao ligar."""
+
+    BOX = {"id": "r1.0", "rect": [0.2, 0.8, 0.6, 0.04], "text": "JOGAR"}
+
+    def test_real_helper_api_and_start_path(self):
+        h = overlay.Helper(os.path.join(ROOT, overlay.HELPER))
+        self.assertFalse(h.running)
+        self.assertFalse(h.alive)  # alias existe no Helper real
+        sent = []
+        h.start = lambda: True  # sem spawn: exercita o caminho do controlador
+        h.send = lambda items, style=None: sent.append(items) or True
+        h.stop = lambda: None
+        orig_running = type(h).running
+        type(h).running = property(lambda self: True)
+        try:
+            c, ev = ctl(h)  # composition=False: caminho do aparelho (Fase B)
+            c.on_auto_start(REGS)  # não pode levantar AttributeError
+            self.assertEqual(c.phase, "B")
+            c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+            self.assertEqual(sent[-1], [self.BOX])
+            self.assertEqual(c.view()["boxes"], 1)
+        finally:
+            type(h).running = orig_running
+
+    def test_composition_reported_while_qam_open_still_starts_helper(self):
+        h = FakeHelper()
+        c, ev = ctl(h, composition=None)  # front ainda não avisou
+        c.on_auto_start(REGS)
+        self.assertEqual(c.phase, "ui")
+        c.set_qam(True)  # painel aberto quando o front avisa que não há hook
+        c.set_composition(False)
+        self.assertEqual(c.phase, "B")  # helper sobe mesmo oculto
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(h.sent[-1], [])  # oculto com QAM: nada sobre as configs
+        c.set_qam(False)  # fechou o QAM: boxes republicadas no helper
+        self.assertEqual(h.sent[-1], [self.BOX])
+        self.assertTrue(c.view()["visible_without_qam"])
+
+    def test_ui_phase_without_hook_heals_to_helper_on_push(self):
+        h = FakeHelper()
+        c, ev = ctl(h, composition=None)
+        c.on_auto_start(REGS)
+        c.composition = False  # aviso perdido/chegou fora de ordem
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(c.phase, "B")
+        self.assertEqual(h.sent[-1], [self.BOX])
+
+    def test_event_with_display_off_relights_it(self):
+        h = FakeHelper()
+        c, ev = ctl(h)
+        c.on_auto_start(REGS)
+        c.phase = "off"  # exibição caiu com o ciclo ligado
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(c.phase, "B")
+        self.assertEqual(h.sent[-1], [self.BOX])
+
+    def test_react_layer_boxes_when_composition_available(self):
+        h = FakeHelper()
+        c, ev = ctl(h, composition=True)
+        c.on_auto_start(REGS)
+        c.set_qam(True)
+        c.on_event("auto_translation", {"region": "r1", "items": [self.BOX]})
+        self.assertEqual(ev[-1][1]["items"], [])  # QAM aberto: oculto
+        c.set_qam(False)
+        self.assertEqual(c.phase, "ui")
+        self.assertEqual(ev[-1][1]["items"], [self.BOX])  # React desenha sem QAM
+        self.assertFalse(h.alive)  # sem boxes duplas
 
 
 if __name__ == "__main__":

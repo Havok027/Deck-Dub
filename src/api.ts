@@ -21,6 +21,7 @@ export const saveRegions = callable<[key: string, name: string, regions: Region[
 export const ocrRemove = callable<[], { removed: boolean }>("ocr_remove");
 export const autoStart = callable<[key: string, name: string], { ok: boolean; started?: boolean; error?: string }>("auto_start");
 export const autoStop = callable<[], { ok: boolean }>("auto_stop");
+export const gameExited = callable<[appid: string], { ok: boolean; stopped: boolean }>("game_exited");
 export const autoStatus = callable<[], AutoStatus>("auto_status");
 export const translateRegionNow = callable<[key: string, regionId: string], OnceResult>("translate_region_now");
 export const screenTranslate = callable<[key: string, name: string, delay: number], { started: boolean; error?: string; delay?: number }>("screen_translate");

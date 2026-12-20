@@ -93,5 +93,57 @@ class CaptureWatchdogTest(unittest.TestCase):
         asyncio.run(scenario())
 
 
+class GameExitedTest(unittest.TestCase):
+    """0.8.9: sair do jogo desativa o tradutor e limpa as boxes."""
+
+    def setUp(self):
+        self.old_auto, self.old_ovl = main.Plugin._auto, main.Plugin._ovl
+
+        class FakeAuto:
+            running = True
+            key = "12345"
+            stopped = False
+
+            def stop(self, wait_s=1.2):
+                self.running = False
+                self.stopped = True
+                return True
+
+        class FakeOvl:
+            auto = True
+            cleared = False
+
+            def on_auto_stop(self):
+                self.auto = False
+                self.cleared = True
+
+        self.auto, self.ovl = FakeAuto(), FakeOvl()
+        main.Plugin._auto, main.Plugin._ovl = self.auto, self.ovl
+
+    def tearDown(self):
+        main.Plugin._auto, main.Plugin._ovl = self.old_auto, self.old_ovl
+
+    def test_exit_of_translator_game_stops_and_clears(self):
+        async def scenario():
+            plugin = main.Plugin()
+            r = await plugin.game_exited("999")  # outro app fechou: não desliga
+            self.assertFalse(r["stopped"])
+            self.assertTrue(self.auto.running)
+            r = await plugin.game_exited("12345")  # saiu do jogo do tradutor
+            self.assertTrue(r["stopped"])
+            self.assertFalse(self.auto.running)
+            self.assertTrue(self.ovl.cleared)  # boxes/helper/composição limpos
+            r = await plugin.game_exited("12345")  # repetido: sem efeito
+            self.assertFalse(r["stopped"])
+
+        asyncio.run(scenario())
+
+    def test_started_without_game_stops_on_any_game_exit(self):
+        self.auto.key = "default"
+        r = asyncio.run(main.Plugin().game_exited("777"))
+        self.assertTrue(r["stopped"])
+        self.assertFalse(self.auto.running)
+
+
 if __name__ == "__main__":
     unittest.main()

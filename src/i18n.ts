@@ -200,7 +200,8 @@ const PT: Dict = {
   lang_download: "Baixar modelo ({mb} MB)", lang_downloading: "Baixando modelo...",
   lang_download_err: "Falha ao baixar o modelo. Veja a conexão e tente de novo.",
   lang_ready: "Modelo pronto neste aparelho.",
-  qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido.",
+  qam_hint_boxes: "As legendas aparecem sobre o jogo ao fechar o menu rápido. Ao sair do jogo, o tradutor desativa sozinho.",
+  qam_status: "{phase} · Leituras {reads} · Boxes {boxes}",
 };
 const EN: Dict = {
   app: "Deck-Dub", open: "Open page", close: "Close", back: "Back", sign: "by Havok027",
@@ -402,7 +403,8 @@ const EN: Dict = {
   lang_download: "Download model ({mb} MB)", lang_downloading: "Downloading model...",
   lang_download_err: "Model download failed. Check the connection and try again.",
   lang_ready: "Model ready on this device.",
-  qam_hint_boxes: "Subtitles appear over the game when you close the quick menu.",
+  qam_hint_boxes: "Subtitles appear over the game when you close the quick menu. Leaving the game turns the translator off by itself.",
+  qam_status: "{phase} · Reads {reads} · Boxes {boxes}",
 };
 const ES: Dict = {
   app: "Deck-Dub", open: "Abrir página", close: "Cerrar", back: "Volver", sign: "by Havok027",
@@ -604,7 +606,8 @@ const ES: Dict = {
   lang_download: "Descargar modelo ({mb} MB)", lang_downloading: "Descargando modelo...",
   lang_download_err: "Falló la descarga del modelo. Revisa la conexión e inténtalo de nuevo.",
   lang_ready: "Modelo listo en este dispositivo.",
-  qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido.",
+  qam_hint_boxes: "Los subtítulos aparecen sobre el juego al cerrar el menú rápido. Al salir del juego, el traductor se desactiva solo.",
+  qam_status: "{phase} · Lecturas {reads} · Cajas {boxes}",
 };
 
 const TABLES: Record<string, Dict> = { pt: PT, en: EN, es: ES };

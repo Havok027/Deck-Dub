@@ -11,7 +11,8 @@ import RegionsPage from "./RegionsPage";
 import ShortcutPage from "./ShortcutPage";
 import QamPanel from "./QamPanel";
 import { runAction, setAction } from "./actions";
-import { getInputCfg, getShortcut } from "./api";
+import { gameExited, getInputCfg, getShortcut } from "./api";
+import { startGameExitWatch } from "./gamewatch";
 import { t } from "./i18n";
 import { toastReady, toastError } from "./screen";
 import { fire, setCombo, startInput, stopInput } from "./shortcut";
@@ -56,6 +57,13 @@ export default definePlugin(() => {
   // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
   routerHook.addGlobalComponent("DeckDubOverlay", () => <OverlayLayer />);
 
+  // Sair do jogo desativa o tradutor (0.8.9): o watcher vive no plugin
+  // inteiro (não no painel, que desmonta ao fechar o QAM) e o backend só
+  // desliga se o app que saiu é o do tradutor ligado.
+  const stopGameWatch = startGameExitWatch((appid) => {
+    gameExited(appid).catch(() => undefined);
+  });
+
   return {
     name: "Deck-Dub",
     titleView: <div className={staticClasses.Title}>{t("app")}</div>,
@@ -66,6 +74,7 @@ export default definePlugin(() => {
       removeEventListener("screen_done", onScreen);
       removeEventListener("shortcut_fired", onKey);
       routerHook.removeGlobalComponent("DeckDubOverlay");
+      stopGameWatch();
       stopInput();
       routerHook.removeRoute(ROUTE_OVERLAY);
       routerHook.removeRoute(ROUTE_SHORTCUT);
