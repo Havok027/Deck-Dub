@@ -19,6 +19,7 @@ from auto import AutoRunner, Deps, TranslationCache, read_battery  # noqa: E402
 from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
 from ocr import OcrManager  # noqa: E402
 from regions import LIMITS, RegionStore  # noqa: E402
+from screen import ScreenDeps, translate_screen  # noqa: E402
 from translator import DEFAULTS, GEMINI_MODELS, SCHEMA, cooldown_restore, cooldown_snapshot, public_view, sanitize  # noqa: E402
 from translator import translate as run_translate  # noqa: E402
 
@@ -37,6 +38,8 @@ class Plugin:
     _loop: Any = None
     _screen: Any = (0, 0)
     _shots = 0
+    _screening = False
+    _screen_res: Dict[str, Any] = {}
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -221,6 +224,74 @@ class Plugin:
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)
         return await asyncio.to_thread(self._auto_runner().once, str(key), r)
+
+    # ------------------------------------------------------------ tradução da tela congelada (0.8.0)
+    def _screen_deps(self, key: str) -> ScreenDeps:
+        self._auto_runner()  # garante o cache de traduções
+        mgr = self._ocr_mgr()
+        return ScreenDeps(
+            capture=lambda: capture_frame(os.path.join(self._runtime_base(), "screen")),
+            regions=lambda: self._regions().get(key)["regions"],
+            read=lambda img, lang, crop: mgr.read_fast(img, lang, crop),
+            translate=self._auto_translate,
+            cache=Plugin._cache,
+            preview=lambda f: preview_data_url(f, width=1280, name="screen.jpg"),
+        )
+
+    async def screen_translate(self, key: str = "default", name: str = "", delay: int = 0) -> Dict[str, Any]:
+        """Espera `delay` s (tempo de fechar o menu), tira a foto, lê as áreas, traduz e avisa com screen_done."""
+        if Plugin._screening:
+            return {"started": False, "error": "busy"}
+        if self._ocr_mgr().status()["state"] != "ready":
+            return {"started": False, "error": "not_ready"}
+        delay = max(0, min(15, int(delay)))
+        Plugin._screening = True
+        Plugin._loop = asyncio.get_running_loop()
+        task = asyncio.create_task(self._screen_job(str(key), delay))
+        Plugin._tasks.add(task)
+        task.add_done_callback(Plugin._tasks.discard)
+        return {"started": True, "delay": delay}
+
+    async def _screen_job(self, key: str, delay: int) -> None:
+        res: Dict[str, Any]
+        try:
+            await asyncio.sleep(delay)
+            res = await asyncio.to_thread(lambda: translate_screen(self._screen_deps(key)))
+        except Exception as e:  # noqa: BLE001
+            decky.logger.error(f"tradução da tela falhou: {e!r}")
+            res = {"ok": False, "error": "unknown", "detail": repr(e)[:200]}
+        finally:
+            Plugin._screening = False
+        Plugin._screen_res = res
+        if res.get("ok"):
+            decky.logger.info(f"tela traduzida: {len(res.get('items', []))} itens em {res.get('ms')} ms")
+        else:
+            decky.logger.warning(f"tradução da tela falhou: {res.get('error')} {res.get('detail', '')}")
+        await decky.emit("screen_done", bool(res.get("ok")), len(res.get("items", [])), str(res.get("error", "")))
+
+    async def get_screen_result(self) -> Dict[str, Any]:
+        return Plugin._screen_res or {"ok": False, "error": "no_screen"}
+
+    def _shortcut_path(self) -> str:
+        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "shortcut.json")
+
+    async def get_shortcut(self) -> Dict[str, Any]:
+        try:
+            with open(self._shortcut_path(), encoding="utf-8") as fh:
+                d = json.load(fh)
+            lo, hi = str(d.get("lo", "0")), str(d.get("hi", "0"))
+            return {"lo": lo if lo.isdigit() else "0", "hi": hi if hi.isdigit() else "0"}
+        except (OSError, ValueError, AttributeError):
+            return {"lo": "0", "hi": "0"}
+
+    async def set_shortcut(self, lo: str, hi: str) -> Dict[str, Any]:
+        lo, hi = (str(lo) if str(lo).isdigit() else "0"), (str(hi) if str(hi).isdigit() else "0")
+        os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
+        tmp = self._shortcut_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"lo": lo, "hi": hi}, fh)
+        os.replace(tmp, self._shortcut_path())
+        return {"lo": lo, "hi": hi}
 
     async def _housekeeping(self) -> None:
         while True:

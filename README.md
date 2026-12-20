@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.7.3): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** (o resultado aparece na tela do plugin; a exibição sobre o jogo vem na 0.8.0).
+Status (0.8.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, áreas de texto por jogo, fluxo guiado "Configurar este jogo" e **tradução automática** e **tradução sobre a tela congelada** (menu rápido ou atalho de botão); a legenda ao vivo sobre o jogo ainda não existe.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -37,7 +37,9 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma, mod
 - [x] 0.7.1 Achar todos os textos da tela com um botão e editor de áreas em grupos (Posição e tamanho, Quando ler, Idioma).
 - [x] 0.7.2 Agrupamento de textos mais esperto e botões Unir áreas / Unir todas.
 - [x] 0.7.3 "Achar textos" igual no guia e no editor, substituindo as áreas anteriores (sem duplicar).
-- [ ] Atalho de botão do controle para traduzir no modo manual (a definir).
-- [ ] 0.8.0 Exibição da tradução sobre o jogo: primeiro tela congelada, depois legenda ao vivo.
+- [x] 0.8.0 Atalho de botão (opcional) e "Traduzir tela agora" pelo menu rápido.
+- [ ] 0.8.1 Ajustes pelo teste no aparelho (atalho, tela por cima do jogo, legenda ao vivo).
+- [x] 0.8.0 Exibição da tradução sobre a tela congelada.
+- [ ] Legenda ao vivo sobre o jogo (depende de como desenhar por cima do jogo no Gamescope).
 - [ ] Melhoria futura: revisão geral da interface do frontend.
 - [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.

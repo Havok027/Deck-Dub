@@ -168,15 +168,16 @@ def capture_frame(out_dir: str, run: Run = default_run,
     return fail("timeout" if "tempo esgotado" in last else "gst_failed", last)
 
 
-def preview_data_url(path: str, run: Run = default_run, max_raw: int = 6_000_000) -> Optional[str]:
+def preview_data_url(path: str, run: Run = default_run, max_raw: int = 6_000_000, width: int = 960,
+                     name: str = "preview.jpg") -> Optional[str]:
     """Miniatura em JPEG (960 px de largura) como data URL; sem o GStreamer, usa o arquivo se for pequeno."""
-    prev = os.path.join(os.path.dirname(path), "preview.jpg")
+    prev = os.path.join(os.path.dirname(path), name)
     try:
         os.remove(prev)
     except OSError:
         pass
     cmd = ["gst-launch-1.0", "-q", "filesrc", f"location={path}", "!", "decodebin", "!", "videoconvert", "!",
-           "videoscale", "!", "video/x-raw,width=960", "!", "videoconvert", "!", "jpegenc", "quality=80", "!",
+           "videoscale", "!", f"video/x-raw,width={int(width)}", "!", "videoconvert", "!", "jpegenc", "quality=80", "!",
            "filesink", f"location={prev}"]
     rc, _, _ = run(cmd, 15)
     src, mime = (prev, "image/jpeg") if rc == 0 and os.path.isfile(prev) else (path, "image/png" if path.endswith(".png") else "image/jpeg")
