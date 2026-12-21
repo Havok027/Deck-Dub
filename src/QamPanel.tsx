@@ -1,11 +1,12 @@
 import { ButtonItem, DropdownItem, Field, Navigation, PanelSection, PanelSectionRow, Router, SliderField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
 import { FaKey } from "react-icons/fa";
-import { autoStart, autoStatus, autoStop, getSettings, ocrInstallFamily, ocrStatus, ping, saveSettings } from "./api";
+import { autoStart, autoStatus, autoStop, getSettings, getShortcut, ocrInstallFamily, ocrStatus, ping, saveSettings } from "./api";
 import { lang, t, te } from "./i18n";
 import { CSS_ALL } from "./styles";
-import type { AutoStatus, OcrStatus, Settings } from "./types";
-import { ROUTE, ROUTE_GUIDE } from "./types";
+import { applyShortcutState, comboText } from "./shortcut";
+import type { AutoStatus, OcrStatus, Settings, ShortcutState } from "./types";
+import { ROUTE, ROUTE_GUIDE, ROUTE_SHORTCUT } from "./types";
 import { resetGuideToPhoto } from "./GuidePage";
 import { GButton, useQamPause } from "./ui";
 
@@ -33,6 +34,7 @@ export default function QamPanel() {
   const [dlBusy, setDlBusy] = useState(false);
   const [ocr, setOcr] = useState<OcrStatus | null>(null);
   const [status, setStatus] = useState<AutoStatus | null>(null);
+  const [shortcut, setShortcut] = useState<ShortcutState | null>(null);
   const [msg, setMsg] = useState("");
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -43,6 +45,7 @@ export default function QamPanel() {
     getSettings().then(setCfg).catch(() => undefined);
     ocrStatus().then(setOcr).catch(() => undefined);
     ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
+    getShortcut().then((next) => { setShortcut(next); applyShortcutState(next); }).catch(() => undefined);
     const poll = () => autoStatus().then((s) => {
       setStatus(s);
       const running = !!s.running;
@@ -176,11 +179,22 @@ export default function QamPanel() {
               <div className="px-qam-name">{t("app")}</div>
               <div className="px-qam-ver">{version ? `v${version} · ` : ""}{t("sign")}</div>
             </div>
-            <div className="px-qam-badge">
-              {t("qam_shortcut")}: <b>LB</b> + <b>R3</b>
-            </div>
+            <GButton
+              className="px-qam-badge-btn"
+              label={t("sc_title")}
+              onClick={() => Navigation.Navigate(ROUTE_SHORTCUT)}
+            >
+              {shortcut?.buttons.length === 2
+                ? `${t("qam_shortcut")}: ${comboText(shortcut.buttons)}${shortcut.supported ? "" : " ⚠"}`
+                : t("qam_shortcut_record")}
+            </GButton>
           </div>
         </PanelSectionRow>
+        {shortcut?.buttons.length === 2 && !shortcut.supported && (
+          <PanelSectionRow>
+            <div className="px-qam-msg">{t("sc_coverage_warn")}</div>
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ButtonItem
             layout="below"

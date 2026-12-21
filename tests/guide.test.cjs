@@ -38,7 +38,7 @@ test("rotas e atalho opcional registrados; painel único sem itens técnicos (0.
   assert.ok(!qam.includes("scr_btn") && !qam.includes("scr_last")); // sem tradução avulsa no menu
   assert.ok(!qam.includes("auto_open") && !qam.includes("sc_open")); // técnico fora do fluxo principal
   const sc = read("shortcut.ts");
-  assert.ok(sc.includes("try") && sc.includes("RegisterForControllerStateChanges"));
+  assert.ok(sc.includes("try") && sc.includes("RegisterForControllerInputMessages") && sc.includes("RegisterForControllerStateChanges"));
   const ov = read("OverlayPage.tsx");
   assert.ok(ov.includes("getScreenResult") && ov.includes("onCancel"));
 });

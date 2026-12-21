@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -357,17 +358,36 @@ class ReadTest(unittest.TestCase):
     def tearDown(self):
         self._t.cleanup()
 
-    def mgr(self, stdout=b"", stderr=b"", exc=None, ready=True, installed=("english", "korean")):
+    def mgr(self, stdout=b"", stderr=b"", exc=None, ready=True, installed=("english", "korean"), popen=None):
         calls = []
 
-        def run(cmd, **kw):
-            calls.append((cmd, kw))
-            if exc:
-                raise exc
-            return subprocess.CompletedProcess(cmd, 0, stdout, stderr)
+        class FakePopen:
+            """Espelha a parte da API do subprocess.Popen usada pelo OcrManager."""
+
+            def __init__(self, cmd, **kw):
+                calls.append((cmd, kw))
+                self.pid = 999999
+                self.returncode = None
+
+            def communicate(self, timeout=None):
+                if exc:
+                    raise exc
+                self.returncode = 0
+                return stdout, stderr
+
+            def poll(self):
+                return self.returncode
+
+            def kill(self):
+                self.returncode = -9
+
+            def wait(self, timeout=None):
+                if self.returncode is None:
+                    self.returncode = 0
+                return self.returncode
 
         self.n = getattr(self, "n", 0) + 1  # pasta própria por gerente, para o "pronto" de um não vazar para o outro
-        m = ocr.OcrManager(os.path.join(self.tmp, f"ocr{self.n}"), self.tmp, run=run,
+        m = ocr.OcrManager(os.path.join(self.tmp, f"ocr{self.n}"), self.tmp, popen=popen or FakePopen,
                            models=FakeModels(self.tmp, installed=installed))
         if ready:
             os.makedirs(m.base, exist_ok=True)
@@ -418,6 +438,99 @@ class ReadTest(unittest.TestCase):
         cmd = m.calls[0][0]
         self.assertEqual(cmd[cmd.index("--families") + 1], "english,korean")
         self.assertIn("--crop", cmd)
+
+    def test_shutdown_closes_persistent_ocr_and_enable_restarts_it(self):
+        m = self.mgr()
+        script = (
+            "import json,sys\n"
+            "for line in sys.stdin:\n"
+            " req=json.loads(line)\n"
+            " print('@@RESULT@@'+json.dumps({'id':req['id'],'ok':True,'state':'idle','lines':[],'ms':1}),flush=True)\n"
+        )
+        m.server_factory = lambda cmd, env=None: ocr.WorkerProcess([sys.executable, "-c", script], env=env)
+        try:
+            self.assertTrue(m.scan_image(self.img, "g:r1")["ok"])
+            self.assertTrue(m.server_info()["alive"])
+            m.shutdown_server()
+            m.shutdown_server()  # idempotente
+            self.assertEqual(m.server_info(), {"alive": False, "starts": 0})
+            # Ciclo destacado/manual antigo não recria o processo após fechar.
+            self.assertEqual(m.scan_image(self.img, "g:r1")["error"], "ocr_stopped")
+            self.assertFalse(m.server_info()["alive"])
+            m.enable_server()
+            self.assertTrue(m.read_fast(self.img)["ok"])
+            self.assertTrue(m.server_info()["alive"])
+        finally:
+            m.shutdown_server()
+
+    def test_shutdown_kills_active_one_shot_and_manual_retry_works(self):
+        started = threading.Event()
+        killed = threading.Event()
+        made = []
+
+        class BlockingPopen:
+            pid = 999998
+
+            def __init__(self, cmd, **kw):
+                self.returncode = None
+                made.append(self)
+                started.set()
+
+            def communicate(self, timeout=None):
+                killed.wait(5)
+                return b"", b""
+
+            def poll(self):
+                return self.returncode
+
+            def kill(self):
+                self.returncode = -9
+                killed.set()
+
+            def wait(self, timeout=None):
+                return self.returncode
+
+        class GoodPopen:
+            pid = 999997
+            returncode = 0
+
+            def __init__(self, cmd, **kw):
+                made.append(self)
+
+            def communicate(self, timeout=None):
+                return ReadTest.good(), b""
+
+            def poll(self):
+                return 0
+
+            def kill(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        factories = [BlockingPopen, GoodPopen]
+        m = self.mgr(popen=lambda cmd, **kw: factories.pop(0)(cmd, **kw))
+        out = []
+        th = threading.Thread(target=lambda: out.append(m.read_image(self.img)))
+        th.start()
+        self.assertTrue(started.wait(2))
+        m.shutdown_server()
+        th.join(2)
+        self.assertFalse(th.is_alive())
+        self.assertTrue(killed.is_set())
+        self.assertEqual(out[0]["error"], "ocr_stopped")
+        # Uso manual posterior não fica bloqueado pelo fechamento anterior.
+        self.assertTrue(m.read_image(self.img)["ok"])
+        self.assertEqual(len(made), 2)
+
+    def test_shutdown_does_not_cancel_install_or_download_state(self):
+        m = self.mgr()
+        m._running = True
+        m._dl = {"family": "korean", "running": True, "error": ""}
+        m.shutdown_server()
+        self.assertTrue(m._running)
+        self.assertTrue(m._dl["running"])
 
     def test_crop_args_validation(self):
         self.assertEqual(ocr.crop_args(None), [])

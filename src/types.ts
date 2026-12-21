@@ -251,11 +251,14 @@ export interface OverlayView {
   items: { id: string; rect: number[]; text: string; layout?: BoxLayout }[];
 }
 
-export interface InputCfg {
-  action: "auto";
-  codes: number[];
-  active?: boolean;
-  error?: string;
+export interface ShortcutState {
+  enabled: boolean;
+  buttons: number[];
+  supported: boolean;
+  running: boolean;
+  covered: boolean;
+  devices: number;
+  denied: number;
 }
 
 export interface MangoStatus {

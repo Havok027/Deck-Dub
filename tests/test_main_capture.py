@@ -97,7 +97,9 @@ class GameExitedTest(unittest.TestCase):
     """0.8.9: sair do jogo desativa o tradutor e limpa as boxes."""
 
     def setUp(self):
-        self.old_auto, self.old_ovl = main.Plugin._auto, main.Plugin._ovl
+        self.old_auto, self.old_ovl, self.old_ocr = main.Plugin._auto, main.Plugin._ovl, main.Plugin._ocr
+        self.old_exit_pending = main.Plugin._exit_pending
+        main.Plugin._exit_pending = ""
 
         class FakeAuto:
             running = True
@@ -120,32 +122,68 @@ class GameExitedTest(unittest.TestCase):
                 self.stopped = True
                 return True
 
+            def start(self, key):
+                self.key = key
+                self.running = True
+                return True
+
+            def set_suspended(self, suspended):
+                self.suspended = suspended
+
         class FakeOvl:
             auto = True
             cleared = False
+            hidden = False
+            phase = "B"
+
+            class helper:
+                error = ""
+
+            def on_auto_start(self, regions):
+                self.auto = True
+                self.cleared = False
 
             def on_auto_stop(self):
                 self.auto = False
                 self.cleared = True
 
-        self.auto, self.ovl = FakeAuto(), FakeOvl()
-        main.Plugin._auto, main.Plugin._ovl = self.auto, self.ovl
+        class FakeOcr:
+            shutdowns = 0
+            enables = 0
+            state = "ready"
+
+            def status(self):
+                return {"state": self.state,
+                        "families": [{"id": "english", "installed": True}]}
+
+            def enable_server(self):
+                self.enables += 1
+
+            def shutdown_server(self):
+                self.shutdowns += 1
+
+        self.auto, self.ovl, self.ocr = FakeAuto(), FakeOvl(), FakeOcr()
+        main.Plugin._auto, main.Plugin._ovl, main.Plugin._ocr = self.auto, self.ovl, self.ocr
 
     def tearDown(self):
-        main.Plugin._auto, main.Plugin._ovl = self.old_auto, self.old_ovl
+        main.Plugin._auto, main.Plugin._ovl, main.Plugin._ocr = self.old_auto, self.old_ovl, self.old_ocr
+        main.Plugin._exit_pending = self.old_exit_pending
 
     def test_exit_of_translator_game_stops_and_clears(self):
         async def scenario():
             plugin = main.Plugin()
-            r = await plugin.game_exited("999")  # outro app fechou: não desliga
+            r = await plugin.game_exited("999")  # outro app fechou: não desliga nem fecha OCR
             self.assertFalse(r["stopped"])
             self.assertTrue(self.auto.running)
+            self.assertEqual(self.ocr.shutdowns, 0)
             r = await plugin.game_exited("12345")  # saiu do jogo do tradutor
             self.assertTrue(r["stopped"])
             self.assertFalse(self.auto.running)
             self.assertTrue(self.ovl.cleared)  # boxes/helper/composição limpos
-            r = await plugin.game_exited("12345")  # repetido: sem efeito
+            self.assertEqual(self.ocr.shutdowns, 1)
+            r = await plugin.game_exited("12345")  # repetido: já desligado, limpeza idempotente
             self.assertFalse(r["stopped"])
+            self.assertEqual(self.ocr.shutdowns, 2)
 
         asyncio.run(scenario())
 
@@ -154,6 +192,57 @@ class GameExitedTest(unittest.TestCase):
         r = asyncio.run(main.Plugin().game_exited("777"))
         self.assertTrue(r["stopped"])
         self.assertFalse(self.auto.running)
+        self.assertEqual(self.ocr.shutdowns, 1)
+
+    def test_button_stop_closes_ocr_even_if_runner_already_stopped(self):
+        async def scenario():
+            plugin = main.Plugin()
+            r = await plugin.auto_stop()  # botão/atalho com tradutor ligado
+            self.assertTrue(r["stopped"])
+            self.assertEqual(self.ocr.shutdowns, 1)
+            r = await plugin.auto_stop()  # já desligado, mas limpa OCR residual
+            self.assertFalse(r["stopped"])
+            self.assertEqual(self.ocr.shutdowns, 2)
+            self.assertTrue(self.ovl.cleared)
+
+        asyncio.run(scenario())
+
+    def test_exit_pending_during_starting_stops_and_closes_ocr(self):
+        async def scenario():
+            plugin = main.Plugin()
+            plugin._auto_runner = lambda: self.auto
+            plugin._ocr_mgr = lambda: self.ocr
+            plugin._overlay = lambda: self.ovl
+            plugin._load = lambda: {"mode": "auto", "ocr_language": "english"}
+            plugin._regions = lambda: type("Regions", (), {
+                "get": lambda self, key: {"regions": []}})()
+            self.auto.running = False
+            main.Plugin._exit_pending = "12345"  # jogo saiu durante o Ligando…
+            r = await plugin.auto_start("12345", "Jogo")
+            self.assertTrue(r["ok"] and r["started"])
+            self.assertFalse(self.auto.running)
+            self.assertTrue(self.ovl.cleared)
+            self.assertEqual(self.ocr.enables, 1)
+            self.assertEqual(self.ocr.shutdowns, 1)
+            self.assertEqual(main.Plugin._exit_pending, "")
+
+        asyncio.run(scenario())
+
+    def test_exit_pending_during_failed_start_still_closes_ocr(self):
+        async def scenario():
+            plugin = main.Plugin()
+            plugin._auto_runner = lambda: self.auto
+            plugin._ocr_mgr = lambda: self.ocr
+            self.auto.running = False
+            self.ocr.state = "none"
+            main.Plugin._exit_pending = "12345"
+            r = await plugin.auto_start("12345", "Jogo")
+            self.assertEqual(r["error"], "not_ready")
+            self.assertFalse(self.auto.running)
+            self.assertEqual(self.ocr.shutdowns, 1)
+            self.assertEqual(main.Plugin._exit_pending, "")
+
+        asyncio.run(scenario())
 
 
 if __name__ == "__main__":

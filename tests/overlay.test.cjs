@@ -4,12 +4,31 @@ const fs = require("node:fs");
 const path = require("node:path");
 const src = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
 
-test("atalho tem um único ponto de disparo com debounce e fallback ligado no index", () => {
+test("0.9.0: atalho grava exatamente 2 botões e deduplica no backend", () => {
   const s = src("shortcut.ts");
-  assert.strictEqual(s.split("lastFire = now").length - 1, 1);
+  for (const k of ["RegisterForControllerInputMessages", "RegisterForControllerStateChanges",
+    "CAPTURE_GRACE_MS", "buttons.length === 2", "buttons.length > 2", "reason: \"timeout\"",
+    "reason: \"cancel\"", "comboActive", "RESUME_GAP_MS", "buttonName", "SUPPORTED_BUTTONS"]) {
+    assert.ok(s.includes(k), k);
+  }
+  assert.ok(s.includes("return; // gravando nunca dispara o atalho"));
   const idx = src("index.tsx");
-  assert.ok(idx.includes("shortcut_fired") && idx.includes("fire()") && idx.includes("runAction"));
+  assert.ok(idx.includes("applyShortcutState") && idx.includes("startInput") && idx.includes("runAction"));
+  assert.ok(!idx.includes("shortcut_fired"));
   assert.ok(idx.includes("addGlobalComponent") && idx.includes("removeGlobalComponent"));
+  const api = src("api.ts");
+  for (const k of ["get_shortcut", "set_shortcut", "clear_shortcut", "set_shortcut_enabled",
+    "set_shortcut_recording", "shortcut_toggle"]) assert.ok(api.includes(k), k);
+  const actions = src("actions.ts");
+  assert.ok(actions.includes("shortcutToggle") && actions.includes("deduped"));
+  const page = src("ShortcutPage.tsx");
+  for (const k of ["captureButtons", "setShortcutRecording", "sc_coverage_warn", "sc_cancel",
+    "sc_waiting_count", "ToggleField"]) assert.ok(page.includes(k), k);
+  const i18n = src("i18n.ts");
+  for (const k of ["sc_current_combo", "sc_record_other", "sc_cancel", "sc_count",
+    "sc_waiting_count", "sc_enabled", "sc_coverage_ok", "sc_coverage_warn", "qam_shortcut_record"]) {
+    assert.strictEqual((i18n.match(new RegExp(`\\b${k}:`, "g")) || []).length, 3, k);
+  }
 });
 
 test("overlay Fase A não captura toque e não faz polling", () => {
@@ -57,7 +76,8 @@ test("0.8.6: painel único do QAM igual à referência, sem itens técnicos", ()
     "api_open", "adjust_areas"]) {
     assert.ok(q.includes(`t("${k}"`) || q.includes(`t("${k}",`), k);
   }
-  assert.ok(q.includes("LB") && q.includes("R3")); // badge do atalho
+  assert.ok(q.includes("ROUTE_SHORTCUT") && q.includes("comboText")); // badge clicável do atalho
+  assert.ok(!q.includes("<b>LB</b>") && !q.includes("<b>R3</b>")); // sem combinação fixa
   assert.ok(q.includes("px-pill-on") && q.includes("px-pill-off")); // verde/vermelho
   assert.ok(!q.includes("ROUTE_AUTO") && !q.includes("ROUTE_CAPTURE") && !q.includes("adv_menu"));
   assert.ok(q.includes("useQamPause")); // boxes ocultas com o painel aberto

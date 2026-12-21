@@ -557,6 +557,23 @@ class StopStuckTest(unittest.TestCase):
         release.set()
         r.stop(wait_s=0.5)
 
+    def test_detached_cycle_does_not_call_ocr_after_stop(self):
+        import threading
+        f = Fake()
+        r = f.runner()
+        ev = threading.Event()
+        orig_capture = r.d.capture
+        def capture_then_stop(crop):
+            res = orig_capture(crop)
+            ev.set()  # desligou enquanto a foto era tirada
+            return res
+        r.d.capture = capture_then_stop
+        r.cycle(REGION, gen=r._gen, ev=ev)
+        self.assertEqual(f.captures, 1)
+        self.assertEqual(f.scans, [])
+        self.assertEqual(f.reads, 0)
+        self.assertEqual(f.translations, [])
+
     def test_capture_failures_back_off_with_cap(self):
         f = Fake()
         f.cap_ok = False

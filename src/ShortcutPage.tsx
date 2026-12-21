@@ -1,134 +1,157 @@
-import { Focusable, Navigation } from "@decky/ui";
+import { ButtonItem, Focusable, Navigation, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { evdevClear, evdevRecord, getInputCfg, getShortcut, setShortcut } from "./api";
-import { t, te } from "./i18n";
-import Signature from "./Signature";
-import { bitCount, getCombo, hasCombo, maskText, setCombo, supported, watch } from "./shortcut";
-import type { Mask } from "./shortcut";
+import { clearShortcut, getShortcut, setShortcut, setShortcutEnabled, setShortcutRecording } from "./api";
+import { t } from "./i18n";
+import { applyShortcutState, captureButtons, comboText, supported } from "./shortcut";
+import type { CaptureResult } from "./shortcut";
 import { CSS_ALL } from "./styles";
-import { GButton, useQamPause } from "./ui";
+import type { ShortcutState } from "./types";
+import { useQamPause } from "./ui";
 
-const ROW = { "flow-children": "horizontal" } as any;
+const CAPTURE_SECONDS = 12;
 
 export default function ShortcutPage() {
-  useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
-  const [live, setLive] = useState("0:0");
-  const [events, setEvents] = useState(0);
-  const [fired, setFired] = useState(0);
-  const [rec, setRec] = useState(false);
+  useQamPause(); // boxes ocultas com a UI do plugin aberta
+  const [state, setState] = useState<ShortcutState | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(CAPTURE_SECONDS);
   const [msg, setMsg] = useState("");
-  const [alt, setAlt] = useState(0);
-  const [altRec, setAltRec] = useState(false);
-  const [bits, setBits] = useState(bitCount(getCombo()));
-  const recRef = useRef({ on: false, pressed: false, lo: 0n, hi: 0n });
-  const timer = useRef<any>(null);
+  const captureRef = useRef<{ promise: Promise<CaptureResult>; cancel: () => void } | null>(null);
 
-  const stopRec = () => {
-    recRef.current.on = false;
-    clearTimeout(timer.current);
-    setRec(false);
-  };
-
-  const save = async (lo: bigint, hi: bigint) => {
-    try {
-      const r = await setShortcut(lo.toString(), hi.toString());
-      setCombo(r.lo, r.hi);
-      const n = bitCount(getCombo());
-      setBits(n);
-      setMsg(n === 0 ? t("sc_cleared") : n > 4 ? t("sc_many", { n }) : t("sc_saved", { n }));
-    } catch {
-      setMsg(t("err_unknown"));
-    }
+  const apply = (next: ShortcutState) => {
+    setState(next);
+    applyShortcutState(next);
   };
 
   useEffect(() => {
-    getInputCfg().then((c) => setAlt(c.codes.length)).catch(() => undefined);
-    getShortcut().then((s) => { setCombo(s.lo, s.hi); setBits(bitCount(getCombo())); }).catch(() => undefined);
-    const off = watch((m: Mask, f: boolean) => {
-      setLive(maskText(m));
-      setEvents((n) => n + 1);
-      if (f) setFired((n) => n + 1);
-      const r = recRef.current;
-      if (!r.on) return;
-      if (m.lo !== 0n || m.hi !== 0n) {
-        r.pressed = true;
-        r.lo |= m.lo;
-        r.hi |= m.hi;
-      } else if (r.pressed) {
-        const { lo, hi } = r;
-        stopRec();
-        void save(lo, hi);
-      }
-    });
+    getShortcut().then(apply).catch(() => setMsg(t("err_unknown")));
     return () => {
-      off();
-      clearTimeout(timer.current);
-      recRef.current.on = false;
+      captureRef.current?.cancel();
+      void setShortcutRecording(false).catch(() => undefined);
     };
   }, []);
 
-  const startRec = () => {
-    recRef.current = { on: true, pressed: false, lo: 0n, hi: 0n };
-    setRec(true);
-    setMsg(t("sc_recording"));
-    timer.current = setTimeout(() => {
-      stopRec();
-      setMsg(t("sc_timeout"));
-    }, 10000);
-  };
+  useEffect(() => {
+    if (!capturing) return undefined;
+    const id = window.setInterval(() => setSecondsLeft((left) => Math.max(0, left - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [capturing]);
 
-  const recAlt = async () => {
-    setAltRec(true);
-    setMsg(t("sc_alt_wait"));
-    try {
-      const r = await evdevRecord();
-      if (r.ok) {
-        setAlt(r.codes?.length ?? 0);
-        setMsg(t("sc_alt_saved", { n: r.codes?.length ?? 0 }));
-      } else {
-        setMsg(te(r.error));
+  const toggleCapture = async () => {
+    if (captureRef.current) {
+      captureRef.current.cancel();
+      return;
+    }
+    setMsg("");
+    setSecondsLeft(CAPTURE_SECONDS);
+    setCapturing(true);
+    await setShortcutRecording(true).catch(() => undefined);
+    const handle = captureButtons(CAPTURE_SECONDS * 1000);
+    captureRef.current = handle;
+    const result = await handle.promise;
+    captureRef.current = null;
+    setCapturing(false);
+    await setShortcutRecording(false).catch(() => undefined);
+    if (result.ok) {
+      try {
+        const next = await setShortcut([...result.buttons]);
+        apply(next);
+        setMsg(next.supported ? t("sc_saved_combo", { combo: comboText(next.buttons) }) : t("sc_coverage_warn"));
+      } catch {
+        setMsg(t("err_unknown"));
       }
-    } catch {
-      setMsg(t("err_unknown"));
-    } finally {
-      setAltRec(false);
+    } else if (result.reason === "count") {
+      setMsg(t("sc_count"));
+    } else if (result.reason === "timeout") {
+      setMsg(t("sc_timeout"));
+    } else if (result.reason === "unsupported") {
+      setMsg(t("sc_unsupported"));
     }
   };
 
-  const clrAlt = async () => {
-    await evdevClear().catch(() => undefined);
-    setAlt(0);
-    setMsg(t("sc_cleared"));
+  const clear = async () => {
+    try {
+      apply(await clearShortcut());
+      setMsg(t("sc_cleared"));
+    } catch {
+      setMsg(t("err_unknown"));
+    }
   };
 
-  const ok = supported();
+  const toggleEnabled = async (enabled: boolean) => {
+    try {
+      apply(await setShortcutEnabled(enabled));
+    } catch {
+      setMsg(t("err_unknown"));
+    }
+  };
+
+  const buttons = state?.buttons ?? [];
+  const combo = comboText(buttons);
+  const hasCombo = buttons.length === 2;
+  const coverage = !hasCombo
+    ? t("sc_none")
+    : !state?.supported
+      ? t("sc_coverage_warn")
+      : state.covered
+        ? t("sc_coverage_ok")
+        : t("sc_coverage_search");
+
   return (
     <Focusable className="px-full px-glass-scope" onCancel={() => Navigation.NavigateBack()}>
       <style>{CSS_ALL}</style>
-      <div className="px-row"><b className="px-title">{t("sc_title")}</b></div>
-      <div className="px-scroll" style={{ height: "auto", flex: 1, padding: 0 }}>
-        <div className="px-col">
+      <PanelSection title={t("sc_title")}>
+        <PanelSectionRow>
           <div className="px-hint" style={{ padding: 0 }}>{t("sc_hint")}</div>
-          <div>{ok ? "✓" : "✗"} {ok ? t("sc_api_ok") : t("sc_unsupported")}</div>
-          <div>{hasCombo() ? t("sc_current", { n: bits }) : t("sc_none")}</div>
-          {ok && <div className="px-hint" style={{ padding: 0 }}>{t("sc_live", { m: live, n: events })}</div>}
-          {fired > 0 && <div>{t("sc_fired", { n: fired })}</div>}
-          {msg && <div>{msg}</div>}
-          <div className="px-hint" style={{ padding: 0 }}>{t("sc_act_auto")}</div>
-          <Focusable className="px-btnrow" {...ROW}>
-            <GButton on={!rec} disabled={!ok || rec} onClick={startRec}>{rec ? t("sc_waiting") : t("sc_record")}</GButton>
-            <GButton disabled={!ok || !hasCombo()} onClick={() => void save(0n, 0n)}>{t("sc_clear")}</GButton>
-            <GButton onClick={() => Navigation.NavigateBack()}>{t("back")}</GButton>
-          </Focusable>
-          <div className="px-hint" style={{ padding: 0 }}>{t("sc_alt_hint")}</div>
-          <div>{alt > 0 ? t("sc_alt_have", { n: alt }) : t("sc_alt_none")}</div>
-          <Focusable className="px-btnrow" {...ROW}>
-            <GButton on={!altRec} disabled={altRec} onClick={() => void recAlt()}>{altRec ? t("sc_alt_wait") : t("sc_alt_record")}</GButton>
-            <GButton disabled={altRec || alt === 0} onClick={() => void clrAlt()}>{t("sc_alt_clear")}</GButton>
-          </Focusable>
-        </div>
-      </div>
-      <Signature />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <div>
+            {hasCombo ? t("sc_current_combo", { combo }) : t("sc_none")}
+          </div>
+        </PanelSectionRow>
+        {hasCombo && (
+          <PanelSectionRow>
+            <ToggleField
+              label={t("sc_enabled")}
+              description={t("sc_enabled_sub")}
+              checked={!!state?.enabled}
+              disabled={capturing}
+              onChange={(value: boolean) => void toggleEnabled(value)}
+            />
+          </PanelSectionRow>
+        )}
+        <PanelSectionRow>
+          <div className="px-hint" style={{ padding: 0 }}>
+            {capturing ? t("sc_waiting_count", { n: secondsLeft }) : coverage}
+          </div>
+        </PanelSectionRow>
+        {msg && (
+          <PanelSectionRow>
+            <div>{msg}</div>
+          </PanelSectionRow>
+        )}
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            disabled={!supported() && !capturing}
+            onClick={() => void toggleCapture()}
+          >
+            {capturing ? t("sc_cancel") : hasCombo ? t("sc_record_other") : t("sc_record")}
+          </ButtonItem>
+        </PanelSectionRow>
+        {hasCombo && (
+          <PanelSectionRow>
+            <ButtonItem layout="below" disabled={capturing} onClick={() => void clear()}>
+              {t("sc_clear")}
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={() => Navigation.NavigateBack()}>
+            {t("back")}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
     </Focusable>
   );
 }

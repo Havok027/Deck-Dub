@@ -1,5 +1,5 @@
 import { callable } from "@decky/api";
-import type { AutoStatus, InputCfg, MangoStatus, OverlayView, ScreenResult, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
+import type { AutoStatus, ShortcutState, MangoStatus, OverlayView, ScreenResult, CaptureInfo, OnceResult, CheckItem, LangDetect, OcrResult, OcrStatus, RectsResult, RegionProfile, Region, Settings, TestResult } from "./types";
 
 export const ping = callable<[], { ok: boolean; version: string }>("ping");
 export const getSettings = callable<[], Settings>("get_settings");
@@ -26,15 +26,16 @@ export const autoStatus = callable<[], AutoStatus>("auto_status");
 export const translateRegionNow = callable<[key: string, regionId: string], OnceResult>("translate_region_now");
 export const screenTranslate = callable<[key: string, name: string, delay: number], { started: boolean; error?: string; delay?: number }>("screen_translate");
 export const getScreenResult = callable<[], ScreenResult>("get_screen_result");
-export const getShortcut = callable<[], { lo: string; hi: string }>("get_shortcut");
-export const setShortcut = callable<[lo: string, hi: string], { lo: string; hi: string }>("set_shortcut");
+export const getShortcut = callable<[], ShortcutState>("get_shortcut");
+export const setShortcut = callable<[buttons: number[]], ShortcutState>("set_shortcut");
+export const clearShortcut = callable<[], ShortcutState>("clear_shortcut");
+export const setShortcutEnabled = callable<[enabled: boolean], ShortcutState>("set_shortcut_enabled");
+export const setShortcutRecording = callable<[active: boolean], { ok: boolean }>("set_shortcut_recording");
+export const shortcutToggle = callable<[source: string, key: string, name: string],
+  { ok: boolean; action?: string; ignored?: boolean; deduped?: boolean; error?: string }>("shortcut_toggle");
 export const getOverlay = callable<[], OverlayView>("get_overlay");
 export const setOverlay = callable<[enabled: boolean, helper: boolean], OverlayView>("set_overlay");
 export const setOverlayConfiguring = callable<[active: boolean], OverlayView>("set_overlay_configuring");
 export const setOverlayQam = callable<[open: boolean], OverlayView>("set_overlay_qam");
 export const setOverlayComposition = callable<[available: boolean], OverlayView>("set_overlay_composition");
 export const mangoStatus = callable<[], MangoStatus>("mango_status");
-export const getInputCfg = callable<[], InputCfg>("get_input_cfg");
-export const setInputAction = callable<[action: string], InputCfg>("set_input_action");
-export const evdevRecord = callable<[], { ok: boolean; codes?: number[]; error?: string }>("evdev_record");
-export const evdevClear = callable<[], { ok: boolean }>("evdev_clear");

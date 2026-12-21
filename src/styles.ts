@@ -81,9 +81,9 @@ export const CSS_ALL = `
 .px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
 .px-qam-ver { font-size: 11px; opacity: .65; }
-.px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
-.px-qam-badge b { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
-  border-radius: 5px; padding: 1px 6px; font-weight: 700; }
+.px-qam-badge-btn { font-size: 11px !important; white-space: nowrap; width: auto !important;
+  min-height: 0 !important; height: auto !important; padding: 4px 8px !important; margin: 0 !important;
+  border-radius: 999px !important; flex: none; }
 .px-pill { flex: none; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 12.5px; font-weight: 800;
   color: #fff; display: inline-flex; align-items: center; gap: 6px; }
 .px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }

@@ -43,7 +43,7 @@ class ManifestTest(unittest.TestCase):
             pkg = json.load(fh)
         with open(os.path.join(ROOT, "plugin.json"), encoding="utf-8") as fh:
             plugin = json.load(fh)
-        info = checker.check_manifests(pkg, plugin, expected_version="0.8.10")
+        info = checker.check_manifests(pkg, plugin, expected_version=pkg["version"])
         self.assertEqual(info["name"], "Deck-Dub")
         self.assertEqual(info["repository"], "Havok027/Deck-Dub")
 

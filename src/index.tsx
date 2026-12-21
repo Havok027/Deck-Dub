@@ -10,12 +10,12 @@ import OverlayPage from "./OverlayPage";
 import RegionsPage from "./RegionsPage";
 import ShortcutPage from "./ShortcutPage";
 import QamPanel from "./QamPanel";
-import { runAction, setAction } from "./actions";
-import { gameExited, getInputCfg, getShortcut } from "./api";
+import { runAction } from "./actions";
+import { gameExited, getShortcut } from "./api";
 import { startGameExitWatch } from "./gamewatch";
 import { t } from "./i18n";
 import { toastReady, toastError } from "./screen";
-import { fire, setCombo, startInput, stopInput } from "./shortcut";
+import { applyShortcutState, startInput, stopInput } from "./shortcut";
 import { ROUTE, ROUTE_AUTO, ROUTE_CAPTURE, ROUTE_GUIDE, ROUTE_OVERLAY, ROUTE_REGIONS, ROUTE_SHORTCUT } from "./types";
 
 export default definePlugin(() => {
@@ -46,13 +46,11 @@ export default definePlugin(() => {
   };
   addEventListener("screen_done", onScreen);
 
-  // Atalho de botão (opcional; só funciona se o Steam entregar os botões ao plugin).
-  getShortcut().then((s) => setCombo(s.lo, s.hi)).catch(() => undefined);
-  getInputCfg().then((c) => setAction(c.action)).catch(() => undefined);
+  // Atalho de 2 botões (0.9.0): a interface escuta o Steam e o backend lê
+  // evdev/hidraw em jogo; os dois chamam shortcut_toggle e o backend
+  // deduplica a mesma apertada.
+  getShortcut().then(applyShortcutState).catch(() => undefined);
   startInput(() => void runAction());
-  // Plano B: o backend lê o /dev/input e avisa; passa pelo mesmo debounce do atalho do Steam.
-  const onKey = () => { fire(); };
-  addEventListener("shortcut_fired", onKey);
 
   // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
   routerHook.addGlobalComponent("DeckDubOverlay", () => <OverlayLayer />);
@@ -72,7 +70,6 @@ export default definePlugin(() => {
     onDismount() {
       removeEventListener("capture_done", onCapture);
       removeEventListener("screen_done", onScreen);
-      removeEventListener("shortcut_fired", onKey);
       routerHook.removeGlobalComponent("DeckDubOverlay");
       stopGameWatch();
       stopInput();
