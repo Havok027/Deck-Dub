@@ -340,6 +340,89 @@ class PlanBoxesTest(unittest.TestCase):
         self.assertEqual([round(v, 3) for v in out[0]["rect"]], [0.3, 0.8, 0.7, 0.85])
 
 
+def STYLED(text, x0, y0, x1, y1, glyph_h=0.018, tone=(0.95, 0.95, 0.95),
+           ground=(0.25, 0.18, 0.12), outline=0.05, stroke=0.35, confidence=0.9):
+    line = BOX(text, x0, y0, x1, y1)
+    line["style"] = {"glyph_h": glyph_h, "line_h": y1 - y0, "char_w": (x1 - x0) / max(1, len(text)),
+                     "stroke": stroke, "density": 0.15, "contrast": 0.7,
+                     "outline": outline, "confidence": confidence,
+                     "tone": list(tone), "ground": list(ground)}
+    return line
+
+
+class Calibration0810Test(unittest.TestCase):
+    def test_title_larger_than_paragraph_stays_separate(self):
+        lines = [
+            STYLED("Mission title here", 0.55, 0.30, 0.85, 0.34, glyph_h=0.030),
+            STYLED("The paragraph below explains the mission in enough detail to continue here.",
+                   0.55, 0.35, 0.95, 0.375, glyph_h=0.018),
+            STYLED("It keeps going on the next line with the same letter size as before.",
+                   0.55, 0.385, 0.95, 0.41, glyph_h=0.018),
+        ]
+        boxes = auto.plan_boxes(lines, "r")
+        self.assertEqual([b["original"] for b in boxes],
+                         ["Mission title here",
+                          "The paragraph below explains the mission in enough detail to continue here. "
+                          "It keeps going on the next line with the same letter size as before."])
+        self.assertEqual(boxes[1]["layout"]["lines"], 2)
+        self.assertAlmostEqual(boxes[1]["layout"]["glyph_h"], 0.018)
+        self.assertGreater(boxes[1]["layout"]["line_gap"], 0)
+
+    def test_generic_visual_difference_separates_without_named_colors(self):
+        # Distância relativa grande entre tons, mesmo fundo/tamanho: outro bloco.
+        lines = [
+            STYLED("First block of text here", 0.2, 0.40, 0.8, 0.425,
+                   tone=(0.95, 0.95, 0.95)),
+            STYLED("Second block of text here", 0.2, 0.435, 0.8, 0.46,
+                   tone=(0.45, 0.20, 0.85)),
+        ]
+        self.assertEqual(len(auto.plan_boxes(lines, "r")), 2)
+
+    def test_outline_difference_separates_blocks(self):
+        lines = [
+            STYLED("Outlined caption text here", 0.2, 0.40, 0.8, 0.425,
+                   outline=0.85, stroke=0.75),
+            STYLED("Plain caption text follows", 0.2, 0.435, 0.8, 0.46,
+                   outline=0.05, stroke=0.35),
+        ]
+        self.assertEqual(len(auto.plan_boxes(lines, "r")), 2)
+
+    def test_small_visual_variation_does_not_break_paragraph(self):
+        lines = [
+            STYLED("A long paragraph line with enough words to be a real continuation of text.",
+                   0.2, 0.40, 0.9, 0.425, glyph_h=0.018, tone=(0.95, 0.95, 0.95), outline=0.10),
+            STYLED("The next line varies a little in sampling but remains the same paragraph block.",
+                   0.2, 0.435, 0.9, 0.461, glyph_h=0.0195, tone=(0.90, 0.92, 0.94), outline=0.18),
+        ]
+        self.assertEqual(len(auto.plan_boxes(lines, "r")), 1)
+
+    def test_no_chain_fusion_when_extremes_are_incompatible(self):
+        # A combina com B e B com C, mas A e C diferem demais no tamanho.
+        lines = [
+            STYLED("First long line of a block with enough words to look like a paragraph here.",
+                   0.2, 0.300, 0.9, 0.325, glyph_h=0.018),
+            STYLED("Middle long line of a block with enough words to look like a paragraph here.",
+                   0.2, 0.333, 0.9, 0.362, glyph_h=0.021),
+            STYLED("Last long line of a block with enough words to look like a paragraph here.",
+                   0.2, 0.370, 0.9, 0.404, glyph_h=0.0245),
+        ]
+        boxes = auto.plan_boxes(lines, "r")
+        self.assertEqual(len(boxes), 2)
+        self.assertIn("First long line", boxes[0]["original"])
+        self.assertIn("Middle long line", boxes[0]["original"])
+        self.assertEqual(boxes[1]["original"],
+                         "Last long line of a block with enough words to look like a paragraph here.")
+
+    def test_short_list_items_do_not_become_paragraph(self):
+        lines = [
+            STYLED("First quest.", 0.2, 0.40, 0.45, 0.425),
+            STYLED("Second quest.", 0.2, 0.435, 0.47, 0.46),
+            STYLED("Third quest.", 0.2, 0.47, 0.44, 0.495),
+        ]
+        self.assertEqual([b["original"] for b in auto.plan_boxes(lines, "r")],
+                         ["First quest.", "Second quest.", "Third quest."])
+
+
 class BoxesRunnerTest(unittest.TestCase):
     def test_seven_boxes_translated_and_emitted_separately(self):
         f = Fake()

@@ -153,3 +153,35 @@ class TranslucentEnhanceTest(unittest.TestCase):
         self.assertEqual(res["passes"], 2)
         self.assertTrue(any("knightling" in ln["text"] for ln in res["lines"]))
         self.assertGreater(max(seen[1:]), 150, seen)  # quadrante com a letra reforçado
+
+
+
+@unittest.skipUnless(HAVE_IMG, "sem Pillow")
+class VisualSignature0810Test(unittest.TestCase):
+    def _signature(self, outline_width):
+        from PIL import ImageDraw, ImageFont
+        img = Image.new("RGB", (800, 200), (80, 55, 35))
+        try:
+            font = ImageFont.load_default(size=36)
+        except TypeError:
+            font = ImageFont.load_default()
+        ImageDraw.Draw(img).text(
+            (50, 60), "Hello world text", fill=(240, 240, 240), font=font,
+            stroke_width=outline_width, stroke_fill=(0, 0, 0))
+        line = {"text": "Hello world text",
+                "rect": [50 / 800, 60 / 200, 430 / 800, 105 / 200]}
+        return worker.visual_signature(img, line)
+
+    def test_signature_measures_letter_and_outline_generically(self):
+        plain = self._signature(0)
+        outlined = self._signature(3)
+        for sig in (plain, outlined):
+            self.assertGreater(sig["glyph_h"], 0)
+            self.assertGreater(sig["char_w"], 0)
+            self.assertGreater(sig["contrast"], 0.4)
+            self.assertGreater(sig["confidence"], 0.35)
+            self.assertEqual(len(sig["tone"]), 3)
+            self.assertEqual(len(sig["ground"]), 3)
+        self.assertLess(plain["outline"], 0.2)
+        self.assertGreater(outlined["outline"], 0.45)
+        self.assertGreater(outlined["stroke"], plain["stroke"])

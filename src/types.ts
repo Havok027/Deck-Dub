@@ -79,6 +79,7 @@ export interface OcrLine {
   score: number;
   box: number[][];
   rect: number[];
+  style?: Record<string, unknown>;
 }
 
 export interface OcrResult {
@@ -145,12 +146,21 @@ export interface RectsResult {
   detail?: string;
 }
 
+export interface BoxLayout {
+  glyph_h?: number;
+  line_h?: number;
+  line_gap?: number;
+  char_w?: number;
+  lines?: number;
+}
+
 export interface AutoBox {
   id: string;
   rect: number[];
   original: string;
   text: string;
   cached: boolean;
+  layout?: BoxLayout;
 }
 
 export interface AutoRegionStatus {
@@ -209,6 +219,7 @@ export interface ScreenItem {
   original: string;
   text: string;
   cached: boolean;
+  layout?: BoxLayout;
 }
 
 export interface ScreenResult {
@@ -237,7 +248,7 @@ export interface OverlayView {
   composition?: boolean | null;
   visible_without_qam?: boolean;
   boxes?: number;
-  items: { id: string; rect: number[]; text: string }[];
+  items: { id: string; rect: number[]; text: string; layout?: BoxLayout }[];
 }
 
 export interface InputCfg {

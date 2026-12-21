@@ -97,7 +97,8 @@ export default function OverlayLayer() {
   const vw = window.innerWidth || 1280;
   const vh = window.innerHeight || 800;
   const scale = vw / 1280; // px do painel são na escala lógica de 1280
-  const font = Math.max(10, st.text_size * scale);
+  const panelFont = Math.max(10 * scale, st.text_size * scale);
+  const minFont = Math.min(panelFont, 10 * scale);
   const margin = st.margin * scale;
   const color = st.text_color === "white" ? "#ffffff" : "#ffd94d";
   return (
@@ -106,6 +107,7 @@ export default function OverlayLayer() {
       <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 7002 }}>
         {v.items.map((it) => {
           const [x, y, w, h] = it.rect;
+          const layout = it.layout ?? {};
           // Limitador (0.8.9.2, mesma regra do helper): a largura máxima é a
           // da escrita original com folga — 1,15x parágrafo/texto longo,
           // 1,45x rótulo curto, teto de 92% da tela — e o texto quebra
@@ -114,16 +116,40 @@ export default function OverlayLayer() {
           const LABEL_WIDTH_FACTOR = 1.45;
           const origW = w * vw;
           const origH = h * vh;
-          const longText = it.text.length > 64 || origH >= font * 1.25 * 1.8;
+          const longText = it.text.length > 64 || (layout.lines ?? 0) > 1 ||
+            origH >= panelFont * 1.25 * 1.8;
           const maxTextW = Math.max(24, Math.min(vw * 0.92 - 2 * margin,
             origW * (longText ? PARA_WIDTH_FACTOR : LABEL_WIDTH_FACTOR)));
-          const estTextW = it.text.length * font * 0.58;
-          const bw = Math.min(vw * 0.92, Math.max(
-            Math.min(origW + 2 * margin, maxTextW + 2 * margin),
-            Math.min(estTextW, maxTextW) + 2 * margin));
-          const lines = Math.max(1, Math.ceil(estTextW / Math.max(24, bw - 2 * margin)));
+          // 0.8.10: painel é teto; a fonte acompanha o tamanho original da
+          // letra (com mínimo legível) e diminui antes de a box crescer
+          // sobre outro bloco. Mesma fórmula do helper X11.
+          const GLYPH_TO_FONT = 1.32;
+          let font = layout.glyph_h
+            ? Math.max(minFont, Math.min(panelFont, layout.glyph_h * vh * GLYPH_TO_FONT))
+            : panelFont;
+          const pitchFor = (px: number) => {
+            const original = (layout.lines ?? 0) > 1 && layout.line_h
+              ? (layout.line_h + (layout.line_gap ?? 0)) * vh
+              : px * 1.25;
+            return Math.max(px * 1.12, Math.min(px * 1.40, original));
+          };
+          const measure = (px: number) => {
+            const estTextW = it.text.length * px * 0.58;
+            const bw = Math.min(vw * 0.92, Math.max(
+              Math.min(origW + 2 * margin, maxTextW + 2 * margin),
+              Math.min(estTextW, maxTextW) + 2 * margin));
+            const lines = Math.max(1, Math.ceil(estTextW / Math.max(24, bw - 2 * margin)));
+            return { bw, lines, pitch: pitchFor(px) };
+          };
+          let fitted = measure(font);
+          for (let i = 0; i < 10 && font > minFont &&
+               fitted.lines * fitted.pitch + margin > origH + margin; i += 1) {
+            font = Math.max(minFont, font * 0.92);
+            fitted = measure(font);
+          }
+          const { bw, lines, pitch } = fitted;
           const multiline = lines > 1;
-          const bh = Math.min(vh - 16, Math.max(origH + margin, lines * font * 1.25 + margin));
+          const bh = Math.min(vh - 16, Math.max(origH + margin, lines * pitch + margin));
           // Multilinha ancora no canto superior esquerdo e cresce para baixo;
           // uma linha continua centrada no rect original. Clamp na tela.
           const rawLeft = multiline ? x * vw - margin : (x + w / 2) * vw - bw / 2;
@@ -141,7 +167,7 @@ export default function OverlayLayer() {
                 textAlign: multiline ? "left" : "center",
                 padding: `${margin / 2}px ${margin}px`,
                 background: `rgba(0,0,0,${st.opacity / 100})`, color, fontWeight: 700,
-                borderRadius: 6, lineHeight: 1.25, fontSize: font, wordBreak: "break-word",
+                borderRadius: 6, lineHeight: pitch / font, fontSize: font, wordBreak: "break-word",
                 overflowWrap: "break-word", whiteSpace: "normal",
               }}
             >

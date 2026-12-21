@@ -456,6 +456,37 @@ class X11HelperPureTest(unittest.TestCase):
         self.assertGreaterEqual(bx, 4)
         self.assertGreaterEqual(by, 4)
 
+    def test_calibrated_font_uses_original_letter_with_panel_cap(self):
+        # Letra original pequena reduz; título grande não passa do painel.
+        self.assertEqual(overlay_x11.calibrated_font_px(24, {"glyph_h": 0.0125}, 1200, 15), 20)
+        self.assertEqual(overlay_x11.calibrated_font_px(24, {"glyph_h": 0.03}, 1200, 15), 24)
+        self.assertEqual(overlay_x11.calibrated_font_px(24, {}, 1200, 15), 24)
+        self.assertEqual(overlay_x11.calibrated_font_px(24, {"glyph_h": 0.004}, 1200, 15), 15)
+
+    def test_line_pitch_uses_original_spacing_clamped(self):
+        layout = {"lines": 3, "line_h": 0.025, "line_gap": 0.01}
+        self.assertEqual(overlay_x11.line_pitch(24, layout, 1200), 34)  # teto 1,40x
+        self.assertEqual(overlay_x11.line_pitch(24, {"lines": 1}, 1200), 30)
+
+    def test_choose_font_shrinks_before_box_grows(self):
+        def measure(px):
+            lines = 4 if px > 18 else 3
+            return lines, int(round(px * 1.25))
+        px = overlay_x11.choose_font_px(
+            24, 15, {"glyph_h": 0.03, "lines": 3}, 1200, 90, 12, measure)
+        self.assertLessEqual(px, 18)
+        self.assertGreaterEqual(px, 15)
+
+    def test_layout_survives_overlay_state(self):
+        state = overlay.OverlayState()
+        state.set_regions([{"id": "r1", "enabled": True}])
+        layout = {"glyph_h": 0.018, "line_h": 0.025, "line_gap": 0.01,
+                  "char_w": 0.008, "lines": 2}
+        self.assertTrue(state.set_items(
+            "r1", [{"id": "r1.0", "rect": [0.1, 0.2, 0.3, 0.06],
+                    "text": "Olá", "layout": layout}]))
+        self.assertEqual(state.items()[0]["layout"], layout)
+
 
 @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb ausente")
 class X11HelperIntegrationTest(unittest.TestCase):

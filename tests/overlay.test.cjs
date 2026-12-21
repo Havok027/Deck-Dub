@@ -155,3 +155,15 @@ test("0.8.9.2: limitador de largura e quebra nas boxes React", () => {
   assert.ok(s.includes('textAlign: multiline ? "left" : "center"'));
   assert.ok(!s.includes("estTextW + 2 * margin));")); // não cresce p/ caber numa linha
 });
+
+
+test("0.8.10: fonte React calibrada pela letra original, painel como teto", () => {
+  const s = src("OverlayLayer.tsx");
+  assert.ok(s.includes("panelFont")); // tamanho do painel vira teto
+  assert.ok(s.includes("minFont")); // mínimo legível
+  assert.ok(s.includes("layout.glyph_h")); // tamanho original da letra
+  assert.ok(s.includes("GLYPH_TO_FONT = 1.32")); // mesma fórmula do helper
+  assert.ok(s.includes("layout.line_gap")); // espaçamento original
+  assert.ok(s.includes("font * 0.92")); // reduz antes de crescer
+  assert.ok(src("types.ts").includes("interface BoxLayout"));
+});
