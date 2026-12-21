@@ -4,7 +4,7 @@ Caminho principal (0.8.5): o front desenha as boxes na camada global da UI do St
 E pede ao Steam uma composição mínima "Notification" (hook interno
 useUIComposition) enquanto há boxes visíveis. É esse pedido que faz o Gamescope
 compôr a camada do Steam por cima do jogo com o QAM fechado, sem roubar o input —
-mecanismo confirmado no código das referências enviadas pelo Mauro: Decky Translator
+mecanismo confirmado no código das referências: Decky Translator
 0.9.1 (src/Overlay.tsx) e Gamu Translator 0.6.0 (dist/index.js, comentário
 "verified on SteamOS 3.9.8"). Sem o pedido, a camada só é composta com a UI do
 Steam visível (QAM/menu aberto) — foi o sintoma de 0.8.2 a 0.8.4: boxes corretas
@@ -69,6 +69,26 @@ def style_from_settings(cfg: Dict[str, Any]) -> Dict[str, Any]:
                         "text_color": cfg.get("box_text_color"), "margin": cfg.get("box_margin")})
 
 
+def clean_layout(raw: Any) -> Dict[str, Any]:
+    """Medidas originais da box, saneadas para front/helper."""
+    raw = raw if isinstance(raw, dict) else {}
+    out: Dict[str, Any] = {}
+    for key in ("glyph_h", "line_h", "line_gap", "char_w"):
+        try:
+            value = float(raw.get(key, 0))
+        except (TypeError, ValueError):
+            value = 0.0
+        if value > 0:
+            out[key] = round(max(0.0001, min(1.0, value)), 5)
+    try:
+        lines = int(raw.get("lines", 0))
+    except (TypeError, ValueError):
+        lines = 0
+    if lines > 0:
+        out["lines"] = max(1, min(40, lines))
+    return out
+
+
 class OverlayState:
     """Boxes traduzidas atuais, por região. Só guarda texto e rect (nenhuma imagem)."""
 
@@ -88,7 +108,11 @@ class OverlayState:
             rect = it.get("rect") or []
             text = str(it.get("text", ""))[:MAX_TEXT].strip()
             if len(rect) == 4 and text:
-                clean.append({"id": str(it.get("id", rid)), "rect": [float(v) for v in rect], "text": text})
+                item = {"id": str(it.get("id", rid)), "rect": [float(v) for v in rect], "text": text}
+                layout = clean_layout(it.get("layout"))
+                if layout:
+                    item["layout"] = layout
+                clean.append(item)
         with self._lock:
             if rid not in self.allowed:
                 return False
@@ -275,7 +299,7 @@ class Helper:
             if not self.running or not self.proc or not self.proc.stdin:
                 return False
             try:
-                payload = {"items": [{"rect": i["rect"], "text": i["text"]} for i in items],
+                payload = {"items": [{"rect": i["rect"], "text": i["text"], "layout": i.get("layout", {})} for i in items],
                            "style": clean_style(style)}
                 self.proc.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
                 self.proc.stdin.flush()

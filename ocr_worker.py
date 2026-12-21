@@ -9,6 +9,7 @@ para a pasta de pacotes que o Deck-Dub instalou. Subcomandos:
 Coordenadas de recorte e de saída são frações (0 a 1) da imagem inteira.
 A última linha impressa começa com @@RESULT@@ e traz o JSON do resultado."""
 import json
+import math
 import os
 import sys
 import tempfile
@@ -123,6 +124,185 @@ def selftest_image(path):
     img.save(path)
 
 
+
+# ---------------------------------------------------------------- assinatura visual (0.8.10)
+# A assinatura é deliberadamente genérica: nenhum tom específico é regra.
+# Ela só descreve, para comparação relativa entre linhas vizinhas, tamanho
+# estimado da letra, largura média por caractere, traço, contraste, contorno
+# provável e confiança da amostragem. Os vetores de tom/fundo são distâncias
+# relativas, não nomes de cores nem decisões isoladas de agrupamento.
+
+def _median_rgb(pixels):
+    import numpy as np
+    if len(pixels) == 0:
+        return np.zeros(3, dtype=np.float32)
+    return np.median(pixels, axis=0).astype(np.float32)
+
+
+def _dilate_bool(mask, radius):
+    out = mask.copy()
+    h, w = mask.shape
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dx or dy:
+                out[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)] |= \
+                    mask[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)]
+    return out
+
+
+def _mean_run(mask):
+    """Comprimento médio das sequências horizontais verdadeiras."""
+    total = count = 0
+    for row in mask:
+        run = 0
+        for value in row:
+            if value:
+                run += 1
+            elif run:
+                total += run
+                count += 1
+                run = 0
+        if run:
+            total += run
+            count += 1
+    return (total / count) if count else 0.0
+
+
+def visual_signature(img, line):
+    """Assinatura visual de uma linha, amostrada da imagem original.
+
+    `img` é uma imagem PIL RGB e `line["rect"]` está em frações dessa imagem.
+    Retorna None se o rect não for utilizável. O custo é limitado por linha:
+    recortes grandes são subamostrados antes das contas.
+    """
+    import numpy as np
+    rect = line.get("rect") or []
+    if len(rect) != 4:
+        return None
+    try:
+        fx0, fy0, fx1, fy1 = (float(v) for v in rect)
+    except (TypeError, ValueError):
+        return None
+    W, H = img.size
+    if W <= 0 or H <= 0 or fx1 <= fx0 or fy1 <= fy0:
+        return None
+    x0 = max(0, min(W - 1, int(math.floor(fx0 * W))))
+    y0 = max(0, min(H - 1, int(math.floor(fy0 * H))))
+    x1 = max(x0 + 1, min(W, int(math.ceil(fx1 * W))))
+    y1 = max(y0 + 1, min(H, int(math.ceil(fy1 * H))))
+    rect_w, rect_h = x1 - x0, y1 - y0
+    pad_x = max(2, int(round(rect_h * 0.45)))
+    pad_y = max(2, int(round(rect_h * 0.45)))
+    ex0, ey0 = max(0, x0 - pad_x), max(0, y0 - pad_y)
+    ex1, ey1 = min(W, x1 + pad_x), min(H, y1 + pad_y)
+    crop = np.asarray(img.crop((ex0, ey0, ex1, ey1)), dtype=np.float32)
+    # Limita o trabalho em linhas muito largas sem mudar as proporções.
+    step = max(1, int(math.ceil(max(crop.shape[0] / 160.0, crop.shape[1] / 640.0))))
+    if step > 1:
+        crop = crop[::step, ::step]
+    ix0, iy0 = (x0 - ex0) // step, (y0 - ey0) // step
+    ix1 = max(ix0 + 1, int(math.ceil((x1 - ex0) / step)))
+    iy1 = max(iy0 + 1, int(math.ceil((y1 - ey0) / step)))
+    ix1, iy1 = min(crop.shape[1], ix1), min(crop.shape[0], iy1)
+    inner = crop[iy0:iy1, ix0:ix1]
+    if inner.size == 0:
+        return None
+    ring_mask = np.ones(crop.shape[:2], dtype=bool)
+    ring_mask[iy0:iy1, ix0:ix1] = False
+    ring = crop[ring_mask]
+    # Fundo local: mediana do anel ao redor; se o rect ocupa a imagem toda,
+    # usa a mediana interna (confiança cairá pelo contraste baixo).
+    ground = _median_rgb(ring if len(ring) >= 12 else inner.reshape(-1, 3))
+    dist = np.sqrt(((inner - ground) ** 2).sum(axis=2))
+    flat_dist = dist.reshape(-1)
+    high = float(np.percentile(flat_dist, 98)) if len(flat_dist) else 0.0
+    threshold = max(24.0, min(72.0, high * 0.38)) if high > 0 else 24.0
+    fg = dist >= threshold
+    fg_count = int(fg.sum())
+    text = str(line.get("text", "")).strip()
+    visible_chars = max(1, len([c for c in text if not c.isspace()]))
+    char_w = (fx1 - fx0) / max(1, len(text)) if text else (fx1 - fx0) / visible_chars
+    base = {
+        "glyph_h": round(max(0.001, (fy1 - fy0) * 0.72), 5),
+        "line_h": round(max(0.001, fy1 - fy0), 5),
+        "char_w": round(max(0.0001, char_w), 5),
+        "stroke": 0.0,
+        "density": 0.0,
+        "contrast": 0.0,
+        "outline": 0.0,
+        "confidence": 0.0,
+        "tone": [round(float(v / 255.0), 4) for v in ground],
+        "ground": [round(float(v / 255.0), 4) for v in ground],
+    }
+    if fg_count < max(6, int(0.002 * inner.shape[0] * inner.shape[1])) or high < 28.0:
+        return base
+    # Núcleo da letra (longe da borda) define o tom principal; a faixa de
+    # borda é onde um contorno desenhado aparece. Sem separar os dois, letra
+    # clara com contorno escuro viraria um tom médio inútil para comparar.
+    core = fg & ~_dilate_bool(~fg, 2)
+    if int(core.sum()) < max(6, int(fg_count * 0.08)):
+        core = fg
+    tone = _median_rgb(inner[core])
+    contrast = float(np.sqrt(((tone - ground) ** 2).sum()) / 441.673)
+    rows = np.nonzero(core.any(axis=1))[0]
+    cols = np.nonzero(core.any(axis=0))[0]
+    if len(rows) and len(cols):
+        # Percentis evitam um pixel solto/ícone vizinho inflar a letra.
+        gy0, gy1 = np.percentile(rows, [2, 98])
+        glyph_px = max(1.0, float(gy1 - gy0 + 1) * step)
+    else:
+        glyph_px = rect_h * 0.72
+    glyph_h = max(0.001, min(fy1 - fy0, glyph_px / H))
+    density = fg_count / max(1, inner.shape[0] * inner.shape[1])
+    run = _mean_run(fg) * step
+    stroke = max(0.0, min(1.0, (run / max(1.0, glyph_px)) * 1.8 + density * 0.55))
+    # Contorno provável: faixa de borda do traço distinta tanto do núcleo da
+    # letra quanto do fundo. Sem contorno, a borda é a própria letra (com
+    # antialiasing intermediário); com contorno, ela forma outra faixa.
+    boundary = fg & ~core
+    outline = 0.0
+    if int(boundary.sum()) >= 6:
+        boundary_pixels = inner[boundary]
+        d_ground = np.sqrt(((boundary_pixels - ground) ** 2).sum(axis=1))
+        d_tone = np.sqrt(((boundary_pixels - tone) ** 2).sum(axis=1))
+        distinct = (d_ground >= max(30.0, high * 0.25)) & (d_tone >= max(30.0, high * 0.25))
+        outline = float(distinct.mean()) if len(distinct) else 0.0
+    sample_quality = min(1.0, fg_count / 180.0)
+    confidence = max(0.0, min(1.0, 0.25 + contrast * 0.85)) * (0.45 + 0.55 * sample_quality)
+    if rect_h < 7 or rect_w < 18:
+        confidence *= 0.65
+    base.update({
+        "glyph_h": round(float(glyph_h), 5),
+        "stroke": round(float(stroke), 4),
+        "density": round(float(density), 4),
+        "contrast": round(float(max(0.0, min(1.0, contrast))), 4),
+        "outline": round(float(max(0.0, min(1.0, outline))), 4),
+        "confidence": round(float(confidence), 4),
+        "tone": [round(float(v / 255.0), 4) for v in tone],
+    })
+    return base
+
+
+def annotate_visual_signatures(img, lines):
+    """Acrescenta `style` a cada linha; falha de amostragem não derruba o OCR."""
+    for line in lines or []:
+        try:
+            style = visual_signature(img, line)
+        except Exception:  # noqa: BLE001 - assinatura é refinamento, não requisito
+            style = None
+        if style:
+            line["style"] = style
+    return lines
+
+
+def annotate_from_path(path, lines):
+    try:
+        from PIL import Image
+        with Image.open(path) as img:
+            return annotate_visual_signatures(img.convert("RGB"), lines)
+    except Exception:  # noqa: BLE001
+        return lines
+
 # ---------------------------------------------------------------- legenda pela cor
 
 def _dilate(mask, r):
@@ -213,36 +393,68 @@ def group_lines(lines, aspect=1.6, max_areas=12, min_score=0.5):
         txt = str(ln.get("text", "")).strip()
         if len(r) == 4 and float(ln.get("score", 0)) >= min_score and sum(c.isalnum() for c in txt) >= 2 \
                 and r[2] > r[0] and r[3] > r[1]:
-            items.append((r, txt))
-    parent = list(range(len(items)))
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
+            items.append((r, txt, ln.get("style") if isinstance(ln.get("style"), dict) else {}))
     terminal = _re.compile(r"[.!?…][\"\'”’)]?$")
-    for i in range(len(items)):
-        for j in range(i + 1, len(items)):
-            (a, ta), (b, tb) = items[i], items[j]
-            ha, hb = a[3] - a[1], b[3] - b[1]
-            hmin, hmax = min(ha, hb), max(ha, hb)
-            if hmax / max(hmin, 1e-6) > 1.6:
-                continue
-            vov = min(a[3], b[3]) - max(a[1], b[1])
-            hov = min(a[2], b[2]) - max(a[0], b[0])
-            hgap = max(a[0], b[0]) - min(a[2], b[2])
-            same_row = vov >= 0.5 * hmin and hgap <= 1.2 * hmax
-            top, bottom = ((a, ta), (b, tb)) if a[1] <= b[1] else ((b, tb), (a, ta))
-            vgap = bottom[0][1] - top[0][3]
-            wmin = min(a[2] - a[0], b[2] - b[0])
-            stacked = 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not terminal.search(top[1])
-            if same_row or stacked:
-                parent[find(i)] = find(j)
-    groups = {}
-    for i, (r, txt) in enumerate(items):
-        groups.setdefault(find(i), []).append((r, txt))
+
+    def glyph(item):
+        r, _txt, style = item
+        try:
+            return max(0.001, float(style.get("glyph_h") or (r[3] - r[1]) * 0.72))
+        except (TypeError, ValueError):
+            return max(0.001, (r[3] - r[1]) * 0.72)
+
+    def style_incompatible(a, b):
+        ga, gb = glyph(a), glyph(b)
+        if max(ga, gb) / min(ga, gb) >= 1.30:
+            return True
+        sa, sb = a[2], b[2]
+        try:
+            conf = min(float(sa.get("confidence", 0)), float(sb.get("confidence", 0)))
+            if conf < 0.35:
+                return False
+            def vec(style, key):
+                v = style.get(key) or []
+                return [float(v[i]) if i < len(v) else 0.0 for i in range(3)]
+            tone_d = math.sqrt(sum((x - y) ** 2 for x, y in zip(vec(sa, "tone"), vec(sb, "tone")))) / math.sqrt(3)
+            ground_d = math.sqrt(sum((x - y) ** 2 for x, y in zip(vec(sa, "ground"), vec(sb, "ground")))) / math.sqrt(3)
+            outline_d = abs(float(sa.get("outline", 0)) - float(sb.get("outline", 0)))
+            stroke_d = abs(float(sa.get("stroke", 0)) - float(sb.get("stroke", 0)))
+        except (TypeError, ValueError):
+            return False
+        return ((tone_d >= 0.34 and ground_d <= 0.28) or
+                (outline_d >= 0.45 and (tone_d >= 0.18 or stroke_d >= 0.18)) or
+                (stroke_d >= 0.38 and max(ga, gb) / min(ga, gb) >= 1.12))
+
+    def same_area(a, b):
+        if style_incompatible(a, b):
+            return False
+        (ra, ta, _sa), (rb, tb, _sb) = a, b
+        ha, hb = ra[3] - ra[1], rb[3] - rb[1]
+        hmin, hmax = min(ha, hb), max(ha, hb)
+        vov = min(ra[3], rb[3]) - max(ra[1], rb[1])
+        hov = min(ra[2], rb[2]) - max(ra[0], rb[0])
+        hgap = max(ra[0], rb[0]) - min(ra[2], rb[2])
+        if vov >= 0.5 * hmin and hgap <= 1.2 * hmax:
+            return True
+        top, bottom = ((ra, ta), (rb, tb)) if ra[1] <= rb[1] else ((rb, tb), (ra, ta))
+        vgap = bottom[0][1] - top[0][3]
+        wmin = min(ra[2] - ra[0], rb[2] - rb[0])
+        return 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not terminal.search(top[1])
+
+    # Agrupamento guloso sem fusão em cadeia: para entrar num grupo, a linha
+    # precisa combinar com algum membro e não ser incompatível com nenhum.
+    grouped = []
+    for item in sorted(items, key=lambda it: (int(it[0][1] * 50), it[0][0])):
+        placed = False
+        for group in grouped:
+            if any(same_area(item, member) for member in group) and \
+                    not any(style_incompatible(item, member) for member in group):
+                group.append(item)
+                placed = True
+                break
+        if not placed:
+            grouped.append([item])
+    groups = {i: [(r, txt) for r, txt, _style in group] for i, group in enumerate(grouped)}
     out = []
     for members in groups.values():
         x0 = min(r[0] for r, _ in members)
@@ -284,6 +496,7 @@ def find_text_areas(path, models, threads=2, max_areas=12):
                 os.remove(tmp)
             except OSError:
                 pass
+    annotate_from_path(path, lines)
     areas = group_lines(lines, aspect, max_areas)
     if areas:
         return [a["rect"] for a in areas], "text"
@@ -436,6 +649,7 @@ class Server:
                 os.remove(tmp)
             except OSError:
                 pass
+        annotate_from_path(path, lines)  # assinatura da foto original, não do quadrante reforçado
         self.last_ocr = self.now()
         return {"lines": lines, "passes": passes,
                 "ms": int((time.time() - loaded) * 1000), "load_ms": int((loaded - t0) * 1000)}
@@ -575,6 +789,7 @@ def main(argv):
                     engine = load_engine(models, opt(argv, "--lang", default="english"), threads)
                     loaded = time.time()
                     lines = to_rects(parse(recognize(engine, tmp)), off, size)
+                    annotate_from_path(opt(argv, "--image"), lines)
                     emit({"ok": True, "lines": lines, "size": list(size), "ms": int((time.time() - loaded) * 1000),
                           "load_ms": int((loaded - t0) * 1000)})
                 else:

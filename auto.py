@@ -20,6 +20,7 @@ leitura mesmo assim se a área ficar "mudando" por muito tempo. Tradução conti
 palavras encontradas e com cache, então re-ler não gasta tokens."""
 import difflib
 import json
+import math
 import os
 import re
 import threading
@@ -138,21 +139,124 @@ def tight_rect(rects: List[List[float]]) -> List[float]:
     return [round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)]
 
 
+
+# ---------------------------------------------------------------- calibração visual (0.8.10)
+# Nenhum tom específico é regra: a assinatura do OCR só entra como distância
+# relativa entre linhas vizinhas, junto de tamanho da letra, posição,
+# alinhamento, espaçamento e pontuação.
+
+def _style(ln: Dict[str, Any]) -> Dict[str, Any]:
+    raw = ln.get("style")
+    return raw if isinstance(raw, dict) else {}
+
+
+def _num(raw: Any, default: float = 0.0) -> float:
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return default
+    return value if math.isfinite(value) else default
+
+
+def _glyph_h(ln: Dict[str, Any]) -> float:
+    rect_h = max(0.001, ln["rect"][3] - ln["rect"][1])
+    return max(0.001, min(rect_h, _num(_style(ln).get("glyph_h"), rect_h * 0.72) or rect_h * 0.72))
+
+
+def _char_w(ln: Dict[str, Any]) -> float:
+    rect_w = max(0.001, ln["rect"][2] - ln["rect"][0])
+    fallback = rect_w / max(1, len(str(ln.get("text", "")).strip()))
+    return max(0.0001, _num(_style(ln).get("char_w"), fallback) or fallback)
+
+
+def _vec(style: Dict[str, Any], key: str) -> List[float]:
+    raw = style.get(key)
+    raw = raw if isinstance(raw, list) else []
+    return [max(0.0, min(1.0, _num(raw[i] if i < len(raw) else 0.0))) for i in range(3)]
+
+
+def _vec_dist(a: List[float], b: List[float]) -> float:
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b))) / math.sqrt(3.0)
+
+
+def _style_incompatible(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """Diferença visual clara o bastante para não serem o mesmo bloco.
+
+    Tamanho da letra é sinal forte mesmo sem assinatura; os demais sinais só
+    separam com confiança de amostragem, para ruído pequeno não quebrar um
+    parágrafo. Tons entram apenas como distância relativa genérica.
+    """
+    ga, gb = _glyph_h(a), _glyph_h(b)
+    size_ratio = max(ga, gb) / min(ga, gb)
+    if size_ratio >= 1.30:
+        return True
+    sa, sb = _style(a), _style(b)
+    if min(_num(sa.get("confidence")), _num(sb.get("confidence"))) < 0.35:
+        return False
+    tone_d = _vec_dist(_vec(sa, "tone"), _vec(sb, "tone"))
+    ground_d = _vec_dist(_vec(sa, "ground"), _vec(sb, "ground"))
+    outline_d = abs(_num(sa.get("outline")) - _num(sb.get("outline")))
+    stroke_d = abs(_num(sa.get("stroke")) - _num(sb.get("stroke")))
+    char_ratio = max(_char_w(a), _char_w(b)) / min(_char_w(a), _char_w(b))
+    if tone_d >= 0.34 and ground_d <= 0.28:
+        return True
+    if outline_d >= 0.45 and (tone_d >= 0.18 or stroke_d >= 0.18):
+        return True
+    if stroke_d >= 0.38 and size_ratio >= 1.12:
+        return True
+    # Mudanças moderadas em vários sinais ao mesmo tempo também indicam outro
+    # estilo/bloco; uma variação isolada pequena continua no mesmo parágrafo.
+    score = (max(0.0, size_ratio - 1.0) * 1.6 + max(0.0, char_ratio - 1.0) * 0.45 +
+             tone_d * 0.9 + outline_d * 0.55 + stroke_d * 0.55)
+    return score >= 0.72
+
+
+def _median(values: List[float], default: float) -> float:
+    vals = sorted(v for v in values if v > 0)
+    if not vals:
+        return default
+    mid = len(vals) // 2
+    return vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2.0
+
+
+def _layout(members: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Medidas originais da box para calibrar a exibição nas duas camadas."""
+    ordered = sorted(members, key=lambda ln: (ln["rect"][1], ln["rect"][0]))
+    rows: List[Dict[str, Any]] = []
+    for ln in ordered:
+        y0, y1 = ln["rect"][1], ln["rect"][3]
+        center = (y0 + y1) / 2.0
+        if rows and abs(center - rows[-1]["center"]) <= 0.5 * max(y1 - y0, rows[-1]["y1"] - rows[-1]["y0"]):
+            rows[-1]["y0"] = min(rows[-1]["y0"], y0)
+            rows[-1]["y1"] = max(rows[-1]["y1"], y1)
+            rows[-1]["center"] = (rows[-1]["y0"] + rows[-1]["y1"]) / 2.0
+        else:
+            rows.append({"y0": y0, "y1": y1, "center": center})
+    gaps = [max(0.0, rows[i + 1]["y0"] - rows[i]["y1"]) for i in range(len(rows) - 1)]
+    line_h = _median([ln["rect"][3] - ln["rect"][1] for ln in members], 0.03)
+    return {
+        "glyph_h": round(_median([_glyph_h(ln) for ln in members], line_h * 0.72), 5),
+        "line_h": round(line_h, 5),
+        "line_gap": round(_median(gaps, line_h * 0.25) if gaps else line_h * 0.25, 5),
+        "char_w": round(_median([_char_w(ln) for ln in members], 0.01), 5),
+        "lines": max(1, len(rows)),
+    }
+
+
 def _same_block(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """True só se as duas linhas são claramente o mesmo bloco de legenda.
 
-    - Mesma linha (fragmentos lado a lado): sobreposição vertical forte e folga
-      horizontal de no máximo ~1 altura de letra.
-    - Empilhadas (legenda de 2 linhas): folga vertical pequena (<= 0,6x a altura da
-      linha), sobreposição horizontal forte e a linha de cima sem pontuação final
-      de frase. Botões de menu e legendas distintas têm folga maior e ficam separados
-      — era esse agrupamento frouxo que unia as traduções na 0.8.2."""
+    Geometria continua necessária, mas não suficiente: tamanho da letra e
+    assinatura visual genérica precisam ser compatíveis. Assim título maior
+    ou de outro estilo não funde com o parágrafo colado nele, e itens de
+    lista não viram parágrafo só por estarem alinhados.
+    """
+    if _style_incompatible(a, b):
+        return False
     ax0, ay0, ax1, ay1 = a["rect"]
     bx0, by0, bx1, by1 = b["rect"]
     ha, hb = ay1 - ay0, by1 - by0
     hmin, hmax = min(ha, hb), max(ha, hb)
-    if hmax / max(hmin, 1e-6) > 1.6:  # tamanhos de letra muito diferentes: blocos diferentes
-        return False
     vov = min(ay1, by1) - max(ay0, by0)
     hov = min(ax1, bx1) - max(ax0, bx0)
     hgap = max(ax0, bx0) - min(ax1, bx1)
@@ -163,13 +267,14 @@ def _same_block(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     wmin = min(ax1 - ax0, bx1 - bx0)
     if 0 <= vgap <= 0.6 * hmin and hov >= 0.5 * wmin and not TERMINAL.search(top["text"]):
         return True
-    # Parágrafo de diário (0.8.9.1): linhas bem juntas (folga <= 0,45x a altura)
-    # e alinhadas à esquerda são o mesmo bloco mesmo com ponto final no meio.
-    # Legendas distintas têm folga maior (0,5x+) e continuam separadas.
-    if 0 <= vgap <= 0.45 * hmin and abs(ax0 - bx0) <= 1.2 * hmax and hov > 0:
+    # Parágrafo: linhas bem juntas e alinhadas são o mesmo bloco mesmo com
+    # ponto final no meio. Rótulos curtos empilhados são lista, não parágrafo:
+    # sem uma linha longa de continuação, não fundem por essa regra.
+    long_line = max(len(top["text"]), len(bottom["text"])) > 48 or \
+        max(len(top["text"].split()), len(bottom["text"].split())) > 8
+    if long_line and 0 <= vgap <= 0.45 * hmin and abs(ax0 - bx0) <= 1.2 * hmax and hov > 0:
         return True
     return False
-
 
 def _box_iou(a: List[float], b: List[float]) -> Tuple[float, float]:
     """(IoU, contenção da menor) de dois rects [x, y, w, h] em frações."""
@@ -228,29 +333,28 @@ def plan_boxes(lines: List[Dict[str, Any]], prefix: str = "r") -> List[Dict[str,
             continue
         deduped.append(ln)
     good = deduped
-    parent = list(range(len(good)))
-
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for i in range(len(good)):
-        for j in range(i + 1, len(good)):
-            if _same_block(good[i], good[j]):
-                parent[find(i)] = find(j)
-    groups: Dict[int, List[Dict[str, Any]]] = {}
-    for i, ln in enumerate(good):
-        groups.setdefault(find(i), []).append(ln)
+    # Sem fusão em cadeia: union-find transitivo juntaria A-B-C mesmo com A e
+    # C incompatíveis. Uma linha só entra num grupo se combinar com algum
+    # membro e não for visualmente incompatível com nenhum deles.
+    grouped: List[List[Dict[str, Any]]] = []
+    for ln in sorted(good, key=lambda x: (int(x["rect"][1] * 50), x["rect"][0])):
+        for members in grouped:
+            if any(_same_block(ln, member) for member in members) and \
+                    not any(_style_incompatible(ln, member) for member in members):
+                members.append(ln)
+                break
+        else:
+            grouped.append([ln])
     boxes = []
-    for members in groups.values():
+    for members in grouped:
         members.sort(key=lambda ln: (int(ln["rect"][1] * 50), ln["rect"][0]))
         boxes.append({"rect": tight_rect([ln["rect"] for ln in members]),
                       "original": " ".join(ln["text"] for ln in members),
+                      "layout": _layout(members),
                       "_score": max(float(ln.get("score", 0)) for ln in members)})
     boxes = dedupe_boxes(boxes)  # sobrepostas fora antes do teto de boxes
-    return [{"id": f"{prefix}.{i}", "rect": b["rect"], "original": b["original"]}
+    return [{"id": f"{prefix}.{i}", "rect": b["rect"], "original": b["original"],
+             "layout": b.get("layout") or {}}
             for i, b in enumerate(boxes[:MAX_BOXES])]
 
 
@@ -266,6 +370,16 @@ def to_screen_rects(lines: List[Dict[str, Any]], region: Dict[str, Any]) -> List
         if r:
             ln = {**ln, "rect": [region["x"] + r[0] * region["w"], region["y"] + r[1] * region["h"],
                                  region["x"] + r[2] * region["w"], region["y"] + r[3] * region["h"]]}
+            style = _style(ln)
+            if style:
+                # A assinatura foi medida no recorte; altura/largura da letra
+                # precisam acompanhar a conversão para frações da tela.
+                style = dict(style)
+                for key, factor in (("glyph_h", region["h"]), ("line_h", region["h"]),
+                                    ("char_w", region["w"])):
+                    if key in style:
+                        style[key] = round(_num(style[key]) * float(factor), 5)
+                ln["style"] = style
         out.append(ln)
     return out
 

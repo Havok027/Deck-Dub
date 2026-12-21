@@ -43,7 +43,7 @@ DEFAULTS: Dict[str, Any] = {
     "fallback_google": True,
     "api_key": "",
     "openrouter_key": "",
-    # 0.8.6 — painel único no QAM (foto de referência do Mauro): modo, tempo de
+    # 0.8.6 — painel único no QAM (foto de referência): modo, tempo de
     # captura e estilo das boxes. São ajustes locais: não gastam tokens.
     "mode": "auto",            # "manual" (regiões fixas) | "auto" (adapta por tela)
     "capture_time": 1.5,       # s entre checagens no automático (0.5–5)

@@ -83,20 +83,90 @@ def wrap(text: str, max_w: int, width_of) -> List[str]:  # type: ignore[no-untyp
     return lines
 
 
-def is_long_text(rect: List[float], text: str, sh: int, line_h: int) -> bool:
+def is_long_text(rect: List[float], text: str, sh: int, line_h: int,
+                 layout: Optional[Dict[str, Any]] = None) -> bool:
     """Parágrafo (rect de várias linhas) ou tradução longa: folga menor."""
+    if isinstance(layout, dict):
+        try:
+            if int(layout.get("lines", 0)) > 1:
+                return True
+        except (TypeError, ValueError):
+            pass
     _x, _y, _w, h = to_px(rect, 1000, sh) if sh else (0, 0, 0, 0)
     return len(str(text)) > LONG_TEXT_CHARS or (line_h > 0 and h >= 1.8 * line_h)
 
 
 def max_text_width(rect: List[float], sw: int, margin: int, text: str,
-                   sh: int = 0, line_h: int = 0) -> int:
+                   sh: int = 0, line_h: int = 0,
+                   layout: Optional[Dict[str, Any]] = None) -> int:
     """Largura máxima do texto traduzido: folga sobre a escrita original,
     nunca a largura do texto inteiro, com teto de 92% da tela."""
     _x, _y, w, _h = to_px(rect, sw, sh or sw)
-    factor = PARA_WIDTH_FACTOR if is_long_text(rect, text, sh, line_h) else LABEL_WIDTH_FACTOR
+    factor = PARA_WIDTH_FACTOR if is_long_text(rect, text, sh, line_h, layout) else LABEL_WIDTH_FACTOR
     cap = int(sw * MAX_BOX_SCREEN) - 2 * margin
     return max(24, min(cap, int(round(w * factor))))
+
+
+# 0.8.10 — calibração pela escrita original (mesma regra da camada React):
+# o tamanho do painel é teto, não tamanho fixo de todas as boxes. Letra
+# original pequena reduz a fonte da tradução; título grande não passa do
+# teto. Se a tradução quebraria em mais altura que o bloco original, a fonte
+# diminui antes de a box crescer sobre o bloco vizinho.
+MIN_FONT_LOGICAL = 10
+GLYPH_TO_FONT = 1.32  # altura do glifo -> tamanho nominal aproximado da fonte
+
+
+def _layout_num(layout: Optional[Dict[str, Any]], key: str) -> float:
+    if not isinstance(layout, dict):
+        return 0.0
+    try:
+        return float(layout.get(key, 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def calibrated_font_px(panel_px: int, layout: Optional[Dict[str, Any]], sh: int,
+                       min_px: int) -> int:
+    panel_px = max(1, int(panel_px))
+    min_px = max(1, min(panel_px, int(min_px)))
+    glyph_h = _layout_num(layout, "glyph_h")
+    if glyph_h <= 0 or sh <= 0:
+        return panel_px
+    original = int(round(glyph_h * sh * GLYPH_TO_FONT))
+    return max(min_px, min(panel_px, original))
+
+
+def line_pitch(font_px: int, layout: Optional[Dict[str, Any]], sh: int) -> int:
+    font_px = max(1, int(font_px))
+    original = 0.0
+    try:
+        lines = int((layout or {}).get("lines", 0))
+    except (TypeError, ValueError):
+        lines = 0
+    if lines > 1 and sh > 0:
+        original = (_layout_num(layout, "line_h") + _layout_num(layout, "line_gap")) * sh
+    pitch = original if original > 0 else font_px * 1.25
+    return max(1, int(round(max(font_px * 1.12, min(font_px * 1.40, pitch)))))
+
+
+def choose_font_px(panel_px: int, min_px: int, layout: Optional[Dict[str, Any]],
+                   sh: int, rect_h_px: int, margin: int, measure) -> int:  # type: ignore[no-untyped-def]
+    """Menor redução necessária para caber na altura original, até o mínimo.
+
+    `measure(px)` devolve (nº de linhas quebradas, altura por linha).
+    """
+    px = calibrated_font_px(panel_px, layout, sh, min_px)
+    floor = max(1, min(px, int(min_px)))
+    target_h = max(1, int(rect_h_px) + int(margin))
+    for _ in range(10):
+        lines, pitch = measure(px)
+        if px <= floor or int(lines) * int(pitch) + int(margin) <= target_h:
+            return px
+        next_px = max(floor, int(px * 0.92))
+        if next_px >= px:
+            next_px = px - 1
+        px = next_px
+    return px
 
 
 def to_px(rect: List[float], sw: int, sh: int) -> Tuple[int, int, int, int]:
@@ -514,32 +584,12 @@ def main() -> None:
 
     def draw() -> None:
         x11.XClearWindow(dpy, win)
-        px = scale_px(style["text_size"], sw)
-        xf = load_xft_font(px) if xft_draw else None
-        cur = None if xf else (load_font(px) or font)
-        if xf:
-            xfnt = XftFont.from_address(xf)
-            ascent, descent = xfnt.ascent, xfnt.descent
-        elif cur:
-            ascent, descent = cur.contents.ascent, cur.contents.descent
-            x11.XSetFont(dpy, gc, cur.contents.fid)
-        else:
-            return
-        line_h = ascent + descent + 2
+        panel_px = scale_px(style["text_size"], sw)
+        min_px = min(panel_px, scale_px(MIN_FONT_LOGICAL, sw))
         margin = scale_px(style["margin"], sw)
-
-        def width_of(t: str) -> int:
-            if xf:
-                b = t.encode("utf-8", "replace")
-                ext = XGlyphInfo()
-                xft.XftTextExtentsUtf8(dpy, xf, b, len(b), ctypes.byref(ext))
-                return int(ext.xOff or ext.width)
-            b = t.encode("latin-1", "replace")
-            return int(x11.XTextWidth(cur, b, len(b)))
-
-        # Cor do texto no Xft (alocada uma vez por desenho, liberada no fim).
+        use_xft = bool(xft_draw)
         xft_color = None
-        if xf:
+        if use_xft:
             rgb = TEXT_RGB[style["text_color"]]
             rc = XRenderColor(((rgb >> 16) & 0xFF) * 257, ((rgb >> 8) & 0xFF) * 257,
                               (rgb & 0xFF) * 257, 0xFFFF)
@@ -547,54 +597,97 @@ def main() -> None:
             if not xft.XftColorAllocValue(dpy, ctypes.c_void_p(vi.visual), cmap,
                                           ctypes.byref(rc), ctypes.byref(xft_color)):
                 xft_color = None
-                xf = None  # sem cor Xft: volta para a fonte core neste desenho
-                cur = load_font(px) or font
-                if not cur:
-                    return
+                use_xft = False  # sem cor Xft: fonte core neste desenho
+
+        font_cache: Dict[int, Any] = {}
+
+        def font_for(px: int):  # type: ignore[no-untyped-def]
+            if px in font_cache:
+                return font_cache[px]
+            xf = load_xft_font(px) if use_xft else None
+            cur = None if xf else (load_font(px) or font)
+            if xf:
+                xfnt = XftFont.from_address(xf)
+                ascent, descent = xfnt.ascent, xfnt.descent
+            elif cur:
                 ascent, descent = cur.contents.ascent, cur.contents.descent
-                line_h = ascent + descent + 2
-                x11.XSetFont(dpy, gc, cur.contents.fid)
+            else:
+                font_cache[px] = None
+                return None
+
+            def width_of(t: str, _xf=xf, _cur=cur) -> int:
+                if _xf:
+                    b = t.encode("utf-8", "replace")
+                    ext = XGlyphInfo()
+                    xft.XftTextExtentsUtf8(dpy, _xf, b, len(b), ctypes.byref(ext))
+                    return int(ext.xOff or ext.width)
+                b = t.encode("latin-1", "replace")
+                return int(x11.XTextWidth(_cur, b, len(b)))
+
+            info = {"xf": xf, "cur": cur, "ascent": ascent, "descent": descent,
+                    "line_h": ascent + descent + 2, "width_of": width_of}
+            font_cache[px] = info
+            return info
 
         for it in items:
             text = str(it["text"])
-            # Limitador (0.8.9.2): largura da escrita original + folga; o texto
-            # quebra dentro dela em vez de virar uma linha atravessando a tela.
-            max_text_w = max_text_width(it["rect"], sw, margin, text, sh, line_h)
-            lines = wrap(text, max_text_w, width_of) or [text]
+            layout = it.get("layout") if isinstance(it.get("layout"), dict) else {}
+            _rx, _ry, _rw, rect_h = to_px(it["rect"], sw, sh)
+            measured: Dict[int, Any] = {}
+
+            def measure(px: int):  # type: ignore[no-untyped-def]
+                if px not in measured:
+                    info = font_for(px)
+                    if not info:
+                        measured[px] = (1, px, [text], 0, info)
+                    else:
+                        max_w = max_text_width(it["rect"], sw, margin, text, sh,
+                                               info["line_h"], layout)
+                        wrapped = wrap(text, max_w, info["width_of"]) or [text]
+                        pitch = max(line_pitch(px, layout, sh),
+                                    min(info["line_h"], int(round(px * 1.40))))
+                        measured[px] = (len(wrapped), pitch, wrapped, max_w, info)
+                lines_n, pitch, _wrapped, _max_w, _info = measured[px]
+                return lines_n, pitch
+
+            px = choose_font_px(panel_px, min_px, layout, sh, rect_h, margin, measure)
+            _lines_n, pitch, lines, max_text_w, info = measured[px]
+            if not info:
+                continue
+            xf, cur, ascent = info["xf"], info["cur"], info["ascent"]
+            width_of = info["width_of"]
+            if cur:
+                x11.XSetFont(dpy, gc, cur.contents.fid)
             text_w = max(width_of(ln) for ln in lines)
             multiline = len(lines) > 1
             bx, by, bw, bh = box_rect(it["rect"], sw, sh, margin, text_w,
-                                      len(lines) * line_h, multiline,
+                                      len(lines) * pitch, multiline,
                                       max_text_w + 2 * margin)
             if style["opacity"] > 0:
-                # Fundo preto com a opacidade configurada (ARGB pré-multiplicado;
-                # o visual de 32 bits compõe o alfa sobre o jogo).
                 x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(0x000000, style["opacity"])))
                 x11.XFillRectangle(dpy, win, gc, bx, by, bw, bh)
-            # Multilinha: texto alinhado à esquerda a partir do topo da box
-            # ancorada; uma linha: centrado como antes.
             ty = by + (margin // 2 if multiline
-                       else max(0, (bh - len(lines) * line_h) // 2)) + ascent + 1
+                       else max(0, (bh - len(lines) * pitch) // 2)) + ascent + 1
 
-            def line_x(ln: str) -> int:
-                return bx + margin if multiline else bx + max(2, (bw - width_of(ln)) // 2)
+            def line_x(ln: str, _bx=bx, _bw=bw, _multiline=multiline,
+                       _width_of=width_of) -> int:
+                return _bx + margin if _multiline else _bx + max(2, (_bw - _width_of(ln)) // 2)
 
             if xf and xft_color is not None:
                 for ln in lines:
                     b = ln.encode("utf-8", "replace")
                     xft.XftDrawStringUtf8(xft_draw, ctypes.byref(xft_color), xf,
                                           line_x(ln), ty, b, len(b))
-                    ty += line_h
+                    ty += pitch
             else:
                 x11.XSetForeground(dpy, gc, ctypes.c_ulong(premult_argb(TEXT_RGB[style["text_color"]], 100)))
                 for ln in lines:
                     b = ln.encode("latin-1", "replace")
                     x11.XDrawString(dpy, win, gc, line_x(ln), ty, b, len(b))
-                    ty += line_h
+                    ty += pitch
         if xft_color is not None:
             xft.XftColorFree(dpy, ctypes.c_void_p(vi.visual), cmap, ctypes.byref(xft_color))
         x11.XFlush(dpy)
-
     xfd = x11.XConnectionNumber(dpy)
     ev = ctypes.create_string_buffer(192)
     while True:
