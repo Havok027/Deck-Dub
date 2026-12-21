@@ -115,16 +115,16 @@ callable("screen_translate");
 const getScreenResult = callable("get_screen_result");
 const getShortcut = callable("get_shortcut");
 const setShortcut = callable("set_shortcut");
+const clearShortcut = callable("clear_shortcut");
+const setShortcutEnabled = callable("set_shortcut_enabled");
+const setShortcutRecording = callable("set_shortcut_recording");
+const shortcutToggle = callable("shortcut_toggle");
 const getOverlay = callable("get_overlay");
 callable("set_overlay");
 const setOverlayConfiguring = callable("set_overlay_configuring");
 const setOverlayQam = callable("set_overlay_qam");
 const setOverlayComposition = callable("set_overlay_composition");
 const mangoStatus = callable("mango_status");
-const getInputCfg = callable("get_input_cfg");
-callable("set_input_action");
-const evdevRecord = callable("evdev_record");
-const evdevClear = callable("evdev_clear");
 
 const PT = {
     app: "Deck-Dub", open: "Abrir página", close: "Fechar", back: "Voltar", sign: "by Havok027",
@@ -264,7 +264,7 @@ const PT = {
     ovl_nopic: "Não consegui mostrar a imagem da tela. Estas são as traduções:",
     sc_open: "Atalho de botão",
     sc_title: "Atalho de botão",
-    sc_hint: "Grave uma combinação de 2 ou 3 botões (por exemplo L3 + R3). Segurar a combinação durante o jogo liga/desliga a tradução automática.",
+    sc_hint: "Grave exatamente 2 botões juntos (por exemplo LB + RB) e solte. Durante o jogo, a combinação liga/desliga o tradutor.",
     sc_api_ok: "O Steam envia os botões ao plugin.",
     sc_unsupported: "Este aparelho não envia os botões ao plugin. Use o menu rápido.",
     sc_none: "Nenhum atalho gravado.",
@@ -292,6 +292,18 @@ const PT = {
     sc_alt_saved: "Alternativo salvo ({n} botões).",
     sc_alt_none: "Nenhum atalho alternativo.",
     sc_alt_have: "Alternativo gravado: {n} botões.",
+    sc_current_combo: "Combinação atual: {combo}",
+    sc_saved_combo: "Atalho salvo: {combo}.",
+    sc_record_other: "Gravar outra combinação",
+    sc_cancel: "Cancelar gravação",
+    sc_count: "Aperte exatamente 2 botões juntos. Tente de novo.",
+    sc_waiting_count: "Aperte os 2 botões juntos e solte… ({n}s)",
+    sc_enabled: "Atalho ativado",
+    sc_enabled_sub: "A combinação liga/desliga o tradutor.",
+    sc_coverage_ok: "Leitura em jogo ativa para esta combinação.",
+    sc_coverage_search: "Procurando o controle para leitura em jogo…",
+    sc_coverage_warn: "Esta combinação não é lida em jogo (ex.: L3/R3). Grave outra para usar durante o jogo.",
+    qam_shortcut_record: "Gravar atalho",
     ovl_sec: "Tela por cima do jogo",
     ovl_enable: "Mostrar tradução por cima do jogo",
     ovl_phase_off: "Aguardando a tradução automática",
@@ -467,7 +479,7 @@ const EN = {
     ovl_nopic: "Could not show the screen image. Here are the translations:",
     sc_open: "Button shortcut",
     sc_title: "Button shortcut",
-    sc_hint: "Record a combination of 2 or 3 buttons (for example L3 + R3). Holding it during the game toggles automatic translation.",
+    sc_hint: "Record exactly 2 buttons together (for example LB + RB), then release them. In game, the combination toggles the translator.",
     sc_api_ok: "Steam sends the buttons to the plugin.",
     sc_unsupported: "This device does not send buttons to the plugin. Use the quick menu.",
     sc_none: "No shortcut recorded.",
@@ -495,6 +507,18 @@ const EN = {
     sc_alt_saved: "Alternative saved ({n} buttons).",
     sc_alt_none: "No alternative shortcut.",
     sc_alt_have: "Alternative recorded: {n} buttons.",
+    sc_current_combo: "Current combination: {combo}",
+    sc_saved_combo: "Shortcut saved: {combo}.",
+    sc_record_other: "Record another combination",
+    sc_cancel: "Cancel recording",
+    sc_count: "Press exactly 2 buttons together. Try again.",
+    sc_waiting_count: "Press the 2 buttons together and release… ({n}s)",
+    sc_enabled: "Shortcut enabled",
+    sc_enabled_sub: "The combination toggles the translator.",
+    sc_coverage_ok: "In-game reading is active for this combination.",
+    sc_coverage_search: "Looking for the controller for in-game reading…",
+    sc_coverage_warn: "This combination is not read in game (e.g. L3/R3). Record another one for in-game use.",
+    qam_shortcut_record: "Record shortcut",
     ovl_sec: "Overlay on the game",
     ovl_enable: "Show translation over the game",
     ovl_phase_off: "Waiting for automatic translation",
@@ -670,7 +694,7 @@ const ES = {
     ovl_nopic: "No pude mostrar la imagen de la pantalla. Estas son las traducciones:",
     sc_open: "Atajo de botón",
     sc_title: "Atajo de botón",
-    sc_hint: "Graba una combinación de 2 o 3 botones (por ejemplo L3 + R3). Mantenerla durante el juego activa/desactiva la traducción automática.",
+    sc_hint: "Graba exactamente 2 botones a la vez (por ejemplo LB + RB) y suéltalos. En el juego, la combinación activa/desactiva el traductor.",
     sc_api_ok: "Steam envía los botones al plugin.",
     sc_unsupported: "Este dispositivo no envía los botones al plugin. Usa el menú rápido.",
     sc_none: "Ningún atajo grabado.",
@@ -698,6 +722,18 @@ const ES = {
     sc_alt_saved: "Alternativo guardado ({n} botones).",
     sc_alt_none: "Ningún atajo alternativo.",
     sc_alt_have: "Alternativo grabado: {n} botones.",
+    sc_current_combo: "Combinación actual: {combo}",
+    sc_saved_combo: "Atajo guardado: {combo}.",
+    sc_record_other: "Grabar otra combinación",
+    sc_cancel: "Cancelar grabación",
+    sc_count: "Pulsa exactamente 2 botones a la vez. Inténtalo de nuevo.",
+    sc_waiting_count: "Pulsa los 2 botones a la vez y suéltalos… ({n}s)",
+    sc_enabled: "Atajo activado",
+    sc_enabled_sub: "La combinación activa/desactiva el traductor.",
+    sc_coverage_ok: "Lectura en juego activa para esta combinación.",
+    sc_coverage_search: "Buscando el mando para la lectura en juego…",
+    sc_coverage_warn: "Esta combinación no se lee en el juego (ej.: L3/R3). Graba otra para usarla durante el juego.",
+    qam_shortcut_record: "Grabar atajo",
     ovl_sec: "Capa sobre el juego",
     ovl_enable: "Mostrar traducción sobre el juego",
     ovl_phase_off: "Esperando la traducción automática",
@@ -843,9 +879,9 @@ const CSS_ALL = `
 .px-qam-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .px-qam-name { font-size: 17px; font-weight: 800; line-height: 1.15; }
 .px-qam-ver { font-size: 11px; opacity: .65; }
-.px-qam-badge { font-size: 11px; opacity: .85; white-space: nowrap; padding-top: 3px; }
-.px-qam-badge b { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
-  border-radius: 5px; padding: 1px 6px; font-weight: 700; }
+.px-qam-badge-btn { font-size: 11px !important; white-space: nowrap; width: auto !important;
+  min-height: 0 !important; height: auto !important; padding: 4px 8px !important; margin: 0 !important;
+  border-radius: 999px !important; flex: none; }
 .px-pill { flex: none; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 12.5px; font-weight: 800;
   color: #fff; display: inline-flex; align-items: center; gap: 6px; }
 .px-pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
@@ -911,7 +947,7 @@ function useQamPause() {
     }, []);
 }
 
-const ROW$5 = { "flow-children": "horizontal" };
+const ROW$4 = { "flow-children": "horizontal" };
 const LABELS = {
     gst: "gst-launch-1.0", pipewiresrc: "pipewiresrc", videoconvert: "videoconvert", pngenc: "pngenc (PNG)",
     jpegenc: "jpegenc (JPEG)", videoscale: "videoscale", videocrop: "videocrop", decodebin: "decodebin", socket: "PipeWire (socket)",
@@ -1016,7 +1052,7 @@ function CapturePage() {
         window.SP_REACT.createElement("style", null, CSS_ALL),
         window.SP_REACT.createElement("div", { className: "px-row" },
             window.SP_REACT.createElement("b", { className: "px-title" }, t("cap_title"))),
-        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$5 },
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
             window.SP_REACT.createElement(GButton, { on: true, onClick: () => start(5) }, t("cap_5")),
             window.SP_REACT.createElement(GButton, { onClick: () => start(10) }, t("cap_10")),
             window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void refresh() }, t("cap_refresh")),
@@ -1037,7 +1073,7 @@ function CapturePage() {
                 window.SP_REACT.createElement("div", null, ocrStateText),
                 ocr.state !== "ready" && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ocr_hint")),
                 ocr.state === "ready" && ocr.families.filter((f) => f.installed).length > 1 && (window.SP_REACT.createElement(DFL.DropdownItem, { label: t("ocr_lang"), rgOptions: ocr.families.filter((f) => f.installed).map((f) => ({ data: f.id, label: f.label })), selectedOption: ocrLang, onChange: (o) => setOcrLang(o.data) })),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$5 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
                     ocr.state !== "ready" && (window.SP_REACT.createElement(GButton, { disabled: ocr.state === "installing", onClick: () => void onInstall() }, t("ocr_install"))),
                     ocr.state === "ready" && (window.SP_REACT.createElement(GButton, { on: true, disabled: reading || !info.ok, onClick: () => void onRead() }, reading ? t("ocr_reading") : t("ocr_read"))),
                     ocr.state !== "installing" && ocr.state !== "none" && (window.SP_REACT.createElement(GButton, { onClick: () => void onRemove() }, t("ocr_remove")))),
@@ -1066,7 +1102,7 @@ function CapturePage() {
         window.SP_REACT.createElement(Signature, null)));
 }
 
-const ROW$4 = { "flow-children": "horizontal" };
+const ROW$3 = { "flow-children": "horizontal" };
 function AutoPage() {
     useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
     const app = DFL.Router?.MainRunningApp;
@@ -1122,7 +1158,7 @@ function AutoPage() {
             window.SP_REACT.createElement("b", { className: "px-title" }, t("auto_title")),
             window.SP_REACT.createElement("span", { className: "px-hint", style: { padding: 0 } }, gameName ? t("rg_game", { name: gameName }) : t("rg_default"))),
         window.SP_REACT.createElement("div", { className: "px-scroll" },
-            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
+            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
                 window.SP_REACT.createElement(GButton, { on: !running, disabled: busy, onClick: () => void toggle() }, running ? t("auto_off") : t("auto_on")),
                 window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
             window.SP_REACT.createElement("div", { className: "px-label" },
@@ -1168,7 +1204,7 @@ function AutoPage() {
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("mg_none")),
                 window.SP_REACT.createElement("div", { style: { fontFamily: "monospace", fontSize: 12, wordBreak: "break-all" } }, mg.command),
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("mg_dir"))))),
-            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$4 },
+            window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
                 window.SP_REACT.createElement(GButton, { onClick: () => void checkMango() }, t("mg_check"))),
             window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0, marginTop: 10 } }, t("auto_hint"))),
         window.SP_REACT.createElement(Signature, null)));
@@ -1214,7 +1250,7 @@ const DEFAULT_BOX_STYLE = { opacity: 85, text_size: 16, text_color: "yellow", ma
 const ROUTE_OVERLAY = "/deck-dub/screen";
 const ROUTE_SHORTCUT = "/deck-dub/shortcut";
 
-const ROW$3 = { "flow-children": "horizontal" };
+const ROW$2 = { "flow-children": "horizontal" };
 const STEP_KEYS = ["g_s1", "g_s2", "g_s3", "g_s5"]; // 0.8.3: sem passo de modo (só automático)
 // Guarda o passo ao ir para o ajuste de posição e voltar.
 let lastStep = 0;
@@ -1400,7 +1436,7 @@ function GuidePage() {
                         " ",
                         capOk === false ? t("g_cap_no") : t("g_cap_ok")),
                     ocr?.state === "error" && window.SP_REACT.createElement("div", null, t("ocr_st_error", { error: te(ocr.error) })),
-                    !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { on: true, disabled: busy || installing, onClick: () => void onInstall() }, t("ocr_install")))),
                     !ready && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("ocr_hint")))),
                 step === 1 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
@@ -1409,22 +1445,22 @@ function GuidePage() {
                     !photoOk && cap.error && (window.SP_REACT.createElement("div", null,
                         t("cap_fail", { error: te(cap.error) }),
                         cap.detail ? ` ${t("cap_detail", { detail: cap.detail })}` : "")),
-                    !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    !ready && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { disabled: busy || installing, onClick: () => void onInstall() }, installing ? t("ocr_st_installing", { step: t(`step_${ocr?.step || "python"}`) }) : t("ocr_install")))),
-                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { on: true, onClick: () => void onShoot() }, cap.error ? t("cap_retry") : t("g_shoot")),
                         window.SP_REACT.createElement(GButton, { onClick: () => void refreshCap() }, t("g_refresh"))))),
                 step === 2 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
                     window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s3_hint")),
                     window.SP_REACT.createElement("div", null, regions.length > 0 ? `✓ ${t("g_area_saved")}` : t("g_area_none")),
-                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { on: true, disabled: busy || !ready || !photoOk, onClick: () => void onFind() }, t("g_suggest")),
                         window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => void onDefaultArea() }, t("g_default_area"))),
-                    regions.length > 0 && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    regions.length > 0 && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_REGIONS) }, t("g_adjust")))))),
                 step === 3 && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
                     window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("g_s5_hint")),
-                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { on: true, disabled: busy || !first, onClick: () => void onTestAll() }, busy ? t("g_running") : t("g_run"))),
                     checks && checks.map((c) => (window.SP_REACT.createElement("div", { key: c.id },
                         c.ok ? "✓" : "✗",
@@ -1435,10 +1471,10 @@ function GuidePage() {
                         " ",
                         c.text))),
                     checks && window.SP_REACT.createElement("div", null, allOk ? t("g_t_ok") : t("g_t_fail")),
-                    allOk && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                    allOk && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                         window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => DFL.Navigation.Navigate(ROUTE_AUTO) }, t("g_open_auto")))))),
                 msg && window.SP_REACT.createElement("div", null, msg),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$3 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
                     window.SP_REACT.createElement(GButton, { onClick: () => (step === 0 ? DFL.Navigation.NavigateBack() : setStep(step - 1)) }, step === 0 ? t("back") : t("g_prev")),
                     step < 3 ? (window.SP_REACT.createElement(GButton, { on: canNext, disabled: busy || !canNext, onClick: () => setStep(step + 1) }, t("g_next"))) : (window.SP_REACT.createElement(GButton, { on: allOk, onClick: () => DFL.Navigation.NavigateBack() }, t("g_done")))))),
         window.SP_REACT.createElement(Signature, null)));
@@ -1446,7 +1482,7 @@ function GuidePage() {
 
 const GEMINI_KEYS_URL = "https://aistudio.google.com/apikey";
 const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
-const ROW$2 = { "flow-children": "horizontal" };
+const ROW$1 = { "flow-children": "horizontal" };
 const openUrl = (url) => {
     const nav = DFL.Navigation;
     if (nav && typeof nav.NavigateToExternalWeb === "function")
@@ -1553,7 +1589,7 @@ function MainPage() {
                 t("lang_label"),
                 ": ",
                 t("lang_value"))),
-        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
             window.SP_REACT.createElement(GButton, { on: true, disabled: off, onClick: onSave }, t("save")),
             window.SP_REACT.createElement(GButton, { disabled: off, onClick: onTest }, busy ? t("testing") : t("test")),
             window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
@@ -1561,7 +1597,7 @@ function MainPage() {
             window.SP_REACT.createElement("div", { className: "px-panel px-col" },
                 window.SP_REACT.createElement("div", { className: "px-label" }, t("sec_gemini")),
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("howto")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
                     window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => openUrl(GEMINI_KEYS_URL) }, t("get_key")),
                     window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onPaste("api_key") }, t("paste")),
                     cfg?.has_key && window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onRemove("api_key") }, t("remove_key"))),
@@ -1570,7 +1606,7 @@ function MainPage() {
             window.SP_REACT.createElement("div", { className: "px-panel px-col", style: { marginTop: 10 } },
                 window.SP_REACT.createElement("div", { className: "px-label" }, t("sec_or")),
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("howto_or")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$2 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
                     window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => openUrl(OPENROUTER_KEYS_URL) }, t("get_key")),
                     window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onPaste("openrouter_key") }, t("paste")),
                     cfg?.has_or_key && window.SP_REACT.createElement(GButton, { disabled: off, onClick: () => onRemove("openrouter_key") }, t("remove_key"))),
@@ -1805,7 +1841,7 @@ function OverlayPage() {
             window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("ovl_close")))));
 }
 
-const ROW$1 = { "flow-children": "horizontal" };
+const ROW = { "flow-children": "horizontal" };
 // Salto das setas: quanto cada toque move ou muda o tamanho, em % da tela.
 const JUMPS = [[1, "rg_j1"], [2, "rg_j2"], [5, "rg_j3"]];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -2033,16 +2069,16 @@ function RegionsPage() {
                         opacity: r.enabled ? 1 : 0.4,
                     } }, i + 1))))) : (window.SP_REACT.createElement("div", { className: "px-col" },
                 window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_need_capture")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                     window.SP_REACT.createElement(GButton, { on: true, onClick: () => void onShoot() }, cap.error ? t("cap_retry") : t("g_shoot")),
                     window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.Navigate(ROUTE_GUIDE) }, t("guide_open")))))),
             window.SP_REACT.createElement("div", { className: "px-edit-r" },
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                     regions.map((r, i) => (window.SP_REACT.createElement(GButton, { key: r.id, on: r.id === sel, disabled: busy, onClick: () => pick(r.id) }, i + 1))),
                     regions.length < maxRegions && window.SP_REACT.createElement(GButton, { disabled: busy, onClick: () => add() }, "+")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                     window.SP_REACT.createElement(GButton, { on: regions.length === 0, disabled: !canOcr, onClick: onFind }, busy ? t("rg_finding") : t("rg_find"))),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                     window.SP_REACT.createElement(GButton, { on: dirty, disabled: busy || !profile, onClick: onSave }, t("rg_save")),
                     window.SP_REACT.createElement(GButton, { disabled: busy || !cur, onClick: del }, t("rg_del")),
                     window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
@@ -2057,21 +2093,21 @@ function RegionsPage() {
                             " \u00B7 ",
                             t("rg_grp_pos")),
                         window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_move")),
-                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                             window.SP_REACT.createElement(GButton, { onClick: () => move(-d, 0) }, "\u25C0"),
                             window.SP_REACT.createElement(GButton, { onClick: () => move(0, -d) }, "\u25B2"),
                             window.SP_REACT.createElement(GButton, { onClick: () => move(0, d) }, "\u25BC"),
                             window.SP_REACT.createElement(GButton, { onClick: () => move(d, 0) }, "\u25B6")),
                         window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_size")),
-                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                             window.SP_REACT.createElement(GButton, { onClick: () => resize(-d, 0) }, "\u2194 \u2212"),
                             window.SP_REACT.createElement(GButton, { onClick: () => resize(d, 0) }, "\u2194 +"),
                             window.SP_REACT.createElement(GButton, { onClick: () => resize(0, -d) }, "\u2195 \u2212"),
                             window.SP_REACT.createElement(GButton, { onClick: () => resize(0, d) }, "\u2195 +")),
                         window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_jump")),
-                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 }, JUMPS.map(([n, k]) => (window.SP_REACT.createElement(GButton, { key: n, on: step === n, onClick: () => setStep(n) }, t(k))))),
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW }, JUMPS.map(([n, k]) => (window.SP_REACT.createElement(GButton, { key: n, on: step === n, onClick: () => setStep(n) }, t(k))))),
                         window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_jump_hint", { n: step })),
-                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                             window.SP_REACT.createElement(GButton, { on: true, disabled: !canOcr || needModel, onClick: onTest }, t("rg_test"))),
                         lines && lines.length === 0 && window.SP_REACT.createElement("div", null, t("rg_nolines")),
                         lines && lines.slice(0, 6).map((l, i) => (window.SP_REACT.createElement("div", { key: i },
@@ -2093,9 +2129,9 @@ function RegionsPage() {
                         window.SP_REACT.createElement("div", { className: "px-label", style: { marginBottom: 0 } }, t("rg_grp_lang")),
                         window.SP_REACT.createElement(DFL.DropdownItem, { label: t("rg_lang"), rgOptions: langOptions, selectedOption: cur.lang, onChange: (o) => patch(cur.id, { lang: o.data }) }),
                         window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("rg_lang_hint")),
-                        needModel && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                        needModel && (window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                             window.SP_REACT.createElement(GButton, { disabled: busy || downloading || !ready, onClick: onDownload }, downloading ? t("rg_downloading") : t("rg_download", { mb: fam?.size_mb ?? 0 })))),
-                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW$1 },
+                        window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
                             window.SP_REACT.createElement(GButton, { disabled: !canOcr, onClick: onDetectLang }, t("rg_detect_lang"))),
                         scores && scores.map((sc) => (window.SP_REACT.createElement("div", { key: sc.family, style: { opacity: 0.8 } },
                             labelOf(sc.family),
@@ -2107,227 +2143,386 @@ function RegionsPage() {
         window.SP_REACT.createElement(Signature, null)));
 }
 
-const ZERO = { lo: 0n, hi: 0n };
-let combo = ZERO;
+const BUTTON_NAMES = {
+    0: "A",
+    1: "B",
+    2: "X",
+    3: "Y",
+    4: "D-Cima",
+    5: "D-Direita",
+    6: "D-Baixo",
+    7: "D-Esquerda",
+    20: "D-Cima",
+    21: "D-Baixo",
+    22: "D-Esquerda",
+    23: "D-Direita",
+    8: "Menu",
+    9: "View",
+    28: "LT",
+    29: "RT",
+    30: "LB",
+    31: "RB",
+    32: "L5",
+    33: "R5",
+    34: "Guia",
+    35: "Select",
+    36: "Start",
+    37: "L-Pad",
+    39: "R-Pad",
+    44: "L4",
+    45: "R4",
+};
+function buttonName(id) {
+    return BUTTON_NAMES[id] ?? `BTN${id}`;
+}
+function cleanButtons(raw) {
+    if (!Array.isArray(raw) || raw.length !== 2)
+        return [];
+    const buttons = raw.map((value) => Number(value));
+    if (buttons.some((value) => !Number.isInteger(value) || value < 0 || value > 255))
+        return [];
+    return buttons[0] === buttons[1] ? [] : [...buttons].sort((a, b) => a - b);
+}
+function comboText(buttons) {
+    const clean = cleanButtons(buttons);
+    return clean.length === 2 ? `${buttonName(clean[0])} + ${buttonName(clean[1])}` : "";
+}
+// O "A" que toca em Gravar chega depois que a gravação começa; sem esta
+// folga ele entraria sozinho na combinação.
+const CAPTURE_GRACE_MS = 250;
+const held = new Set();
+let cfg = { enabled: false, buttons: [] };
+let comboActive = false;
+let capture = null;
+let inputReg = null;
 let trigger = null;
-let unreg = null;
-let held = false;
-let lastFire = 0;
-const watchers = new Set();
-const big = (v) => {
-    try {
-        if (typeof v === "bigint")
-            return v;
-        if (typeof v === "string")
-            return BigInt(v);
-        return BigInt(Math.trunc(Number(v ?? 0)) || 0);
-    }
-    catch {
-        return 0n;
-    }
-};
+let resumeTimer;
 const steamInput = () => window.SteamClient?.Input;
-const supported = () => typeof steamInput()?.RegisterForControllerStateChanges === "function";
-const hasCombo = () => combo.lo !== 0n || combo.hi !== 0n;
-const bitCount = (m) => {
-    let n = 0;
-    for (let v = m.lo; v > 0n; v >>= 1n)
-        if (v & 1n)
-            n++;
-    for (let v = m.hi; v > 0n; v >>= 1n)
-        if (v & 1n)
-            n++;
-    return n;
-};
-const maskText = (m) => `${m.hi.toString(16)}:${m.lo.toString(16)}`;
-const setCombo = (lo, hi) => {
-    combo = { lo: big(lo), hi: big(hi) };
-    held = false;
-};
-const getCombo = () => combo;
-const watch = (cb) => {
-    watchers.add(cb);
-    return () => watchers.delete(cb);
-};
-/** Único ponto de disparo (Steam e /dev/input): debounce de 3 s, nunca derruba o plugin. */
-const fire = () => {
-    const now = Date.now();
-    if (now - lastFire <= 3000)
-        return false;
-    lastFire = now;
-    try {
-        trigger?.();
-    }
-    catch {
-        /* o atalho nunca derruba o plugin */
-    }
-    return true;
-};
-const handle = (changes) => {
-    const list = Array.isArray(changes) ? changes : [changes];
-    for (const c of list) {
-        if (!c)
-            continue;
-        const m = { lo: big(c.ulButtons ?? c.buttons), hi: big(c.ulUpperButtons ?? c.ulButtonsUpper) };
-        const match = hasCombo() && (m.lo & combo.lo) === combo.lo && (m.hi & combo.hi) === combo.hi;
-        let fired = false;
-        if (match && !held) {
-            held = true;
-            fired = fire();
+function supported() {
+    const input = steamInput();
+    return typeof input?.RegisterForControllerInputMessages === "function"
+        || typeof input?.RegisterForControllerStateChanges === "function";
+}
+function applyShortcutState(state) {
+    cfg = { enabled: !!state.enabled, buttons: cleanButtons(state.buttons) };
+    evaluate();
+}
+function evaluate() {
+    const active = cfg.enabled && cfg.buttons.length === 2 && cfg.buttons.every((b) => held.has(b));
+    if (active && !comboActive) {
+        comboActive = true;
+        try {
+            trigger?.();
         }
-        else if (!match) {
-            held = false;
+        catch {
+            /* o atalho nunca derruba o plugin */
         }
-        watchers.forEach((w) => w(m, fired));
     }
-};
-/** Liga a escuta (uma vez). Devolve false se o aparelho não oferece a API. */
-const startInput = (onTrigger) => {
-    trigger = onTrigger;
-    if (unreg)
+    else if (!active) {
+        comboActive = false;
+    }
+}
+function normalizePressed(value) {
+    if (typeof value === "boolean")
+        return value;
+    if (value === 1 || value === "1" || value === "pressed" || value === "down")
         return true;
-    if (!supported())
+    if (value === 0 || value === "0" || value === "released" || value === "up")
         return false;
-    try {
-        const r = steamInput().RegisterForControllerStateChanges(handle);
-        unreg = typeof r === "function" ? r : () => r?.unregister?.();
-        return true;
+    return null;
+}
+function onButton(button, down) {
+    if (!Number.isInteger(button) || button < 0 || button > 255)
+        return;
+    if (down)
+        held.add(button);
+    else
+        held.delete(button);
+    const session = capture;
+    if (session) {
+        if (down) {
+            if (Date.now() - session.startedAt < CAPTURE_GRACE_MS || session.preHeld.has(button)) {
+                session.preHeld.add(button);
+            }
+            else {
+                session.acc.add(button);
+            }
+        }
+        else {
+            session.preHeld.delete(button);
+            // A combinação só vale quando tudo foi solto: exatamente 2 botões.
+            if (session.acc.size > 0 && held.size === 0) {
+                const buttons = Array.from(session.acc).sort((a, b) => a - b);
+                if (buttons.length === 2) {
+                    session.finish({ ok: true, buttons: [buttons[0], buttons[1]] });
+                }
+                else if (buttons.length > 2) {
+                    session.finish({ ok: false, reason: "count" });
+                }
+                else {
+                    session.acc.clear(); // só 1: continua esperando até o timeout
+                }
+            }
+        }
+        return; // gravando nunca dispara o atalho
     }
-    catch {
-        return false;
+    evaluate();
+}
+function captureButtons(timeoutMs = 12000) {
+    if (!supported()) {
+        return { promise: Promise.resolve({ ok: false, reason: "unsupported" }), cancel: () => undefined };
     }
-};
-const stopInput = () => {
+    const ref = { session: null };
+    let timer;
+    let settled = false;
+    const promise = new Promise((resolve) => {
+        const finish = (result) => {
+            if (settled)
+                return;
+            settled = true;
+            if (timer !== undefined)
+                window.clearTimeout(timer);
+            if (capture === ref.session)
+                capture = null;
+            comboActive = false;
+            resolve(result);
+        };
+        ref.session = { acc: new Set(), preHeld: new Set(held), startedAt: Date.now(), finish };
+        capture = ref.session;
+        comboActive = false;
+        if (!inputReg)
+            registerControllerListener();
+        timer = window.setTimeout(() => finish({ ok: false, reason: "timeout" }), timeoutMs);
+    });
+    return { promise, cancel: () => ref.session?.finish({ ok: false, reason: "cancel" }) };
+}
+function unregisterController() {
+    if (!inputReg)
+        return;
     try {
-        unreg?.();
+        if (typeof inputReg === "function")
+            inputReg();
+        else if (typeof inputReg.unregister === "function")
+            inputReg.unregister();
     }
     catch {
         /* ignora */
     }
-    unreg = null;
+    inputReg = null;
+}
+/**
+ * A API mudou entre builds do Steam: mensagens antigas chegam como lista de
+ * objetos, builds novos como (controle, botão, apertado). O estado completo
+ * é o último recurso.
+ */
+function registerControllerListener() {
+    unregisterController();
+    const input = steamInput();
+    try {
+        if (typeof input?.RegisterForControllerInputMessages === "function") {
+            inputReg = input.RegisterForControllerInputMessages((...args) => {
+                try {
+                    const first = args[0];
+                    if (Array.isArray(first)) {
+                        for (const event of first) {
+                            const button = event?.nA ?? event?.button ?? event?.unButton ?? event?.buttonId;
+                            const pressed = normalizePressed(event?.bS ?? event?.pressed ?? event?.isPressed ?? event?.down);
+                            if (typeof button === "number" && pressed !== null)
+                                onButton(button, pressed);
+                        }
+                    }
+                    else if (typeof args[1] === "number") {
+                        const pressed = normalizePressed(args[2]);
+                        if (pressed !== null)
+                            onButton(args[1], pressed);
+                    }
+                    else if (first && typeof first === "object") {
+                        const button = first.nA ?? first.button ?? first.unButton ?? first.buttonId;
+                        const pressed = normalizePressed(first.bS ?? first.pressed ?? first.isPressed ?? first.down);
+                        if (typeof button === "number" && pressed !== null)
+                            onButton(button, pressed);
+                    }
+                }
+                catch {
+                    /* evento estranho não derruba o plugin */
+                }
+            });
+        }
+        else if (typeof input?.RegisterForControllerStateChanges === "function") {
+            inputReg = input.RegisterForControllerStateChanges((changes) => {
+                try {
+                    const next = new Set();
+                    for (const change of changes ?? []) {
+                        const low = Number(change?.ulButtons ?? change?.buttons ?? 0) >>> 0;
+                        const high = Number(change?.ulUpperButtons ?? change?.ulButtonsUpper ?? 0) >>> 0;
+                        for (let bit = 0; bit < 32; bit++) {
+                            if (low & (1 << bit))
+                                next.add(bit);
+                            if (high & (1 << bit))
+                                next.add(bit + 32);
+                        }
+                    }
+                    for (const id of Array.from(held))
+                        if (!next.has(id))
+                            onButton(id, false);
+                    for (const id of Array.from(next))
+                        if (!held.has(id))
+                            onButton(id, true);
+                }
+                catch {
+                    /* idem */
+                }
+            });
+        }
+    }
+    catch {
+        inputReg = null;
+    }
+}
+// Depois de suspender, o fluxo de mensagens pode parar. Um salto grande do
+// relógio num intervalo curto indica retomada: limpa botões presos e religa.
+const RESUME_TICK_MS = 10000;
+const RESUME_GAP_MS = 30000;
+function watchForResume() {
+    if (resumeTimer !== undefined)
+        return;
+    let lastTick = Date.now();
+    resumeTimer = window.setInterval(() => {
+        const now = Date.now();
+        const gap = now - lastTick;
+        lastTick = now;
+        if (gap < RESUME_GAP_MS)
+            return;
+        held.clear();
+        comboActive = false;
+        registerControllerListener();
+    }, RESUME_TICK_MS);
+}
+function startInput(onTrigger) {
+    trigger = onTrigger;
+    if (!inputReg)
+        registerControllerListener();
+    watchForResume();
+    return supported();
+}
+function stopInput() {
+    unregisterController();
+    if (resumeTimer !== undefined) {
+        window.clearInterval(resumeTimer);
+        resumeTimer = undefined;
+    }
+    held.clear();
+    comboActive = false;
+    capture = null;
     trigger = null;
-    watchers.clear();
-};
+}
 
-const ROW = { "flow-children": "horizontal" };
+const CAPTURE_SECONDS = 12;
 function ShortcutPage() {
-    useQamPause(); // boxes ocultas com a UI do plugin aberta (0.8.6)
-    const [live, setLive] = SP_REACT.useState("0:0");
-    const [events, setEvents] = SP_REACT.useState(0);
-    const [fired, setFired] = SP_REACT.useState(0);
-    const [rec, setRec] = SP_REACT.useState(false);
+    useQamPause(); // boxes ocultas com a UI do plugin aberta
+    const [state, setState] = SP_REACT.useState(null);
+    const [capturing, setCapturing] = SP_REACT.useState(false);
+    const [secondsLeft, setSecondsLeft] = SP_REACT.useState(CAPTURE_SECONDS);
     const [msg, setMsg] = SP_REACT.useState("");
-    const [alt, setAlt] = SP_REACT.useState(0);
-    const [altRec, setAltRec] = SP_REACT.useState(false);
-    const [bits, setBits] = SP_REACT.useState(bitCount(getCombo()));
-    const recRef = SP_REACT.useRef({ on: false, pressed: false, lo: 0n, hi: 0n });
-    const timer = SP_REACT.useRef(null);
-    const stopRec = () => {
-        recRef.current.on = false;
-        clearTimeout(timer.current);
-        setRec(false);
-    };
-    const save = async (lo, hi) => {
-        try {
-            const r = await setShortcut(lo.toString(), hi.toString());
-            setCombo(r.lo, r.hi);
-            const n = bitCount(getCombo());
-            setBits(n);
-            setMsg(n === 0 ? t("sc_cleared") : n > 4 ? t("sc_many", { n }) : t("sc_saved", { n }));
-        }
-        catch {
-            setMsg(t("err_unknown"));
-        }
+    const captureRef = SP_REACT.useRef(null);
+    const apply = (next) => {
+        setState(next);
+        applyShortcutState(next);
     };
     SP_REACT.useEffect(() => {
-        getInputCfg().then((c) => setAlt(c.codes.length)).catch(() => undefined);
-        getShortcut().then((s) => { setCombo(s.lo, s.hi); setBits(bitCount(getCombo())); }).catch(() => undefined);
-        const off = watch((m, f) => {
-            setLive(maskText(m));
-            setEvents((n) => n + 1);
-            if (f)
-                setFired((n) => n + 1);
-            const r = recRef.current;
-            if (!r.on)
-                return;
-            if (m.lo !== 0n || m.hi !== 0n) {
-                r.pressed = true;
-                r.lo |= m.lo;
-                r.hi |= m.hi;
-            }
-            else if (r.pressed) {
-                const { lo, hi } = r;
-                stopRec();
-                void save(lo, hi);
-            }
-        });
+        getShortcut().then(apply).catch(() => setMsg(t("err_unknown")));
         return () => {
-            off();
-            clearTimeout(timer.current);
-            recRef.current.on = false;
+            captureRef.current?.cancel();
+            void setShortcutRecording(false).catch(() => undefined);
         };
     }, []);
-    const startRec = () => {
-        recRef.current = { on: true, pressed: false, lo: 0n, hi: 0n };
-        setRec(true);
-        setMsg(t("sc_recording"));
-        timer.current = setTimeout(() => {
-            stopRec();
+    SP_REACT.useEffect(() => {
+        if (!capturing)
+            return undefined;
+        const id = window.setInterval(() => setSecondsLeft((left) => Math.max(0, left - 1)), 1000);
+        return () => window.clearInterval(id);
+    }, [capturing]);
+    const toggleCapture = async () => {
+        if (captureRef.current) {
+            captureRef.current.cancel();
+            return;
+        }
+        setMsg("");
+        setSecondsLeft(CAPTURE_SECONDS);
+        setCapturing(true);
+        await setShortcutRecording(true).catch(() => undefined);
+        const handle = captureButtons(CAPTURE_SECONDS * 1000);
+        captureRef.current = handle;
+        const result = await handle.promise;
+        captureRef.current = null;
+        setCapturing(false);
+        await setShortcutRecording(false).catch(() => undefined);
+        if (result.ok) {
+            try {
+                const next = await setShortcut([...result.buttons]);
+                apply(next);
+                setMsg(next.supported ? t("sc_saved_combo", { combo: comboText(next.buttons) }) : t("sc_coverage_warn"));
+            }
+            catch {
+                setMsg(t("err_unknown"));
+            }
+        }
+        else if (result.reason === "count") {
+            setMsg(t("sc_count"));
+        }
+        else if (result.reason === "timeout") {
             setMsg(t("sc_timeout"));
-        }, 10000);
+        }
+        else if (result.reason === "unsupported") {
+            setMsg(t("sc_unsupported"));
+        }
     };
-    const recAlt = async () => {
-        setAltRec(true);
-        setMsg(t("sc_alt_wait"));
+    const clear = async () => {
         try {
-            const r = await evdevRecord();
-            if (r.ok) {
-                setAlt(r.codes?.length ?? 0);
-                setMsg(t("sc_alt_saved", { n: r.codes?.length ?? 0 }));
-            }
-            else {
-                setMsg(te(r.error));
-            }
+            apply(await clearShortcut());
+            setMsg(t("sc_cleared"));
         }
         catch {
             setMsg(t("err_unknown"));
         }
-        finally {
-            setAltRec(false);
+    };
+    const toggleEnabled = async (enabled) => {
+        try {
+            apply(await setShortcutEnabled(enabled));
+        }
+        catch {
+            setMsg(t("err_unknown"));
         }
     };
-    const clrAlt = async () => {
-        await evdevClear().catch(() => undefined);
-        setAlt(0);
-        setMsg(t("sc_cleared"));
-    };
-    const ok = supported();
+    const buttons = state?.buttons ?? [];
+    const combo = comboText(buttons);
+    const hasCombo = buttons.length === 2;
+    const coverage = !hasCombo
+        ? t("sc_none")
+        : !state?.supported
+            ? t("sc_coverage_warn")
+            : state.covered
+                ? t("sc_coverage_ok")
+                : t("sc_coverage_search");
     return (window.SP_REACT.createElement(DFL.Focusable, { className: "px-full px-glass-scope", onCancel: () => DFL.Navigation.NavigateBack() },
         window.SP_REACT.createElement("style", null, CSS_ALL),
-        window.SP_REACT.createElement("div", { className: "px-row" },
-            window.SP_REACT.createElement("b", { className: "px-title" }, t("sc_title"))),
-        window.SP_REACT.createElement("div", { className: "px-scroll", style: { height: "auto", flex: 1, padding: 0 } },
-            window.SP_REACT.createElement("div", { className: "px-col" },
-                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_hint")),
-                window.SP_REACT.createElement("div", null,
-                    ok ? "✓" : "✗",
-                    " ",
-                    ok ? t("sc_api_ok") : t("sc_unsupported")),
-                window.SP_REACT.createElement("div", null, hasCombo() ? t("sc_current", { n: bits }) : t("sc_none")),
-                ok && window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_live", { m: live, n: events })),
-                fired > 0 && window.SP_REACT.createElement("div", null, t("sc_fired", { n: fired })),
-                msg && window.SP_REACT.createElement("div", null, msg),
-                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_act_auto")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
-                    window.SP_REACT.createElement(GButton, { on: !rec, disabled: !ok || rec, onClick: startRec }, rec ? t("sc_waiting") : t("sc_record")),
-                    window.SP_REACT.createElement(GButton, { disabled: !ok || !hasCombo(), onClick: () => void save(0n, 0n) }, t("sc_clear")),
-                    window.SP_REACT.createElement(GButton, { onClick: () => DFL.Navigation.NavigateBack() }, t("back"))),
-                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_alt_hint")),
-                window.SP_REACT.createElement("div", null, alt > 0 ? t("sc_alt_have", { n: alt }) : t("sc_alt_none")),
-                window.SP_REACT.createElement(DFL.Focusable, { className: "px-btnrow", ...ROW },
-                    window.SP_REACT.createElement(GButton, { on: !altRec, disabled: altRec, onClick: () => void recAlt() }, altRec ? t("sc_alt_wait") : t("sc_alt_record")),
-                    window.SP_REACT.createElement(GButton, { disabled: altRec || alt === 0, onClick: () => void clrAlt() }, t("sc_alt_clear"))))),
-        window.SP_REACT.createElement(Signature, null)));
+        window.SP_REACT.createElement(DFL.PanelSection, { title: t("sc_title") },
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, t("sc_hint"))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", null, hasCombo ? t("sc_current_combo", { combo }) : t("sc_none"))),
+            hasCombo && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ToggleField, { label: t("sc_enabled"), description: t("sc_enabled_sub"), checked: !!state?.enabled, disabled: capturing, onChange: (value) => void toggleEnabled(value) }))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-hint", style: { padding: 0 } }, capturing ? t("sc_waiting_count", { n: secondsLeft }) : coverage)),
+            msg && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", null, msg))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", disabled: !supported() && !capturing, onClick: () => void toggleCapture() }, capturing ? t("sc_cancel") : hasCombo ? t("sc_record_other") : t("sc_record"))),
+            hasCombo && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", disabled: capturing, onClick: () => void clear() }, t("sc_clear")))),
+            window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateBack() }, t("back"))))));
 }
 
 /**
@@ -2354,6 +2549,7 @@ function QamPanel() {
     const [dlBusy, setDlBusy] = SP_REACT.useState(false);
     const [ocr, setOcr] = SP_REACT.useState(null);
     const [status, setStatus] = SP_REACT.useState(null);
+    const [shortcut, setShortcut] = SP_REACT.useState(null);
     const [msg, setMsg] = SP_REACT.useState("");
     const pending = SP_REACT.useRef({});
     const timer = SP_REACT.useRef(null);
@@ -2363,6 +2559,7 @@ function QamPanel() {
         getSettings().then(setCfg).catch(() => undefined);
         ocrStatus().then(setOcr).catch(() => undefined);
         ping().then((p) => setVersion(p.version || "")).catch(() => undefined);
+        getShortcut().then((next) => { setShortcut(next); applyShortcutState(next); }).catch(() => undefined);
         const poll = () => autoStatus().then((s) => {
             setStatus(s);
             const running = !!s.running;
@@ -2503,12 +2700,11 @@ function QamPanel() {
                         window.SP_REACT.createElement("div", { className: "px-qam-ver" },
                             version ? `v${version} · ` : "",
                             t("sign"))),
-                    window.SP_REACT.createElement("div", { className: "px-qam-badge" },
-                        t("qam_shortcut"),
-                        ": ",
-                        window.SP_REACT.createElement("b", null, "LB"),
-                        " + ",
-                        window.SP_REACT.createElement("b", null, "R3")))),
+                    window.SP_REACT.createElement(GButton, { className: "px-qam-badge-btn", label: t("sc_title"), onClick: () => DFL.Navigation.Navigate(ROUTE_SHORTCUT) }, shortcut?.buttons.length === 2
+                        ? `${t("qam_shortcut")}: ${comboText(shortcut.buttons)}${shortcut.supported ? "" : " ⚠"}`
+                        : t("qam_shortcut_record")))),
+            shortcut?.buttons.length === 2 && !shortcut.supported && (window.SP_REACT.createElement(DFL.PanelSectionRow, null,
+                window.SP_REACT.createElement("div", { className: "px-qam-msg" }, t("sc_coverage_warn")))),
             window.SP_REACT.createElement(DFL.PanelSectionRow, null,
                 window.SP_REACT.createElement(DFL.ButtonItem, { layout: "below", bottomSeparator: "none", label: t("qam_active"), description: transition ? t("qam_wait") : on ? t("qam_press_off") : t("qam_press_on"), disabled: !!transition, onClick: () => void toggle() },
                     window.SP_REACT.createElement("span", { className: `px-pill ${transition ? "px-pill-wait" : on ? "px-pill-on" : "px-pill-off"}` }, transition === "starting" ? t("qam_starting")
@@ -2578,21 +2774,17 @@ function QamPanel() {
 }
 
 const say$1 = (body) => toaster.toast({ title: t("app"), body });
-/** Compatibilidade: desde a 0.8.3 o atalho só liga/desliga a tradução automática. */
-const setAction = (_a) => undefined;
-/** Ação do atalho: ligar/desligar a tradução automática por regiões/boxes. */
+/**
+ * Ação do atalho pela interface. O backend decide ligar/desligar e deduplica
+ * contra a leitura em jogo, para a mesma apertada não alternar duas vezes.
+ */
 async function runAction() {
     try {
         const app = DFL.Router?.MainRunningApp;
-        const st = await autoStatus();
-        if (st.running) {
-            await autoStop();
-            say$1(t("sc_turned_off"));
-        }
-        else {
-            const r = await autoStart(app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
-            say$1(r.ok ? t("sc_turned_on") : te(r.error));
-        }
+        const r = await shortcutToggle("ui", app?.appid ? String(app.appid) : "default", app?.display_name ?? "");
+        if (r.ignored || r.deduped)
+            return;
+        say$1(r.ok ? t(r.action === "off" ? "sc_turned_off" : "sc_turned_on") : te(r.error));
     }
     catch {
         say$1(te("unknown"));
@@ -2716,13 +2908,11 @@ var index = definePlugin(() => {
         }
     };
     addEventListener("screen_done", onScreen);
-    // Atalho de botão (opcional; só funciona se o Steam entregar os botões ao plugin).
-    getShortcut().then((s) => setCombo(s.lo, s.hi)).catch(() => undefined);
-    getInputCfg().then((c) => setAction()).catch(() => undefined);
+    // Atalho de 2 botões (0.9.0): a interface escuta o Steam e o backend lê
+    // evdev/hidraw em jogo; os dois chamam shortcut_toggle e o backend
+    // deduplica a mesma apertada.
+    getShortcut().then(applyShortcutState).catch(() => undefined);
     startInput(() => void runAction());
-    // Plano B: o backend lê o /dev/input e avisa; passa pelo mesmo debounce do atalho do Steam.
-    const onKey = () => { fire(); };
-    addEventListener("shortcut_fired", onKey);
     // Fase A do overlay: desenha por cima do jogo sobre as áreas marcadas.
     routerHook.addGlobalComponent("DeckDubOverlay", () => window.SP_REACT.createElement(OverlayLayer, null));
     // Sair do jogo desativa o tradutor (0.8.9): o watcher vive no plugin
@@ -2739,7 +2929,6 @@ var index = definePlugin(() => {
         onDismount() {
             removeEventListener("capture_done", onCapture);
             removeEventListener("screen_done", onScreen);
-            removeEventListener("shortcut_fired", onKey);
             routerHook.removeGlobalComponent("DeckDubOverlay");
             stopGameWatch();
             stopInput();

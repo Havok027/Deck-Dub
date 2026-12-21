@@ -13,7 +13,7 @@ import time
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from ocr_server import WorkerProcess
+from ocr_server import WorkerProcess, kill_process_group
 
 PKGS = ["rapidocr", "onnxruntime"]
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
@@ -198,7 +198,7 @@ class OcrManager:
                  fetch: Callable[[str, str], None] = fetch_file,
                  which: Callable[[str], Optional[str]] = shutil.which,
                  free: Callable[[str], int] = lambda p: shutil.disk_usage(p).free,
-                 run: Callable[..., Any] = subprocess.run, models: Optional[ModelStore] = None) -> None:
+                 popen: Callable[..., Any] = subprocess.Popen, models: Optional[ModelStore] = None) -> None:
         self.base = base
         self.site = os.path.join(base, "site")
         self.boot = os.path.join(base, "bootstrap")
@@ -206,7 +206,7 @@ class OcrManager:
         self.ready_file = os.path.join(base, "ready.json")
         self.worker = os.path.join(plugin_dir, "ocr_worker.py")
         self.models = models or ModelStore(os.path.join(base, "models"))
-        self._stream, self._probe, self._fetch, self._which, self._free, self._run = stream, probe, fetch, which, free, run
+        self._stream, self._probe, self._fetch, self._which, self._free, self._popen = stream, probe, fetch, which, free, popen
         self._lock = threading.Lock()
         self._running = False
         self._dl: Dict[str, Any] = {"family": "", "running": False, "error": ""}
@@ -214,6 +214,14 @@ class OcrManager:
         self.error = ""
         self._server: Optional[WorkerProcess] = None
         self.server_factory: Callable[..., WorkerProcess] = WorkerProcess
+        # Fechar ao desligar/sair do jogo precisa vencer corridas: a trava de
+        # servidor impede criar um leitor depois do fechamento, e a época
+        # invalida leituras avulsas iniciadas antes dele. Instalação/download
+        # usam outros caminhos e não são encerrados aqui.
+        self._server_lock = threading.Lock()
+        self._server_enabled = True
+        self._ocr_epoch = 0
+        self._active_workers: set = set()
 
     # ------------------------------------------------------------ estado
     def _log(self, line: str) -> None:
@@ -376,19 +384,63 @@ class OcrManager:
         self._dl = {"family": family, "running": False, "error": "" if ok else "models_failed"}
 
     # ------------------------------------------------------------ leitura
+    @staticmethod
+    def _stopped() -> Dict[str, Any]:
+        return {"ok": False, "error": "ocr_stopped",
+                "detail": "leitor encerrado ao desligar a tradução ou sair do jogo"}
+
     def _worker(self, args: List[str], timeout: float) -> Dict[str, Any]:
+        """Leitura avulsa (manual/guia/diagnóstico) em grupo próprio rastreado.
+
+        Se a tradução for desligada ou o jogo sair durante a leitura, o grupo
+        inteiro é encerrado. Um pedido manual novo, iniciado depois, captura a
+        época nova e funciona normalmente.
+        """
+        with self._server_lock:
+            epoch = self._ocr_epoch
         ready = self._ready()
         if not ready:
             return {"ok": False, "error": "not_ready"}
         t0 = time.monotonic()
+        proc = None
         try:
-            p = self._run([ready["python"], self.worker, *args], capture_output=True, timeout=timeout,
-                          env=self._env(site=True))
-        except subprocess.TimeoutExpired:
-            return {"ok": False, "error": "timeout", "detail": f"o OCR demorou mais de {int(timeout)} s"}
+            proc = self._popen([ready["python"], self.worker, *args],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env=self._env(site=True), start_new_session=True)
+            with self._server_lock:
+                self._active_workers.add(proc)
+                stopped = epoch != self._ocr_epoch
+            if stopped:
+                kill_process_group(proc)
+                return self._stopped()
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                kill_process_group(proc)
+                try:
+                    proc.communicate(timeout=1)
+                except Exception:  # noqa: BLE001
+                    pass
+                with self._server_lock:
+                    stopped = epoch != self._ocr_epoch
+                if stopped:
+                    return self._stopped()
+                return {"ok": False, "error": "timeout", "detail": f"o OCR demorou mais de {int(timeout)} s"}
         except (OSError, subprocess.SubprocessError) as e:
+            with self._server_lock:
+                stopped = epoch != self._ocr_epoch
+            if stopped:
+                return self._stopped()
             return {"ok": False, "error": "ocr_failed", "detail": str(e)[:300]}
-        out = p.stdout.decode("utf-8", "replace")
+        finally:
+            if proc is not None:
+                with self._server_lock:
+                    self._active_workers.discard(proc)
+        with self._server_lock:
+            stopped = epoch != self._ocr_epoch
+        if stopped:
+            return self._stopped()
+        out = (stdout or b"").decode("utf-8", "replace")
         for line in reversed(out.splitlines()):
             if line.startswith(MARK):
                 try:
@@ -399,7 +451,7 @@ class OcrManager:
                     res["total_ms"] = int((time.monotonic() - t0) * 1000)
                     return res
                 return {"ok": False, "error": "ocr_failed", "detail": str(res.get("error", ""))[:300]}
-        return {"ok": False, "error": "ocr_failed", "detail": p.stderr.decode("utf-8", "replace")[-300:]}
+        return {"ok": False, "error": "ocr_failed", "detail": (stderr or b"").decode("utf-8", "replace")[-300:]}
 
     def read_image(self, image: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
         if not self._ready():
@@ -434,14 +486,26 @@ class OcrManager:
                              *crop_args(crop)], 180)
 
     # ------------------------------------------------------------ leitor persistente
-    def _srv(self) -> Optional[WorkerProcess]:
+    def enable_server(self) -> None:
+        """Autoriza o leitor persistente a subir sob demanda.
+
+        Chamado ao ligar a tradução e em usos manuais explícitos da tela/região.
+        Não inicia processo nenhum: o OCR só sobe na primeira leitura.
+        """
+        with self._server_lock:
+            self._server_enabled = True
+
+    def _srv(self) -> Optional[Tuple[WorkerProcess, int]]:
         ready = self._ready()
         if not ready:
             return None
-        if self._server is None:
-            self._server = self.server_factory([ready["python"], self.worker, "serve", "--threads", "2"],
-                                               env=self._env(site=True))
-        return self._server
+        with self._server_lock:
+            if not self._server_enabled:
+                return None
+            if self._server is None:
+                self._server = self.server_factory([ready["python"], self.worker, "serve", "--threads", "2"],
+                                                   env=self._env(site=True))
+            return self._server, self._server.epoch()
 
     def _checked(self, image: str, lang: str) -> Optional[Dict[str, Any]]:
         if not self._ready():
@@ -452,6 +516,15 @@ class OcrManager:
             return {"ok": False, "error": "lang_missing"}
         return None
 
+    def _request_server(self, req: Dict[str, Any]) -> Dict[str, Any]:
+        srv = self._srv()
+        if srv is None:
+            # _checked já validou prontidão/modelo; aqui é o fechamento ao
+            # desligar/sair do jogo vencendo um ciclo destacado.
+            return self._stopped()
+        server, epoch = srv
+        return server.request(req, 45, epoch=epoch)
+
     def scan_image(self, image: str, key: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
         """Lê só se a área mudou e parou de mudar. `crop` só é usado se a imagem for a tela inteira."""
         bad = self._checked(image, lang)
@@ -460,7 +533,7 @@ class OcrManager:
         req: Dict[str, Any] = {"cmd": "scan", "image": image, "key": key, "lang": lang, "models": self.models.dir}
         if crop_args(crop):
             req["crop"] = [float(v) for v in crop]
-        return self._srv().request(req, 45)  # type: ignore[union-attr]
+        return self._request_server(req)
 
     def read_fast(self, image: str, lang: str = DEFAULT_FAMILY, crop: Any = None) -> Dict[str, Any]:
         bad = self._checked(image, lang)
@@ -469,20 +542,36 @@ class OcrManager:
         req: Dict[str, Any] = {"cmd": "read", "image": image, "lang": lang, "models": self.models.dir}
         if crop_args(crop):
             req["crop"] = [float(v) for v in crop]
-        return self._srv().request(req, 45)  # type: ignore[union-attr]
+        return self._request_server(req)
 
     def server_info(self) -> Dict[str, Any]:
-        srv = self._server
+        with self._server_lock:
+            srv = self._server
         return {"alive": bool(srv and srv.alive()), "starts": srv.starts if srv else 0}
 
     def idle_check(self) -> None:
-        if self._server:
-            self._server.idle_check()
+        with self._server_lock:
+            srv = self._server
+        if srv:
+            srv.idle_check()
 
     def shutdown_server(self) -> None:
-        if self._server:
-            self._server.close()
-            self._server = None
+        """Fecha todos os processos de leitura OCR, sem tocar instalação/download.
+
+        Idempotente e limitado: primeiro fecha a porta para novos leitores e
+        invalida pedidos antigos; depois mata o persistente e as leituras
+        avulsas ativas, sempre pelo grupo inteiro. Um uso manual/ligar posterior
+        reabre sob demanda.
+        """
+        with self._server_lock:
+            self._server_enabled = False
+            self._ocr_epoch += 1
+            srv, self._server = self._server, None
+            active = list(self._active_workers)
+        if srv is not None:
+            srv.close()
+        for proc in active:
+            kill_process_group(proc)
 
     def remove(self) -> bool:
         self.shutdown_server()

@@ -661,9 +661,17 @@ class AutoRunner:
         for r in due:
             if ev.is_set():
                 return
-            self.cycle(r, gen)
+            self.cycle(r, gen, ev)
 
-    def cycle(self, r: Dict[str, Any], gen: int = -1) -> None:
+    def cycle(self, r: Dict[str, Any], gen: int = -1,
+              ev: Optional[threading.Event] = None) -> None:
+        def stopped() -> bool:
+            # Ciclo destacado por um desligar preso não pode recriar OCR,
+            # traduzir nem publicar depois que a tradução foi desligada.
+            return bool((ev is not None and ev.is_set()) or (gen >= 0 and gen != self._gen))
+
+        if stopped():
+            return
         st = self._st(r["id"])
         try:
             base = max(0.5, float(r.get("interval", 2)))
@@ -673,7 +681,11 @@ class AutoRunner:
         if st["pending"] and self.now() >= st["retry_at"]:
             self._translate_boxes(st, list(st["pending"]), r, merge_prev=True, gen=gen)
         crop = [r["x"], r["y"], r["w"], r["h"]]
+        if stopped():
+            return
         cap = self.d.capture(crop)
+        if stopped():
+            return
         if not cap.get("ok"):
             st["errors"] += 1
             self.tot["errors"] += 1
@@ -695,6 +707,8 @@ class AutoRunner:
                     st["changing_since"] = now
                 if now - st["changing_since"] >= MAX_CHANGING_S:
                     # Cena animada nunca estabiliza: lê mesmo assim, senão Leituras fica em 0.
+                    if stopped():
+                        return
                     res = self._read_now(cap, r)
                 elif (st["last_items"] and not st.get("stale_cleared")
                         and now - st["changing_since"] >= max(STALE_CLEAR_MIN_S, 1.5 * base)):
@@ -707,6 +721,8 @@ class AutoRunner:
                     self._emit(gen, "auto_clear", {"region": r["id"]})
             elif res.get("ok"):
                 st["changing_since"] = None
+        if stopped():
+            return
         if not res.get("ok"):
             st["errors"] += 1
             self.tot["errors"] += 1

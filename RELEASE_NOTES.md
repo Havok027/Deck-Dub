@@ -1,7 +1,8 @@
-# 0.8.10
+# 0.9.0
 
-- **Diferenciação de blocos calibrada:** o agrupamento passou a considerar, junto de posição, alinhamento, espaçamento e pontuação, o tamanho estimado da letra e uma assinatura visual genérica de cada linha (largura média por caractere, espessura/densidade do traço, contraste e presença provável de contorno). Nenhuma cor específica é regra; tons só entram como distância relativa entre linhas vizinhas.
-- **Sem fusão em cadeia:** uma linha só entra num bloco se for compatível com todos os membros dele, evitando que título, parágrafo e itens de lista virem uma box só por transitividade.
-- **Fonte e altura pela escrita original:** as boxes preservam altura da letra, número de linhas e espaçamento originais. Nas duas camadas de exibição, o tamanho escolhido no painel vira teto, há mínimo legível e a fonte diminui antes de a box crescer sobre outro bloco.
-- **Direct Updater:** versão em formato SemVer de três partes e sincronizada entre os manifestos; a release publica um único `Deck-Dub.zip` com pasta raiz única e arquivos obrigatórios, validado antes e depois da publicação, incluindo conferência do SHA-256 do download.
-- **Não testado no aparelho:** a calibração de blocos/fonte e a atualização pelo Direct Updater precisam de validação no Legion Go S.
+- **Atalho gravável:** o badge do painel agora abre a gravação e mostra a combinação salva. Grave exatamente 2 botões, com cancelar, tempo limite, limpar e ativar/desativar.
+- **Uso em jogo:** além da interface do Steam, o backend lê o controle por evdev/hidraw e traduz os eventos para os mesmos IDs de botão. A mesma apertada é deduplicada para não ligar e desligar de uma vez.
+- **Cobertura avisada:** combinações sem leitura conhecida em jogo, como L3/R3, podem ser salvas, mas o painel avisa para gravar outra combinação para usar durante o jogo.
+- **Migração segura:** combinações antigas em máscara ou códigos evdev só são aproveitadas quando representam exatamente 2 botões; formatos inválidos são descartados sem quebrar a instalação.
+- **Transições respeitadas:** o atalho não dispara durante a gravação nem durante Ligando…/Desligando…, e sair do jogo continua desativando o tradutor.
+- **OCR sem consumo residual:** ao desligar a tradução pelo painel/atalho ou sair do jogo, os processos de leitura OCR são encerrados pelo grupo inteiro, inclusive se uma leitura estiver em andamento. Ao religar ou usar uma leitura manual depois, o OCR sobe limpo sob demanda. Instalação e download de modelos em andamento não são cancelados.

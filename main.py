@@ -17,7 +17,14 @@ if os.path.isdir(_VENDOR) and _VENDOR not in sys.path:
 
 from auto import FULL_REGION, AutoRunner, Deps, TranslationCache, clean_panel_settings, read_battery  # noqa: E402
 from capture import capture_frame, capture_region, diagnose, preview_data_url  # noqa: E402
-from inputdev import InputWatcher, clean_codes  # noqa: E402
+from inputdev import (  # noqa: E402
+    HotkeyMonitor,
+    buttons_from_evdev_codes,
+    buttons_from_mask,
+    clean_buttons,
+    sanitize_shortcut,
+    shortcut_supported,
+)
 from mango import discover as mango_discover  # noqa: E402
 from ocr import OcrManager  # noqa: E402
 from overlay import HELPER, Helper, OverlayController, style_from_settings  # noqa: E402
@@ -51,6 +58,10 @@ class Plugin:
     _ovl: Any = None
     _inp: Any = None
     _exit_pending = ""  # jogo saiu durante o Ligando…: desliga ao concluir (0.8.9.1)
+    _shortcut_recording_until = 0.0
+    _shortcut_last_toggle: Any = None  # (origem, instante monotônico)
+    _last_app_key = "default"
+    _last_app_name = ""
 
     # Cada método async vira um callable no front (nome idêntico).
     async def ping(self) -> Dict[str, Any]:
@@ -269,6 +280,7 @@ class Plugin:
             # não alterna o estado (0.8.9.1).
             return {"ok": True, "started": False, "ignored": True, "transition": getattr(runner, "transition", "")}
         runner.key = str(key)  # já vale p/ saída do jogo durante o Ligando…
+        Plugin._last_app_key, Plugin._last_app_name = str(key), str(name)
         try:
             if self._ocr_mgr().status()["state"] != "ready":
                 return {"ok": False, "error": "not_ready"}
@@ -287,6 +299,7 @@ class Plugin:
                 regs = [dict(FULL_REGION)]  # Automático sempre tela inteira (0.8.9.1)
             Plugin._loop = asyncio.get_running_loop()
             Plugin._screen = (0, 0)  # o jogo pode ter mudado de resolução: aprende de novo na primeira foto
+            self._ocr_mgr().enable_server()  # reabre sob demanda após desligar/sair do jogo (0.9.0)
             started = self._auto_runner().start(str(key))
             # Ligado a partir do painel: fica suspenso/oculto até o QAM fechar.
             Plugin._auto.set_suspended(self._overlay().hidden or Plugin._capture_suspend)
@@ -309,26 +322,54 @@ class Plugin:
 
         finally:
             runner.end_transition("starting")
+            if Plugin._exit_pending and not runner.running \
+                    and runner.key in (Plugin._exit_pending, "default"):
+                # Saiu durante o Ligando… e o ligar falhou: tradutor continua
+                # desligado e nenhum OCR pode restar consumindo.
+                Plugin._exit_pending = ""
+                await self._shutdown_ocr()
         if Plugin._exit_pending and Plugin._auto is not None and Plugin._auto.running \
                 and Plugin._auto.key in (Plugin._exit_pending, "default"):
             app, Plugin._exit_pending = Plugin._exit_pending, ""
             await self._stop_auto(f"saiu do jogo {app} durante o ligar")
         return result
 
+    async def _shutdown_ocr(self) -> None:
+        """Fecha o OCR sem travar o painel e sem criar gerente só para fechar."""
+        mgr = Plugin._ocr
+        if mgr is None:
+            return
+        try:
+            await asyncio.to_thread(mgr.shutdown_server)
+        except Exception as e:  # noqa: BLE001 - desligar nunca pode travar o painel
+            decky.logger.warning(f"fechar OCR ao desligar falhou: {e!r}")
+
     async def _stop_auto(self, reason: str) -> bool:
         runner = Plugin._auto
         if runner is None or not runner.running:
             if Plugin._ovl is not None and Plugin._ovl.auto:
                 Plugin._ovl.on_auto_stop()  # limpa boxes/helper mesmo sem ciclo
+            # Mesmo já desligado, pode haver OCR vivo de uso anterior/manual:
+            # desligar ou sair do jogo limpa para não restar consumo (0.9.0).
+            await self._shutdown_ocr()
             return False
         if not runner.begin_transition("stopping"):
             return False  # já em transição: ignora, não enfileira (0.8.9.1)
         try:
-            await asyncio.to_thread(runner.stop)  # join curto (1,2 s) mesmo com ciclo preso
-            self._overlay().on_auto_stop()  # limpa boxes, helper e composição
+            # Fechar o OCR primeiro acorda um ciclo preso numa leitura e fecha
+            # a porta para um ciclo destacado recriar o processo depois.
+            await self._shutdown_ocr()
+            try:
+                await asyncio.to_thread(runner.stop)  # join curto (1,2 s) mesmo com ciclo preso
+            except Exception as e:  # noqa: BLE001
+                decky.logger.warning(f"parar ciclo ao desligar falhou: {e!r}")
+            try:
+                self._overlay().on_auto_stop()  # limpa boxes, helper e composição
+            except Exception as e:  # noqa: BLE001
+                decky.logger.warning(f"limpar overlay ao desligar falhou: {e!r}")
         finally:
             runner.end_transition("stopping")
-        decky.logger.info(f"tradução automática desligada ({reason})")
+        decky.logger.info(f"tradução automática desligada ({reason}); OCR fechado")
         return True
 
     async def auto_stop(self) -> Dict[str, Any]:
@@ -339,20 +380,23 @@ class Plugin:
         return {"ok": True, "stopped": stopped}
 
     async def game_exited(self, appid: str = "") -> Dict[str, Any]:
-        """O jogo saiu/trocou (front avisa): desativa o tradutor (0.8.9).
+        """O jogo saiu/trocou (front avisa): desativa o tradutor e fecha o OCR (0.9.0).
 
-        Só desliga se o app que saiu é o do tradutor ligado — fechar uma
-        ferramenta/outro app com o jogo aberto não desliga nada. Ligado sem
-        jogo (chave "default"), sair de qualquer jogo desativa. Fechar o QAM,
-        suspender ou trocar de aba não passa por aqui."""
+        Com o tradutor ligado, só desliga se o app que saiu é o dele — fechar
+        uma ferramenta/outro app com o jogo aberto não desliga nada. Ligado sem
+        jogo (chave "default"), sair de qualquer jogo desativa. Com o tradutor
+        já desligado, sair de um jogo também limpa um OCR que tenha restado de
+        uso anterior. Fechar o QAM, suspender ou trocar de aba não passa por aqui.
+        """
         app = str(appid or "")
         if Plugin._auto is not None and getattr(Plugin._auto, "transition", "") == "starting" and app \
                 and Plugin._auto.key in (app, "default"):
             Plugin._exit_pending = app  # desliga assim que o ligar concluir
             return {"ok": True, "stopped": False, "pending": True}
-        if Plugin._auto is None or not Plugin._auto.running or not app:
+        if not app:
             return {"ok": True, "stopped": False}
-        if Plugin._auto.key not in (app, "default"):
+        if Plugin._auto is not None and Plugin._auto.running \
+                and Plugin._auto.key not in (app, "default"):
             return {"ok": True, "stopped": False}
         stopped = await self._stop_auto(f"saiu do jogo {app}")
         return {"ok": True, "stopped": stopped}
@@ -375,6 +419,7 @@ class Plugin:
             return {"ok": False, "error": "not_ready"}
         Plugin._loop = asyncio.get_running_loop()
         Plugin._screen = (0, 0)
+        self._ocr_mgr().enable_server()  # uso manual explícito após desligar/sair do jogo
         return await asyncio.to_thread(self._auto_runner().once, str(key), r)
 
     # ------------------------------------------------------------ tradução da tela congelada (0.8.0)
@@ -399,6 +444,7 @@ class Plugin:
         delay = max(0, min(15, int(delay)))
         Plugin._screening = True
         Plugin._loop = asyncio.get_running_loop()
+        self._ocr_mgr().enable_server()  # uso manual explícito após desligar/sair do jogo
         task = asyncio.create_task(self._screen_job(str(key), delay))
         Plugin._tasks.add(task)
         task.add_done_callback(Plugin._tasks.discard)
@@ -429,28 +475,169 @@ class Plugin:
     async def get_screen_result(self) -> Dict[str, Any]:
         return Plugin._screen_res or {"ok": False, "error": "no_screen"}
 
+    # ------------------------------------------------------------ atalho de botões (0.9.0)
     def _shortcut_path(self) -> str:
         return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "shortcut.json")
 
-    async def get_shortcut(self) -> Dict[str, Any]:
-        try:
-            with open(self._shortcut_path(), encoding="utf-8") as fh:
-                d = json.load(fh)
-            lo, hi = str(d.get("lo", "0")), str(d.get("hi", "0"))
-            return {"lo": lo if lo.isdigit() else "0", "hi": hi if hi.isdigit() else "0"}
-        except (OSError, ValueError, AttributeError):
-            return {"lo": "0", "hi": "0"}
+    def _input_path(self) -> str:
+        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "input.json")
 
-    async def set_shortcut(self, lo: str, hi: str) -> Dict[str, Any]:
-        lo, hi = (str(lo) if str(lo).isdigit() else "0"), (str(hi) if str(hi).isdigit() else "0")
+    @staticmethod
+    def _read_json(path: str) -> Dict[str, Any]:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _shortcut_cfg(self) -> Dict[str, Any]:
+        """Lê o atalho novo e migra os formatos antigos sem quebrar a instalação.
+
+        Formatos anteriores: máscara lo/hi da interface e códigos evdev do
+        plano B. Só migram se representarem exatamente 2 botões; qualquer
+        outra coisa é descartada com segurança e o usuário grava de novo.
+        """
+        raw = self._read_json(self._shortcut_path())
+        if raw.get("v") == 2 or "buttons" in raw:
+            return sanitize_shortcut(raw)
+        buttons = buttons_from_mask(raw.get("lo"), raw.get("hi"))
+        if not buttons:
+            legacy = self._read_json(self._input_path())
+            buttons = buttons_from_evdev_codes(legacy.get("codes"))
+        cfg = sanitize_shortcut({"enabled": bool(buttons), "buttons": buttons})
+        if buttons:
+            self._shortcut_save(cfg)
+            # O plano B antigo não pode continuar disparando em paralelo.
+            try:
+                os.remove(self._input_path())
+            except OSError:
+                pass
+        return cfg
+
+    def _shortcut_save(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        clean = sanitize_shortcut(cfg)
         os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
         tmp = self._shortcut_path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"lo": lo, "hi": hi}, fh)
+            json.dump(clean, fh)
         os.replace(tmp, self._shortcut_path())
-        return {"lo": lo, "hi": hi}
+        return clean
 
-    # ------------------------------------------------------------ overlay, atalho alternativo e MangoHud (0.8.1)
+    def _monitor(self) -> HotkeyMonitor:
+        if Plugin._inp is None:
+            Plugin._inp = HotkeyMonitor(self._schedule_shortcut_toggle, log=decky.logger)
+        return Plugin._inp
+
+    def _sync_shortcut_monitor(self) -> None:
+        try:
+            cfg = self._shortcut_cfg()
+            active = (
+                cfg["enabled"]
+                and shortcut_supported(cfg["buttons"])
+                and time.monotonic() >= Plugin._shortcut_recording_until
+            )
+            monitor = self._monitor() if active else Plugin._inp
+            if monitor is None:
+                return
+            monitor.configure(cfg["buttons"], active)
+            if active:
+                monitor.ensure_running()
+        except Exception as e:  # noqa: BLE001 - atalho nunca derruba o plugin
+            decky.logger.error(f"Erro ao configurar o atalho: {e!r}")
+
+    def _shortcut_state(self) -> Dict[str, Any]:
+        cfg = self._shortcut_cfg()
+        info: Dict[str, Any] = {}
+        if Plugin._inp is not None:
+            try:
+                info = Plugin._inp.status()
+            except Exception as e:  # noqa: BLE001
+                decky.logger.error(f"Erro ao ler o estado do atalho: {e!r}")
+        return {
+            "enabled": cfg["enabled"],
+            "buttons": list(cfg["buttons"]),
+            "supported": shortcut_supported(cfg["buttons"]),
+            "running": bool(info.get("running", False)),
+            "covered": bool(info.get("covered", False)),
+            "devices": int(info.get("devices", 0)),
+            "denied": int(info.get("denied", 0)),
+        }
+
+    async def get_shortcut(self) -> Dict[str, Any]:
+        self._sync_shortcut_monitor()
+        return self._shortcut_state()
+
+    async def set_shortcut(self, buttons: List[int]) -> Dict[str, Any]:
+        clean = clean_buttons(buttons)
+        if len(clean) != 2:
+            raise ValueError("A combinação precisa de exatamente 2 botões diferentes")
+        Plugin._loop = asyncio.get_running_loop()
+        self._shortcut_save({"enabled": True, "buttons": clean})
+        Plugin._shortcut_recording_until = 0.0
+        self._sync_shortcut_monitor()
+        return self._shortcut_state()
+
+    async def clear_shortcut(self) -> Dict[str, Any]:
+        self._shortcut_save({"enabled": False, "buttons": []})
+        Plugin._shortcut_recording_until = 0.0
+        self._sync_shortcut_monitor()
+        return self._shortcut_state()
+
+    async def set_shortcut_enabled(self, enabled: bool) -> Dict[str, Any]:
+        cfg = self._shortcut_cfg()
+        cfg["enabled"] = bool(enabled) and len(cfg["buttons"]) == 2
+        self._shortcut_save(cfg)
+        self._sync_shortcut_monitor()
+        return self._shortcut_state()
+
+    async def set_shortcut_recording(self, active: bool) -> Dict[str, Any]:
+        # Enquanto grava, nem o backend nem o toggle podem disparar. O prazo
+        # é uma trava de segurança caso a página feche sem avisar o fim.
+        Plugin._shortcut_recording_until = time.monotonic() + 15 if active else 0.0
+        self._sync_shortcut_monitor()
+        return {"ok": True}
+
+    def _schedule_shortcut_toggle(self) -> None:
+        loop = Plugin._loop
+        if loop is not None:
+            asyncio.run_coroutine_threadsafe(self.shortcut_toggle("backend"), loop)
+
+    async def shortcut_toggle(
+        self, source: str = "ui", key: str = "", name: str = ""
+    ) -> Dict[str, Any]:
+        """Liga/desliga pelo atalho, deduplicando interface × backend.
+
+        A mesma apertada pode chegar pelos dois caminhos; se a origem for
+        diferente e estiver dentro da janela curta, é a mesma apertada.
+        Transições Ligando…/Desligando… e gravação em andamento ignoram o
+        disparo, sem enfileirar uma alternância surpresa depois.
+        """
+        origin = "backend" if str(source) == "backend" else "ui"
+        now = time.monotonic()
+        if now < Plugin._shortcut_recording_until:
+            return {"ok": True, "ignored": True, "recording": True}
+        last = Plugin._shortcut_last_toggle
+        if last is not None and last[0] != origin and now - last[1] < 1.5:
+            return {"ok": True, "ignored": True, "deduped": True}
+        runner = Plugin._auto
+        if runner is not None and getattr(runner, "transition", ""):
+            return {"ok": True, "ignored": True, "transition": getattr(runner, "transition", "")}
+        cfg = self._shortcut_cfg()
+        if not cfg["enabled"] or len(cfg["buttons"]) != 2:
+            return {"ok": True, "ignored": True, "disabled": True}
+        Plugin._shortcut_last_toggle = (origin, now)
+        if runner is not None and runner.running:
+            await self.auto_stop()
+            return {"ok": True, "action": "off"}
+        app_key = str(key or Plugin._last_app_key or "default")
+        app_name = str(name or Plugin._last_app_name or "")
+        result = await self.auto_start(app_key, app_name)
+        if not result.get("ok"):
+            return {"ok": False, "action": "on", "error": result.get("error", "unknown")}
+        return {"ok": True, "action": "on", "ignored": bool(result.get("ignored"))}
+
+    # ------------------------------------------------------------ overlay e MangoHud
     async def get_overlay(self) -> Dict[str, Any]:
         return self._overlay().view()
 
@@ -498,63 +685,6 @@ class Plugin:
 
     async def mango_status(self) -> Dict[str, Any]:
         return await asyncio.to_thread(mango_discover)
-
-    def _input_path(self) -> str:
-        return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "input.json")
-
-    def _input_cfg(self) -> Dict[str, Any]:
-        try:
-            with open(self._input_path(), encoding="utf-8") as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            d = {}
-        d = d if isinstance(d, dict) else {}
-        # 0.8.3: o atalho só liga/desliga o automático (sem ação manual de tela).
-        return {"action": "auto", "codes": clean_codes(d.get("codes"))}
-
-    def _input_save(self, cfg: Dict[str, Any]) -> Dict[str, Any]:
-        os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
-        tmp = self._input_path() + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(cfg, fh)
-        os.replace(tmp, self._input_path())
-        return cfg
-
-    def _watcher(self) -> InputWatcher:
-        if Plugin._inp is None:
-            def fire() -> None:
-                self._emit_json("shortcut_fired", {})
-            Plugin._inp = InputWatcher(fire)
-            Plugin._inp.set_combo(self._input_cfg()["codes"])
-        return Plugin._inp
-
-    async def get_input_cfg(self) -> Dict[str, Any]:
-        cfg = self._input_cfg()
-        return {**cfg, "active": self._watcher().running, "error": self._watcher().error}
-
-    async def set_input_action(self, action: str) -> Dict[str, Any]:
-        cfg = self._input_cfg()
-        cfg["action"] = "auto"
-        return self._input_save(cfg)
-
-    async def evdev_record(self) -> Dict[str, Any]:
-        """Espera 10 s por uma combinação (aperte e solte) lida direto do /dev/input."""
-        w = self._watcher()
-        codes = await asyncio.to_thread(w.record, 10.0)
-        if not codes:
-            return {"ok": False, "error": w.error or "timeout"}
-        cfg = self._input_cfg()
-        cfg["codes"] = codes
-        self._input_save(cfg)
-        w.set_combo(codes)
-        return {"ok": True, "codes": codes}
-
-    async def evdev_clear(self) -> Dict[str, Any]:
-        cfg = self._input_cfg()
-        cfg["codes"] = []
-        self._input_save(cfg)
-        self._watcher().set_combo([])
-        return {"ok": True}
 
     async def _housekeeping(self) -> None:
         while True:
@@ -665,8 +795,8 @@ class Plugin:
             pass
         Plugin._loop = asyncio.get_running_loop()
         # NUNCA ligar o tradutor ao carregar/boot (0.8.8): só pelo botão/atalho.
-        if self._input_cfg()["codes"]:
-            self._watcher()  # atalho alternativo gravado: liga a escuta
+        # O monitor do atalho só sobe com combinação válida e suportada.
+        self._sync_shortcut_monitor()
         task = asyncio.create_task(self._housekeeping())
         Plugin._tasks.add(task)
         task.add_done_callback(Plugin._tasks.discard)
@@ -682,9 +812,10 @@ class Plugin:
 
         def halt() -> None:
             for fn in (
+                # OCR primeiro: acorda ciclo preso numa leitura e impede recriação.
+                lambda: Plugin._ocr.shutdown_server() if Plugin._ocr is not None else None,
                 lambda: Plugin._auto.stop(wait_s=0.8) if Plugin._auto is not None else None,
                 lambda: Plugin._ovl.on_auto_stop() if Plugin._ovl is not None else None,
-                lambda: Plugin._ocr.shutdown_server() if Plugin._ocr is not None else None,
                 lambda: Plugin._inp.stop() if Plugin._inp is not None else None,
             ):
                 try:

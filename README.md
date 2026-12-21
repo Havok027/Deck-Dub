@@ -2,7 +2,7 @@
 
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.8.10): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho com plano B** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), idioma do jogo com download do modelo RapidOCR por idioma, ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
+Status (0.9.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho gravável de 2 botões**, **fechamento do OCR ao desligar/sair do jogo** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), idioma do jogo com download do modelo RapidOCR por idioma, ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -23,8 +23,8 @@ Menu rápido → botão **Tradutor Ativo** (pill verde LIGADO / vermelho DESLIGA
 - no máximo 30 traduções por minuto (uma cena pode ter várias boxes);
 - pausa com bateria em 15% ou menos (se não estiver carregando).
 
-## Atalho, tela por cima e MangoHud (0.8.1)
-- **Atalho de botão:** grave a combinação (Steam) e, se ela não chegar ao plugin, um atalho alternativo lido do `/dev/input`. Ação: ligar/desligar o automático.
+## Atalho, tela por cima e MangoHud
+- **Atalho de botão (0.9.0):** toque no badge do painel e grave exatamente 2 botões. A combinação liga/desliga o tradutor; em jogo, o backend lê evdev/hidraw e deduplica contra a interface. Combinações sem cobertura conhecida em jogo (ex.: L3/R3) são salvas com aviso para gravar outra.
 - **Por cima do jogo:** sempre ligada com o automático (sem botão). Desde a 0.8.5 o caminho principal é o próprio front pedir ao Steam uma composição mínima "Notification" enquanto há boxes — é isso que faz o Gamescope compôr a camada do Steam acima do jogo com o QAM fechado, sem roubar o input (mecanismo confirmado no Decky Translator e no Gamu Translator). Se o Steam não expuser esse hook, o plugin tenta a camada do sistema (helper X11 click-through, Fase B) e, se ela também falhar, cai na Fase A (só com o QAM aberto), mostrando o motivo real na tela do automático. Ao configurar áreas ou usar o guia, as boxes são pausadas/limpas e retomam ao sair.
 - **MangoHud:** o plugin lê o log que o MangoHud já grava (sem tokens). Sem log, use nas opções de inicialização do jogo: `MANGOHUD_CONFIG=output_folder=/tmp/MangoHud,autostart_log=1,log_interval=1000 mangohud %command%` (crie antes a pasta: `mkdir -p /tmp/MangoHud`).
 
@@ -60,4 +60,7 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma e in
 - [x] 0.8.9.1 Estado intermediário LIGANDO…/DESLIGANDO… com botão travado na transição (uma por vez no backend, repetido ignorado) e identificação ao vivo mais sensível: Automático sempre lê a tela inteira (regiões salvas só no Manual), foto sem redução, 2ª passada em quadrantes sobrepostos quando a 1ª acha pouco/nada, limiar 0,5 e parágrafo longo agrupado (a validar no aparelho, tela do diário de missões). Medidor de consumo fora do escopo (não compensa).
 - [x] 0.8.9.2 Limitador de largura das boxes calibrado (1,15x parágrafo / 1,45x rótulo, teto de 92% da tela) com quebra de texto nas duas camadas, âncora superior esquerda em várias linhas, deduplicação de boxes sobrepostas, segunda passada de OCR com contraste reforçado para campo translúcido e limpeza de boxes antigas em mudança sustentada de cena (a validar no aparelho).
 - [x] 0.8.10 Calibração de blocos por tamanho da letra e assinatura visual genérica (contraste, traço e contorno provável, sem regra de cor específica), sem fusão em cadeia; fonte/altura das boxes calibradas pela escrita original nas duas camadas; pacote/release compatíveis com o Direct Updater (SemVer de 3 partes, ZIP único validado com SHA-256) (a validar no aparelho).
-- [ ] Melhoria futura: leitura de coreano e outros idiomas com qualidade melhor.
+- [x] 0.9.0 Atalho gravável de exatamente 2 botões: badge clicável no painel, gravação pela interface do Steam, leitura em jogo por evdev/hidraw, deduplicação interface × backend, migração dos formatos antigos e aviso quando a combinação não tem cobertura em jogo; ao desligar a tradução ou sair do jogo, os processos de leitura OCR são encerrados para não restar consumo (a validar no aparelho).
+
+## Créditos
+- Leitura dos botões do controle baseada no modelo do [Steamcord](https://github.com/Necrosiak/Steamcord), de Necrosiak, sob licença BSD-3-Clause.
