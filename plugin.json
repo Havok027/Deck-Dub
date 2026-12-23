@@ -1,12 +1,14 @@
 {
   "name": "Deck-Dub",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "author": "Havok027",
   "flags": [],
   "api_version": 1,
   "publish": {
-    "tags": ["tools"],
+    "tags": [
+      "tools"
+    ],
     "description": "Tradução de legendas de jogos para PT-BR",
-    "image": "https://opengraph.githubassets.com/1/SteamDeckHomebrew/PluginLoader"
+    "image": "https://raw.githubusercontent.com/Havok027/Deck-Dub/main/capa-deck-dub.webp"
   }
 }

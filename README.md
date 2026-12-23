@@ -1,8 +1,10 @@
 # Deck-Dub
 
+![Deck Dub — Traduza jogos para PT-BR](capa-deck-dub.webp)
+
 Plugin do Decky Loader que traduz legendas de jogos para **português do Brasil (pt-BR)**.
 
-Status (0.9.0): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho gravável de 2 botões**, **fechamento do OCR ao desligar/sair do jogo** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), idioma do jogo com download do modelo RapidOCR por idioma, ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
+Status (0.9.1): tradução de texto, captura de tela, leitor de texto local (OCR) por idioma, regiões rentes às escritas por jogo, fluxo guiado "Configurar este jogo" e **tradução automática por região/box**, exibida **por cima do jogo** sem abrir o menu rápido; **atalho gravável de 2 botões**, **fechamento do OCR ao desligar/sair do jogo** e **leitura do MangoHud**. Painel único no QAM desde a 0.8.6: ligar/desligar, modo Manual (legendas fixas) ou Automático (legendas ao vivo, tempo de captura ajustável), idioma do jogo com download do modelo RapidOCR por idioma, ajuste das legendas (opacidade, tamanho, cor, margem) e chave de API. Boxes ocultas com o QAM aberto. A legenda ao vivo ainda está em teste no aparelho.
 
 ## Ordem de tradução
 1. Gemini, do modelo mais inteligente ao mais leve (só os gratuitos). Se a cota de um acabar, o próximo assume.
@@ -61,6 +63,8 @@ Em **Avançado**: **Áreas de texto** (editor de posição, tamanho, idioma e in
 - [x] 0.8.9.2 Limitador de largura das boxes calibrado (1,15x parágrafo / 1,45x rótulo, teto de 92% da tela) com quebra de texto nas duas camadas, âncora superior esquerda em várias linhas, deduplicação de boxes sobrepostas, segunda passada de OCR com contraste reforçado para campo translúcido e limpeza de boxes antigas em mudança sustentada de cena (a validar no aparelho).
 - [x] 0.8.10 Calibração de blocos por tamanho da letra e assinatura visual genérica (contraste, traço e contorno provável, sem regra de cor específica), sem fusão em cadeia; fonte/altura das boxes calibradas pela escrita original nas duas camadas; pacote/release compatíveis com o Direct Updater (SemVer de 3 partes, ZIP único validado com SHA-256) (a validar no aparelho).
 - [x] 0.9.0 Atalho gravável de exatamente 2 botões: badge clicável no painel, gravação pela interface do Steam, leitura em jogo por evdev/hidraw, deduplicação interface × backend, migração dos formatos antigos e aviso quando a combinação não tem cobertura em jogo; ao desligar a tradução ou sair do jogo, os processos de leitura OCR são encerrados para não restar consumo (a validar no aparelho).
+- [x] 0.9.1 Capa própria do Deck Dub na vitrine do plugin e no README, substituindo a imagem genérica anterior.
+
 
 ## Créditos
 - Leitura dos botões do controle baseada no modelo do [Steamcord](https://github.com/Necrosiak/Steamcord), de Necrosiak, sob licença BSD-3-Clause.
