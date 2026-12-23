@@ -47,6 +47,20 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(info["name"], "Deck-Dub")
         self.assertEqual(info["repository"], "Havok027/Deck-Dub")
 
+    def test_current_publish_image_is_own_cover(self):
+        with open(os.path.join(ROOT, "plugin.json"), encoding="utf-8") as fh:
+            plugin = json.load(fh)
+        image = plugin["publish"]["image"]
+        self.assertEqual(
+            image,
+            "https://raw.githubusercontent.com/Havok027/Deck-Dub/main/capa-deck-dub.webp")
+        self.assertNotIn("PluginLoader", image)
+        cover = os.path.join(ROOT, "capa-deck-dub.webp")
+        self.assertTrue(os.path.isfile(cover))
+        self.assertGreater(os.path.getsize(cover), 0)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
+            self.assertIn("](capa-deck-dub.webp)", fh.read())
+
     def test_four_part_version_is_rejected(self):
         with self.assertRaises(checker.CheckError):
             checker.check_semver("0.8.9.2")
